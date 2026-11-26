@@ -61,8 +61,64 @@
             return b.CreateIsNotNull(b.CreateAnd(bits,locks::rwlock_pending_mask()|locks::rwlock_writer_mask()));
         }
 
+        static ::llvm::Value* scalar_stop_requested(::llvm::IRBuilder<>& b,::llvm::Value* stop)
+        {
+            auto* load=b.CreateAlignedLoad(b.getInt8Ty(),stop,::llvm::Align{1u},true);
+            load->setAtomic(::llvm::AtomicOrdering::Acquire);
+            return b.CreateIsNotNull(load);
+        }
+
+        // The success edge of an exact cancellation poll has committed its
+        // function, authenticated its ROS token and observed no rejection. The
+        // current worker alone can change those fields. Inspect the original
+        // control CFG before introducing the scalar and publication diamonds.
+        struct scalar_poll_proof { bool published{}; ::llvm::CallInst* after{}; };
+        static scalar_poll_proof scalar_poll_edges(::llvm::CallInst& call,::llvm::Function* poll,bool publication)
+        {
+            auto* block=call.getParent();
+            auto* pred=block->getSinglePredecessor();
+            if(!poll || !pred || pred==block)return {};
+            auto* preceding=pred->getTerminator()->getPrevNode();
+            if(auto* cmp=::llvm::dyn_cast_or_null<::llvm::ICmpInst>(preceding))preceding=cmp->getPrevNode();
+            auto* before=::llvm::dyn_cast_or_null<::llvm::CallInst>(preceding);
+            if(!before || before->getCalledFunction()!=poll || poll_continuation(*before)!=block)return {};
+            auto const scope=fixed_poll_scope(*before);
+            if(!scope.function || !scope.token || (publication && scope.token!=call.getArgOperand(0u)))return {};
+            for(auto it=block->begin();it!=call.getIterator();++it)
+                if(::llvm::isa<::llvm::CallBase>(*it))return {};
+            auto* after=::llvm::dyn_cast_or_null<::llvm::CallInst>(call.getNextNode());
+            if(!after || after->getCalledFunction()!=poll || fixed_poll_scope(*after)!=scope || !poll_continuation(*after))
+                after=nullptr;
+            return {publication,after};
+        }
+
+        // Keep the original post-call poll on every bridge return. Only the
+        // native access or already-authenticated publication carries the prior
+        // scope. Reader entry/release can change only the gate, and a scalar
+        // MOV can change only guest bytes. The shared stop is live on both
+        // paths. The PHI lets LLVM thread the proved edge before codegen.
+        static void continue_scalar_poll(::llvm::CallInst& poll,::llvm::BasicBlock* fast,
+            ::llvm::BasicBlock* bridge,::llvm::Value* stop)
+        {
+            auto* next=poll_continuation(poll);
+            auto* join=poll.getParent();
+            auto* checked=join->splitBasicBlock(poll.getIterator(),"tagged.poll.bridge");
+            join->getTerminator()->eraseFromParent();
+            ::llvm::IRBuilder<> b(join,join->begin());
+            auto* proved=b.CreatePHI(b.getInt1Ty(),2u);
+            proved->addIncoming(b.getTrue(),fast);
+            proved->addIncoming(b.getFalse(),bridge);
+            auto* acquire=::llvm::BasicBlock::Create(poll.getContext(),"tagged.poll.acquire",poll.getFunction(),checked);
+            auto* likely=::llvm::MDBuilder{poll.getContext()}.createBranchWeights(2000u,1u);
+            b.SetInsertPoint(join);
+            b.CreateCondBr(proved,acquire,checked,likely);
+            b.SetInsertPoint(acquire);
+            b.CreateCondBr(b.CreateNot(scalar_stop_requested(b,stop)),next,checked,likely);
+            for(auto& phi:next->phis())phi.addIncoming(phi.getIncomingValueForBlock(checked),acquire);
+        }
+
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
-        static void inline_scalar_region_publication(::llvm::CallInst& call,scalar_region_ir const& r)
+        static void inline_scalar_region_publication(::llvm::CallInst& call,scalar_region_ir const& r,scalar_poll_proof proof)
         {
             // publish_ros_provenance returns void. On an already authenticated
             // token valid_ros_provenance only reads the worker's cached child
@@ -73,25 +129,28 @@
             auto* next=slow->splitBasicBlock(call.getNextNode()->getIterator(),"tagged.provenance.done");
             original->getTerminator()->eraseFromParent();
             ::llvm::IRBuilder<> b(original);
-            auto* word=b.getIntNTy(sizeof(::std::uintptr_t)*CHAR_BIT);
-            auto field=[&](::llvm::Type* type,::std::size_t offset)
-            { return b.CreateLoad(type,b.CreateConstGEP1_64(b.getInt8Ty(),r.state,offset),true); };
-            auto* token=b.CreateAnd(call.getArgOperand(0u),::llvm::ConstantInt::get(word,~::std::uintptr_t{1u}));
-            auto* owner=field(word,offsetof(native_poll_state,authenticated_ros_owner));
-            auto* current=field(b.getPtrTy(),offsetof(native_poll_state,child));
-            auto* authenticated=field(b.getPtrTy(),offsetof(native_poll_state,authenticated_ros_child));
-            auto* known=b.CreateAnd(b.CreateIsNotNull(token),b.CreateICmpEQ(token,owner));
-            known=b.CreateAnd(known,b.CreateAnd(b.CreateICmpEQ(current,r.child),b.CreateICmpEQ(current,authenticated)));
-            auto* rejected=field(b.getInt8Ty(),offsetof(native_poll_state,rejected));
-            auto* stop=b.CreateAlignedLoad(b.getInt8Ty(),r.stop,::llvm::Align{1u},true);
-            stop->setAtomic(::llvm::AtomicOrdering::Acquire);
-            known=b.CreateAnd(known,b.CreateIsNull(b.CreateOr(rejected,stop)));
+            ::llvm::Value* known=b.getTrue();
+            if(!proof.published)
+            {
+                auto* word=b.getIntNTy(sizeof(::std::uintptr_t)*CHAR_BIT);
+                auto field=[&](::llvm::Type* type,::std::size_t offset)
+                { return b.CreateLoad(type,b.CreateConstGEP1_64(b.getInt8Ty(),r.state,offset),true); };
+                auto* token=b.CreateAnd(call.getArgOperand(0u),::llvm::ConstantInt::get(word,~::std::uintptr_t{1u}));
+                auto* owner=field(word,offsetof(native_poll_state,authenticated_ros_owner));
+                auto* current=field(b.getPtrTy(),offsetof(native_poll_state,child));
+                auto* authenticated=field(b.getPtrTy(),offsetof(native_poll_state,authenticated_ros_child));
+                known=b.CreateAnd(b.CreateIsNotNull(token),b.CreateICmpEQ(token,owner));
+                known=b.CreateAnd(known,b.CreateAnd(b.CreateICmpEQ(current,r.child),b.CreateICmpEQ(current,authenticated)));
+                known=b.CreateAnd(known,b.CreateIsNull(field(b.getInt8Ty(),offsetof(native_poll_state,rejected))));
+            }
+            known=b.CreateAnd(known,b.CreateNot(scalar_stop_requested(b,r.stop)));
             b.CreateCondBr(known,next,slow,::llvm::MDBuilder{call.getContext()}.createBranchWeights(2000u,1u));
+            if(proof.after)continue_scalar_poll(*proof.after,original,slow,r.stop);
         }
 #endif
 
         static void emit_scalar_region_access(::llvm::CallInst& call,scalar_region_ir const& r,
-            shared_scalar_layout layout,shared_scalar_shape shape)
+            shared_scalar_layout layout,shared_scalar_shape shape,::llvm::CallInst* post_poll)
         {
             namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
             auto* entry=call.getParent();
@@ -168,6 +227,7 @@
                 auto* phi=b.CreatePHI(b.getInt64Ty(),2u);
                 call.replaceAllUsesWith(phi);phi->addIncoming(&call,slow);phi->addIncoming(result,effect);
             }
+            if(post_poll)continue_scalar_poll(*post_poll,effect,slow,r.stop);
         }
 
         [[nodiscard]] bool inline_scalar_regions(::llvm::Module& module,
@@ -193,8 +253,9 @@
             scalar_region_ir r{};
             ::llvm::Function* state_fn{};
             auto* poll=module.getFunction(poll_name);
+            ::llvm::Function* ros_poll{};
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
-            auto* ros_poll=module.getFunction(ros_poll_name);
+            ros_poll=module.getFunction(ros_poll_name);
             ::llvm::Function* publisher{};
             for(auto const& bridge:emitted_bridges_)
                 if(bridge.original==address(&llvm_jit_publish_ros_provenance))
@@ -224,12 +285,13 @@
             for(auto& function:module)
             {
                 if(function.isDeclaration())continue;
-                struct site { ::llvm::CallInst* call;shared_scalar_layout layout;shared_scalar_shape shape; };
+                struct site { ::llvm::CallInst* call;shared_scalar_layout layout;shared_scalar_shape shape;::llvm::CallInst* post; };
                 ::llvm::SmallVector<site,16> sites;
                 ::llvm::SmallVector<::llvm::Instruction*,32> boundaries,checkpoints;
-                ::llvm::SmallVector<::llvm::CallInst*,16> publications;
+                ::llvm::SmallVector<::std::pair<::llvm::CallInst*,scalar_poll_proof>,16> publications;
                 ::llvm::DenseMap<::llvm::BasicBlock*,unsigned> order;
                 unsigned rank{};
+                ::std::size_t proved_polls{};
                 for(auto& block:function)order.try_emplace(&block,rank++);
                 for(auto& block:function)
                 {
@@ -248,20 +310,29 @@
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
                             if(publisher && call->getCalledFunction()==publisher && !call->isMustTailCall() &&
                                call->getType()->isVoidTy() && call->arg_size()==1u && call->getArgOperand(0u)->getType()==word)
-                                publications.push_back(call);
+                            {
+                                auto const proof=scalar_poll_edges(*call,ros_poll,true);
+                                publications.emplace_back(call,proof);
+                                proved_polls+=proof.after!=nullptr;
+                            }
 #endif
                             auto it=declarations.find(call->getCalledFunction());
                             if(it==declarations.end())continue;
                             auto layout=shared_scalar_owner(*call,it->second,false,true);
-                            if(layout.owner_slot==&memories_[0])sites.push_back({call,layout,it->second});
+                            if(layout.owner_slot==&memories_[0])
+                            {
+                                auto* post=scalar_poll_edges(*call,ros_poll,false).after;
+                                sites.push_back({call,layout,it->second,post});
+                                proved_polls+=post!=nullptr;
+                            }
                         }
                         else if(inst.isTerminator() && !inst.getNumSuccessors() && !block.getTerminatingMustTailCall())
                             boundaries.push_back(&inst);
                     }
                 }
                 if(sites.empty())continue;
-                auto const instructions=sites.size()*50u+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+16u;
-                auto const blocks=sites.size()*6u+checkpoints.size()*2u+publications.size()*2u;
+                auto const instructions=sites.size()*50u+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u;
+                auto const blocks=sites.size()*6u+checkpoints.size()*2u+publications.size()*2u+proved_polls*2u;
                 if(instructions>room.instructions || blocks>room.blocks)continue;
                 room.instructions-=instructions;room.blocks-=blocks;
                 if(!state_fn)
@@ -309,9 +380,9 @@
                     b.SetInsertPoint(then);scalar_region_call(b,r.leave);
                 }
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
-                for(auto* publication:publications)inline_scalar_region_publication(*publication,r);
+                for(auto const& [publication,proof]:publications)inline_scalar_region_publication(*publication,r,proof);
 #endif
-                for(auto const& s:sites)emit_scalar_region_access(*s.call,r,s.layout,s.shape);
+                for(auto const& s:sites)emit_scalar_region_access(*s.call,r,s.layout,s.shape,s.post);
                 // The original scalar calls are now cold edges. A failing
                 // proof drops the lease before the complete diagnostic bridge.
                 for(auto* at:boundaries)
