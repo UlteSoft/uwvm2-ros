@@ -36,8 +36,38 @@ static void check_distribution(mt::address_width width, bool physical, unsigned 
     for (unsigned i = 0; i < limit; ++i) { assert(hits[i] == (legal[i] ? 65536u / count : 0u)); }
 }
 
+// Check the selected tag itself, including sparse palettes. A replay of the
+// same entropy must keep the same tag as the ordered reference selection.
+static void check_every_palette()
+{
+    for (unsigned mask = 0; mask < (1u << 15u); ++mask)
+    {
+        mt::allocation_neighborhood policy{mt::address_width::i64};
+        std::array<std::uint8_t, 15> tags{};
+        unsigned count{};
+        for (unsigned tag = 1; tag <= 15; ++tag)
+        {
+            if (mask & (1u << (tag - 1))) tags[count++] = static_cast<std::uint8_t>(tag);
+            else policy.forbid(static_cast<std::uint8_t>(tag));
+        }
+        std::uint8_t result{99};
+        if (!count)
+        {
+            assert(policy.select(65535, result) == mt::tag_selection::no_color && result == 99);
+            continue;
+        }
+        for (unsigned rank{}; rank < count; ++rank)
+        {
+            auto const entropy = static_cast<std::uint16_t>(((2u * rank + 1u) * 32768u) / count);
+            assert(policy.select(entropy, result) == mt::tag_selection::selected);
+            assert(result == tags[rank]);
+        }
+    }
+}
+
 int main()
 {
+    check_every_palette();
     for (auto width : {mt::address_width::i32, mt::address_width::i64})
         for (bool physical : {false, true})
             for (unsigned pattern{}; pattern < 5; ++pattern)
