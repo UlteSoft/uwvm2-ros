@@ -56,7 +56,12 @@
             namespace mt=::uwvm2::extension::memtag;
             auto const& admission=world_->admission();
             bool const serial_checked=module_->memory_policy.check_tags;
-            bool const region=relocated && !admission.initial_worker_only() && !mt::logging_requested() &&
+            // An uncached i686 child owns its generated code for this instance.
+            // Apply the same memory-definition admission as a reusable object.
+            adm16_object_owner direct{};
+            bool const direct_owner=native_object_arch==::llvm::Triple::x86 && !admission.initial_worker_only() &&
+                qualify_adm16_object_owner(direct) && direct.tags;
+            bool const region=(relocated || direct_owner) && !admission.initial_worker_only() && !mt::logging_requested() &&
                 ::std::endian::native==::std::endian::little && ::std::atomic<::std::uint8_t>::is_always_lock_free &&
                 sizeof(::std::atomic<::std::uint8_t>)==1u;
             if(serial_checked && !region && (!admission.initial_worker_only() || world_->kind_!=world_type::storage_kind::actual_parent ||
@@ -82,7 +87,7 @@
             }
             char const name[]{"uwvm.threaded.scalar.state.v1"};
             if(declarations.empty()||module.getNamedValue(name)||externals_.size()>=256u)return false;
-            if(region)return inline_scalar_regions(module,declarations,room,attempted);
+            if(region)return inline_scalar_regions(module,declarations,room,attempted,relocated);
             ::llvm::Function* state_fn{};
             for(auto& function:module)
             {

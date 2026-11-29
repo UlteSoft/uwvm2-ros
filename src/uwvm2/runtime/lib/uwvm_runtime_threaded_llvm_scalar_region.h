@@ -184,12 +184,37 @@
                 !frame->isArrayAllocation() && frame->getAllocatedType()==vector ? frame : nullptr;
         }
 
+        // Each component is an unaligned, exact-width machine move. The caller
+        // has checked the complete span under a single reader lease. Ordinary
+        // Wasm shared data can tear; all SC atomics use a different emitter.
+        static ::llvm::Value* move_scalar_region(::llvm::IRBuilder<>& b,::llvm::Value* at,
+                                                 ::llvm::Type* bits,::llvm::Value* store=nullptr)
+        {
+            namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
+            if constexpr(sizeof(void*)==4u)
+            {
+                if(bits->isIntegerTy(64u))
+                {
+                    auto* upper=b.CreateConstGEP1_64(b.getInt8Ty(),at,4u);
+                    auto* word=b.getInt32Ty();
+                    if(store)
+                    {
+                        static_cast<void>(emit::emit_threaded_scalar_move(b,at,word,b.CreateTrunc(store,word),true));
+                        return emit::emit_threaded_scalar_move(b,upper,word,b.CreateTrunc(b.CreateLShr(store,32u),word),true);
+                    }
+                    auto* low=emit::emit_threaded_scalar_move(b,at,word,nullptr,true);
+                    auto* high=emit::emit_threaded_scalar_move(b,upper,word,nullptr,true);
+                    return b.CreateOr(b.CreateZExt(low,bits),b.CreateShl(b.CreateZExt(high,bits),32u));
+                }
+            }
+            return emit::emit_threaded_scalar_move(b,at,bits,store,true);
+        }
+
         static void move_simd_region(::llvm::IRBuilder<>& b,::llvm::Value* shared,
             ::llvm::AllocaInst* frame,bool store)
         {
-            namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
-            // Region admission proves little endian and provides the unaligned
-            // i64 MOV. Ordinary shared v128 accesses may tear. Keep both halves
+            // Region admission proves little endian and provides native word
+            // moves. Ordinary shared v128 accesses may tear. Keep both halves
             // ordered under the same reader, including at a granule boundary.
             auto* half=b.getInt64Ty();
             auto* halves=::llvm::FixedVectorType::get(half,2u);
@@ -199,8 +224,8 @@
             for(unsigned i{};i<2u;++i)
             {
                 auto* at=b.CreateConstGEP1_64(b.getInt8Ty(),shared,i*8u);
-                if(store)static_cast<void>(emit::emit_threaded_scalar_move(b,at,half,b.CreateExtractElement(value,i)));
-                else value=b.CreateInsertElement(value,emit::emit_threaded_scalar_move(b,at,half),i);
+                if(store)static_cast<void>(move_scalar_region(b,at,half,b.CreateExtractElement(value,i)));
+                else value=b.CreateInsertElement(value,move_scalar_region(b,at,half),i);
             }
             if(!store)b.CreateAlignedStore(b.CreateBitCast(value,bytes),frame,frame->getAlign());
         }
@@ -208,7 +233,6 @@
         static void emit_scalar_region_access(::llvm::CallInst& call,scalar_region_ir const& r,
             shared_scalar_layout layout,shared_scalar_shape shape,::llvm::CallInst* post_poll,::llvm::AllocaInst* frame)
         {
-            namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
             auto* entry=call.getParent();
             auto* slow=entry->splitBasicBlock(call.getIterator(),"tagged.scalar.bridge");
             auto* done=slow->splitBasicBlock(call.getNextNode()->getIterator(),"tagged.scalar.done");
@@ -290,7 +314,7 @@
             }
             else
             {
-                auto* move=emit::emit_threaded_scalar_move(b,at,bits,value);
+                auto* move=move_scalar_region(b,at,bits,value);
                 if(!shape.store)value=move;
             }
             auto* result=shape.store ? static_cast<::llvm::Value*>(b.getInt64(0u)) :
@@ -307,7 +331,7 @@
 
         [[nodiscard]] bool inline_scalar_regions(::llvm::Module& module,
             ::llvm::DenseMap<::llvm::Function*,shared_scalar_shape> const& declarations,
-            ::uwvm2::runtime::wasm_threads::threaded_llvm_module_limits room,bool& attempted)
+            ::uwvm2::runtime::wasm_threads::threaded_llvm_module_limits room,bool& attempted,bool relocated)
         {
             namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
             auto& context=module.getContext();
@@ -315,7 +339,7 @@
             auto* ptr=types.getPtrTy();
             auto* word=types.getIntNTy(sizeof(::std::uintptr_t)*CHAR_BIT);
             // No region may be emitted without the exact-width data primitive.
-            if(!emit::threaded_scalar_move(types.getInt64Ty(),false) || memories_.size()!=1u ||
+            if(!emit::threaded_scalar_move(word,false,true) || memories_.size()!=1u ||
                externals_.size()+6u>=256u)return false;
             auto declare=[&](char const* name,::llvm::FunctionType* signature,::std::uintptr_t address)
             {
@@ -394,12 +418,12 @@
                             if(it==declarations.end())continue;
                             auto* frame=it->second.result_bits==128u ? simd_region_frame(*call,it->second.store) : nullptr;
                             if(it->second.result_bits==128u && !frame)continue;
-                            auto layout=shared_scalar_owner(*call,it->second,false,true);
+                            auto layout=shared_scalar_owner(*call,it->second,false,relocated);
                             if(layout.owner_slot==&memories_[0])
                             {
                                 auto* post=scalar_poll_edges(*call,ros_poll,false).after;
                                 sites.push_back({call,layout,it->second,post,frame});
-                                if(frame)simd_instructions+=64u;
+                                if(frame)simd_instructions+=sizeof(void*)==4u ? 80u : 64u;
                                 proved_polls+=post!=nullptr;
                             }
                         }
@@ -420,7 +444,7 @@
                             }
                 }
                 if(sites.empty())continue;
-                auto const instructions=sites.size()*50u+simd_instructions+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u;
+                auto const instructions=sites.size()*(sizeof(void*)==4u ? 58u : 50u)+simd_instructions+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u;
                 auto const blocks=sites.size()*6u+checkpoints.size()*2u+publications.size()*2u+proved_polls*2u;
                 if(instructions>room.instructions || blocks>room.blocks)continue;
                 room.instructions-=instructions;room.blocks-=blocks;
@@ -435,8 +459,10 @@
                 ::llvm::IRBuilder<> b(&entry,entry.getFirstInsertionPt());
                 object_emission objects{*this,true};
                 auto const prefix=emit::get_llvm_runtime_module_symbol_prefix(*module_);
-                auto bind=[&](auto pointer,::uwvm2::utils::container::u8string_view suffix)
+                auto bind=[&](auto pointer,::uwvm2::utils::container::u8string_view suffix) -> ::llvm::Value*
                 {
+                    if(!relocated)
+                        return b.CreateIntToPtr(::llvm::ConstantInt::get(word,address(pointer)),ptr);
                     auto const name=::uwvm2::utils::container::u8concat_uwvm(prefix,suffix);
                     ::uwvm2::utils::container::u8string_view const semantic{name.data(),name.size()};
                     return object_emission::bind(&objects,b,address(pointer),semantic);
