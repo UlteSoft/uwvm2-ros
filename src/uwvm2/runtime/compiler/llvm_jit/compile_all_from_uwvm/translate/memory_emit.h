@@ -303,33 +303,33 @@ template <typename LoadLength>
         }
         auto length64{b.CreateZExtOrTrunc(length, b.getInt64Ty())};
         auto width{b.getInt64(access_size)};
+        ::llvm::Value* overflow{};
+        ::llvm::Value* outside{};
         if(protection == llvm_jit_memory_protection::masked_length)
         {
             // The complete mask + immediate + width fits u64. Compare the
             // exclusive end to the live byte count, including sub-OS-page tails.
             auto end{b.CreateAdd(offset, width, "memory.end")};
-            emit_llvm_conditional_memory_out_of_bounds_trap(module, b, b.CreateICmpUGT(end, length64),
-                memory_index, static_offset, offset, nullptr, length, access_size);
-            return true;
-        }
-        // The memory64 carry is needed only on this explicit bounds path.
-        auto const overflow{address_bits == 32u ? b.CreateICmpUGT(offset, b.getInt64(0xffffffffull)) :
-            b.CreateICmpULT(offset, dynamic, "memory.carry")};
-        ::llvm::Value* outside{};
-        if(live)
-        {
-            // offset + width fits the immutable minimum, so this subtraction
-            // cannot underflow. Comparing the original index also rejects a
-            // 65-bit effective address before any native pointer is formed.
-            auto const tail=static_offset+access_size-1u;
-            auto* const start_limit=tail ? b.CreateNUWSub(length64,b.getInt64(tail)) : length64;
-            outside=b.CreateICmpUGE(dynamic,start_limit);
-            if(address_bits==32u && static_offset)outside=b.CreateOr(overflow,outside);
+            outside=b.CreateICmpUGT(end,length64);
         }
         else
         {
-            auto small{b.CreateICmpULT(length64, width)};
-            outside=b.CreateOr(overflow,b.CreateOr(small,b.CreateICmpUGT(offset,b.CreateSub(length64,width))));
+            overflow=address_bits == 32u ? b.CreateICmpUGT(offset, b.getInt64(0xffffffffull)) :
+                b.CreateICmpULT(offset, dynamic, "memory.carry");
+            if(live)
+            {
+                // The complete static span fits the committed minimum, so
+                // subtracting its tail from the live length cannot underflow.
+                auto const tail=static_offset+access_size-1u;
+                auto* const start_limit=tail ? b.CreateNUWSub(length64,b.getInt64(tail)) : length64;
+                outside=b.CreateICmpUGE(dynamic,start_limit);
+                if(address_bits==32u && static_offset)outside=b.CreateOr(overflow,outside);
+            }
+            else
+            {
+                auto small{b.CreateICmpULT(length64, width)};
+                outside=b.CreateOr(overflow,b.CreateOr(small,b.CreateICmpUGT(offset,b.CreateSub(length64,width))));
+            }
         }
         emit_llvm_conditional_memory_out_of_bounds_trap(module,b,outside,memory_index,static_offset,offset,overflow,length,access_size);
         if(live)
