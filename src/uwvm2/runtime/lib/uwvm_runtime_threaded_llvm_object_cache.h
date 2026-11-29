@@ -207,6 +207,7 @@
             ::std::size_t retained_bytes{};
         };
         static constexpr ::std::size_t maximum_cached_object_storage=16u<<20u;
+        static constexpr ::std::size_t minimum_cache_relocation_limit=1uz<<16u;
         struct object_load_pin
         {
             object_cache* cache{};

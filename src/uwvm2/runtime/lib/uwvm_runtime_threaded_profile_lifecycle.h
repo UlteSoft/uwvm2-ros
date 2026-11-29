@@ -1188,7 +1188,7 @@
                     // for guest GC, exception, table and compiler-job allocations.
                     // An explicitly tight relocation cap is measured on the
                     // original object, without adding per-instance data relocations.
-                    if(control_owner().llvm_limits.relocations>=llvm_limits_type::default_relocations &&
+                    if(control_owner().llvm_limits.relocations>=ThreadedLlvmChild::minimum_cache_relocation_limit &&
                        runtime_compiler_requests_llvm_jit_translation() && !control_owner().journal && !signal_limits.read_fd &&
                        control_owner().observation==::uwvm2::runtime::wasm_threads::threaded_debug_observation::none)
                     {
