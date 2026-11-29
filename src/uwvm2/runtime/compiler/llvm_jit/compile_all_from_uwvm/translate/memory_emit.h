@@ -260,14 +260,17 @@ template <typename LoadLength>
        (protection == llvm_jit_memory_protection::full_wasm32_guard && (address_bits != 32u || pointer_bits != 64u)))
     { protection = llvm_jit_memory_protection::software; }
 
-    ::llvm::Value* overflow{};
-    if(protection == llvm_jit_memory_protection::software || protection == llvm_jit_memory_protection::partial_guard)
-    {
-        // Memory64 requires the 65th address bit even on ISA32: carry must trap
-        // before any conversion to the native pointer width.
-        overflow = address_bits == 32u ? b.CreateICmpUGT(offset, b.getInt64(0xffffffffull))
-                                     : b.CreateICmpULT(offset, dynamic, "memory.carry");
-    }
+    // The reservation already includes room for the widest supported access
+    // after its last eligible start. For memory64, base + imm < limit in
+    // mathematical integers iff imm < limit and base < limit - imm.
+    // A carry can never satisfy this unsigned base comparison.
+    auto const guard_base_limit{protection == llvm_jit_memory_protection::guarded_base ? partial_limit :
+        (static_offset < partial_limit ? partial_limit - static_offset : 0u)};
+    if(protection == llvm_jit_memory_protection::partial_guard && address_bits == 64u && guard_base_limit == 0u)
+    { protection = llvm_jit_memory_protection::software; }
+    bool const proved_guard{address_bits == 64u &&
+        (protection == llvm_jit_memory_protection::guarded_base || protection == llvm_jit_memory_protection::partial_guard) &&
+        llvm_jit_address_span_within_minimum(address, 0u, 1u, guard_base_limit, module.getDataLayout())};
 
     auto const check{[&]() noexcept -> bool
     {
@@ -309,6 +312,9 @@ template <typename LoadLength>
                 memory_index, static_offset, offset, nullptr, length, access_size);
             return true;
         }
+        // The memory64 carry is needed only on this explicit bounds path.
+        auto const overflow{address_bits == 32u ? b.CreateICmpUGT(offset, b.getInt64(0xffffffffull)) :
+            b.CreateICmpULT(offset, dynamic, "memory.carry")};
         ::llvm::Value* outside{};
         if(live)
         {
@@ -341,7 +347,7 @@ template <typename LoadLength>
     {
         if(!check()) { return nullptr; }
     }
-    else if(protection == llvm_jit_memory_protection::guarded_base)
+    else if(protection == llvm_jit_memory_protection::guarded_base && !proved_guard)
     {
         // The caller proved that every base below the immutable data capacity
         // leaves the entire memarg inside this mmap. The guard handles current
@@ -359,13 +365,14 @@ template <typename LoadLength>
         b.CreateUnreachable();
         b.SetInsertPoint(cont);
     }
-    else if(protection == llvm_jit_memory_protection::partial_guard)
+    else if(protection == llvm_jit_memory_protection::partial_guard && !proved_guard)
     {
         auto function{b.GetInsertBlock()->getParent()};
         auto slow{::llvm::BasicBlock::Create(b.getContext(), "memory.partial.check", function)};
         auto cont{::llvm::BasicBlock::Create(b.getContext(), "memory.partial.cont", function)};
-        // A carry must enter the slow path even when the wrapped offset appears to lie in the protected prefix.
-        b.CreateCondBr(b.CreateOr(overflow, b.CreateICmpUGE(offset, b.getInt64(partial_limit))), slow, cont);
+        auto outside{address_bits == 64u ? b.CreateICmpUGE(dynamic, b.getInt64(guard_base_limit)) :
+            b.CreateICmpUGE(offset, b.getInt64((::std::min)(partial_limit, UINT64_C(1) << 32u)))};
+        b.CreateCondBr(outside, slow, cont);
         b.SetInsertPoint(slow);
         if(!check()) { return nullptr; }
         b.CreateBr(cont);
