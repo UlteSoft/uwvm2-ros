@@ -1,6 +1,7 @@
 // Actual target LLVM execution of marker arithmetic, plus effect-boundary
 // preservation. The real shadow/entropy bridge has separate runtime tests.
 #include <uwvm2/runtime/compiler/llvm_jit/compile_all_from_uwvm/translate/memtag_enabled_ir.h>
+#include <uwvm2/runtime/compiler/llvm_jit/memtag_projection.h>
 #include <llvm/ExecutionEngine/MCJIT.h>
 #include <llvm/IR/Verifier.h>
 #include <llvm/Support/TargetSelect.h>
@@ -59,7 +60,35 @@ template<class A>unsigned run(llvm::ExecutionEngine& e){
  }
  return count;
 }
+
+static void check_private_return(unsigned parameter,bool marked,bool same_base,std::uint64_t tag_mask)
+{
+    llvm::LLVMContext context;
+    llvm::Module module{"private-return",context};
+    llvm::IRBuilder<> builder{context};
+    auto* word=builder.getInt64Ty();
+    auto* type=llvm::FunctionType::get(word,{word,word,word},false);
+    auto* bridge=llvm::Function::Create(type,llvm::Function::ExternalLinkage,"host",module);
+    constexpr char property[]{"uwvm.memtag.preserves.low60"};
+    module.getOrInsertNamedMetadata(property);
+    if(marked) { bridge->addParamAttr(parameter,llvm::Attribute::get(context,property)); }
+    auto* guest=llvm::Function::Create(type,llvm::Function::ExternalLinkage,"guest",module);
+    builder.SetInsertPoint(llvm::BasicBlock::Create(context,"entry",guest));
+    auto* call=builder.CreateCall(bridge,{guest->getArg(0),guest->getArg(1),guest->getArg(2)});
+    auto* input=guest->getArg(same_base ? parameter : 0u);
+    auto* tag=builder.CreateAnd(call,tag_mask);
+    auto* base=builder.CreateAnd(input,~tag_mask);
+    auto* result=builder.CreateRet(builder.CreateOr(tag,base));
+    ::uwvm2::runtime::compiler::llvm_jit::fold_private_memtag_pointer_returns(module);
+    CHECK(!llvm::verifyModule(module,&llvm::errs()));
+    CHECK((result->getReturnValue()==call)==(marked && same_base && tag_mask==0xf000000000000000ULL));
+    CHECK(call->getParent()==&guest->getEntryBlock());
+}
+
 int main(){
+ for(unsigned param:{1u,2u}) for(bool marked:{false,true}) for(bool same:{false,true})
+     for(auto mask:{0xf000000000000000ULL,0x0f00000000000000ULL})
+         check_private_return(param,marked,same,mask);
  CHECK(!llvm::InitializeNativeTarget()&&!llvm::InitializeNativeTargetAsmPrinter());
  llvm::LLVMContext c;auto m=std::make_unique<llvm::Module>("memtag-markers",c);
  std::unique_ptr<llvm::TargetMachine> target{llvm::EngineBuilder{}.selectTarget()};CHECK(target);m->setDataLayout(target->createDataLayout());

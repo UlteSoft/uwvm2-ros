@@ -9594,6 +9594,7 @@ namespace uwvm2::runtime::lib
                 }
             }
 
+            ::uwvm2::runtime::compiler::llvm_jit::fold_private_memtag_pointer_returns(module);
             ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details::legalize_llvm_jit_native_vectors(module);
             if(verify_llvm_jit_ir)
             {

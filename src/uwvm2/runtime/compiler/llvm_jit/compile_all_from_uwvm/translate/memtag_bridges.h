@@ -119,8 +119,21 @@ struct private_allocation_host_entry<Function>
 template<auto Function>
 [[nodiscard]] inline ::llvm::Value* emit_private_allocation_call(::llvm::IRBuilder<>& b,
     ::llvm::FunctionType* type, ::uwvm2::utils::container::u8string_view name,
-    ::llvm::ArrayRef<::llvm::Value*> arguments) noexcept
+    ::llvm::ArrayRef<::llvm::Value*> arguments, bool adm16_high_tag = false) noexcept
 {
+    // These direct private ADM16 bridges preserve all but bits [63:60] of
+    // the input on every normal return. Record which parameter carries it;
+    // the ROS form has an additional provenance argument at the front.
+    auto mark_input{[&](::llvm::Value* target, unsigned index) noexcept
+    {
+        if(!adm16_high_tag) { return; }
+        if(auto* fn=::llvm::dyn_cast_or_null<::llvm::Function>(target))
+        {
+            constexpr char property[]{"uwvm.memtag.preserves.low60"};
+            fn->addParamAttr(index,::llvm::Attribute::get(b.getContext(),property));
+            fn->getParent()->getOrInsertNamedMetadata(property);
+        }
+    }};
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
     if(auto* token=llvm_jit_ros_provenance(b))
     {
@@ -130,12 +143,14 @@ template<auto Function>
         auto* target=get_llvm_runtime_bridge_function_symbol_value<private_allocation_host_entry<Function>::invoke>(
             b,signature,name);
         if(!target) { return nullptr; }
+        mark_input(target,2u);
         ::llvm::SmallVector<::llvm::Value*,5> values{token};
         values.append(arguments.begin(),arguments.end());
         return apply_llvm_jit_calling_conv(b.CreateCall(signature,target,values),get_llvm_jit_host_calling_conv());
     }
 #endif
     auto* target=get_llvm_runtime_bridge_function_symbol_value<Function>(b,type,name);
+    mark_input(target,1u);
     return target ? apply_llvm_jit_host_calling_conv(b.CreateCall(type,target,arguments)) : nullptr;
 }
 

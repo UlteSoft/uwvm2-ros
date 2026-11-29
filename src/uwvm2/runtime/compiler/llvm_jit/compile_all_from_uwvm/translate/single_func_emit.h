@@ -14935,14 +14935,14 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                                             static_cast<unsigned>(Operation))};
                                         auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
                                         return emit_private_allocation_call<llvm_jit_adm16_private_granule_bridge<Operation>>(
-                                            ir_builder,type,tag,{owner,operands[0],::llvm::ConstantInt::get(native,minimum)});
+                                            ir_builder,type,tag,{owner,operands[0],::llvm::ConstantInt::get(native,minimum)},true);
                                     }
                                     auto const type{::llvm::FunctionType::get(wide,{native,wide,wide,native},false)};
                                     auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v1-",
                                         static_cast<unsigned>(Operation))};
                                     auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
                                     return emit_private_allocation_call<llvm_jit_adm16_private_allocation_bridge<Operation>>(
-                                            ir_builder,type,tag,{owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)});
+                                        ir_builder,type,tag,{owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)},true);
                                 }
                                 auto const type{::llvm::FunctionType::get(address_type,{native,address_type,address_type},false)};
                                 auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-private-allocation-v1-",

@@ -1,14 +1,56 @@
 // Copyright (c) 2026 UlteSoft. Licensed under APL-2.0 (see LICENSE).
 #pragma once
+#include <llvm/ADT/STLExtras.h>
 #include <llvm/Analysis/ValueTracking.h>
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Module.h>
 #include <llvm/IR/PassManager.h>
+#include <llvm/IR/PatternMatch.h>
 #include <llvm/Support/KnownBits.h>
 
 namespace uwvm2::runtime::compiler::llvm_jit
 {
+    // Keep the original address and returned tag separate during ordinary
+    // optimization. Afterwards any remaining full-width reconstruction is
+    // exactly the private bridge return, including the other twelve ADM bits.
+    inline void fold_private_memtag_pointer_returns(::llvm::Module& module)
+    {
+        constexpr char property[]{"uwvm.memtag.preserves.low60"};
+        if(!module.getNamedMetadata(property)) { return; }
+        using namespace ::llvm::PatternMatch;
+        constexpr auto high{0xf000000000000000ULL};
+        for(auto& bridge : module)
+        {
+            if(!bridge.isDeclaration() || !bridge.getReturnType()->isIntegerTy(64u)) { continue; }
+            for(auto& argument : bridge.args())
+            {
+                auto const index{argument.getArgNo()};
+                if(!bridge.getAttributes().hasParamAttr(index,property)) { continue; }
+                for(auto* caller : bridge.users())
+                {
+                    auto* call{::llvm::dyn_cast<::llvm::CallBase>(caller)};
+                    if(!call || call->getCalledFunction()!=&bridge || index>=call->arg_size() ||
+                       call->getType()!=bridge.getReturnType()) { continue; }
+                    auto* input{call->getArgOperand(index)};
+                    for(auto* tag_bits : call->users())
+                    {
+                        if(!match(tag_bits,m_c_And(m_Specific(call),m_SpecificInt(high)))) { continue; }
+                        for(auto* user : ::llvm::make_early_inc_range(tag_bits->users()))
+                        {
+                            auto* join{::llvm::dyn_cast<::llvm::BinaryOperator>(user)};
+                            if(join && match(join,m_c_Or(m_Specific(tag_bits),m_c_And(m_Specific(input),m_SpecificInt(~high)))))
+                            {
+                                join->replaceAllUsesWith(call);
+                                join->eraseFromParent();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // A bounded array index may overlap the low bits of its tagged base.
     // Ordinary addition is required, but the index cannot affect the tag
     // if the largest possible low-bit sum cannot carry into the tag field.
