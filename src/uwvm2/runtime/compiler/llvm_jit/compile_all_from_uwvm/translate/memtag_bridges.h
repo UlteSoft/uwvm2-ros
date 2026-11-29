@@ -82,7 +82,7 @@ template<::uwvm2::extension::memtag::opcode Operation,typename Address>
 }
 
 template<::uwvm2::extension::memtag::opcode Operation>
-[[nodiscard]] inline ::std::uint64_t llvm_jit_adm16_private_allocation_bridge(::std::uintptr_t owner,
+[[nodiscard,gnu::always_inline]] inline ::std::uint64_t llvm_jit_adm16_private_allocation_bridge(::std::uintptr_t owner,
     ::std::uint64_t input,::std::uint64_t length,::std::size_t minimum) noexcept
 {
     auto const* memory{reinterpret_cast<runtime_native_memory_t const*>(owner)};
@@ -91,6 +91,13 @@ template<::uwvm2::extension::memtag::opcode Operation>
     if(::uwvm2::runtime::memtag::try_short_adm16_private_allocation<Operation>(*memory,input,length,minimum,value))
     { return value; }
     return llvm_jit_private_allocation_full<Operation>(*memory,input,length);
+}
+
+template<::uwvm2::extension::memtag::opcode Operation>
+[[nodiscard]] inline ::std::uint64_t llvm_jit_adm16_private_granule_bridge(::std::uintptr_t owner,
+    ::std::uint64_t input,::std::size_t minimum) noexcept
+{
+    return llvm_jit_adm16_private_allocation_bridge<Operation>(owner,input,::uwvm2::extension::memtag::granule_size,minimum);
 }
 
 template<::uwvm2::extension::memtag::opcode Operation,typename Address,bool Shared,bool ManagedTraps=false,bool Journal=false>
