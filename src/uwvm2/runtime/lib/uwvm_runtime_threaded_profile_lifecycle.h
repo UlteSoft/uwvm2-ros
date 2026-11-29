@@ -1193,7 +1193,10 @@
                        runtime_compiler_requests_llvm_jit_translation() && !control_owner().journal && !signal_limits.read_fd &&
                        control_owner().observation==::uwvm2::runtime::wasm_threads::threaded_debug_observation::none)
                     {
-                        auto const bytes=(::std::min)(ThreadedLlvmChild::maximum_cached_object_storage,completed.max_child_storage_bytes/4u);
+                        // Retain both the exact LLVM input and its native object
+                        // once per group. A 16 MiB child storage grant allows an
+                        // 8 MiB cache slot, including frames and import bindings.
+                        auto const bytes=(::std::min)(ThreadedLlvmChild::maximum_cached_object_storage,completed.max_child_storage_bytes/2u);
                         if(add(bytes))object_cache_bytes=bytes;
                     }
 #endif

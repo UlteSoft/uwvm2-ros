@@ -547,6 +547,9 @@
                             return true;},[]{return false;})); }
                         catch(::std::bad_alloc const&){}
                     }
+                    if(::uwvm2::uwvm::io::show_verbose && !fresh)
+                        ::fast_io::perrln("uwvm: [verbose] WASI Threads LLVM group object not retained module=",module_index,
+                            " input-bytes=",key.tell()," object-bytes=",object_bytes.size()," cache-limit-bytes=",cache_limit);
                 }
                 ir.llvm_module.reset();data->emitted_bridges_.clear();
                 ::uwvm2::utils::container::std_vector<::uwvm2::utils::container::std_string>{}.swap(data->native_call_names_);
