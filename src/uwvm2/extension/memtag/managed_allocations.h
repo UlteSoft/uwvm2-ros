@@ -144,11 +144,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         }
         // Pick every intersecting extent, including one that starts before
         // the window. Disjointness makes the predecessor the only such start.
-        static ::std::uint64_t starts_in(page const& entry, ::std::uint64_t first, ::std::uint64_t last) noexcept
+        [[gnu::always_inline]] static ::std::uint64_t starts_in_page(page const& entry, ::std::uint64_t first,
+                                                                    unsigned start, unsigned end) noexcept
         {
-            auto const base{entry.number*page_granules};
-            auto const start{first > base ? static_cast<unsigned>(first-base) : 0u};
-            auto const end{last-base < page_granules ? static_cast<unsigned>(last-base) : page_granules-1u};
             auto const before{(::std::uint64_t{1} << start)-1u};
             auto const through{UINT64_MAX >> (page_granules-1u-end)};
             auto starts{entry.starts & through & ~before};
@@ -158,6 +156,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 if(entry.records[bit].value.last >= first) { starts |= ::std::uint64_t{1} << bit; }
             }
             return starts;
+        }
+        static ::std::uint64_t starts_in(page const& entry, ::std::uint64_t first, ::std::uint64_t last) noexcept
+        {
+            auto const start=entry.number == first/page_granules ? static_cast<unsigned>(first % page_granules) : 0u;
+            auto const end=entry.number == last/page_granules ? static_cast<unsigned>(last % page_granules) : page_granules-1u;
+            return starts_in_page(entry,first,start,end);
         }
         static unsigned height(node const* item) noexcept { return item == nullptr ? 0u : item->height; }
         static void update(node* item) noexcept
@@ -283,11 +287,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
 
     private:
         template<typename Visitor>
-        [[gnu::always_inline]] static void visit_page(page const* entry, ::std::uint64_t first, ::std::uint64_t last, Visitor& visitor) noexcept
+        [[gnu::always_inline]] static void visit_page_slice(page const* entry, ::std::uint64_t first,
+                                                            unsigned start, unsigned end, Visitor& visitor) noexcept
         {
             if(entry)
             {
-                for(auto mask{starts_in(*entry,first,last)};mask;mask &= mask-1u)
+                for(auto mask{starts_in_page(*entry,first,start,end)};mask;mask &= mask-1u)
                 { visitor(entry->records[::std::countr_zero(mask)].value); }
             }
         }
@@ -314,9 +319,14 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             if(number != last/page_granules || lo > first || hi < last || tree_may_intersect(lo,hi)) { return insertion_page{nullptr}; }
             auto* entry{lookup_page(number)};
             if(!entry) { return insertion_page{nullptr}; }
-            if(lo/page_granules != number) { visit_page(lookup_page(lo/page_granules),lo,hi,visitor); }
-            visit_page(entry,lo,hi,visitor);
-            if(hi/page_granules != number) { visit_page(lookup_page(hi/page_granules),lo,hi,visitor); }
+            auto const start=static_cast<unsigned>(lo % page_granules);
+            auto const end=static_cast<unsigned>(hi % page_granules);
+            bool const left=lo/page_granules != number, right=hi/page_granules != number;
+            if(left)
+            { visit_page_slice(lookup_page(lo/page_granules),lo,start,page_granules-1u,visitor); }
+            visit_page_slice(entry,lo,left ? 0u : start,right ? page_granules-1u : end,visitor);
+            if(right)
+            { visit_page_slice(lookup_page(hi/page_granules),lo,0u,end,visitor); }
             return insertion_page{entry};
         }
         template<typename Visitor>
@@ -326,8 +336,10 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto const lo{first/page_granules}, hi{last/page_granules};
             if(hi-lo > 1u) { visit(first,last,visitor); return insertion_page{nullptr}; }
             auto* entry{lookup_page(lo)};
-            visit_page(entry,first,last,visitor);
-            if(lo != hi) { visit_page(lookup_page(hi),first,last,visitor); }
+            auto const start=static_cast<unsigned>(first % page_granules);
+            auto const end=static_cast<unsigned>(last % page_granules);
+            visit_page_slice(entry,first,start,lo == hi ? end : page_granules-1u,visitor);
+            if(lo != hi) { visit_page_slice(lookup_page(hi),first,0u,end,visitor); }
             visit_tree(first,last,visitor);
             return insertion_page{lo == hi ? entry : nullptr};
         }

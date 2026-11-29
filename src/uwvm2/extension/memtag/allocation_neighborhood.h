@@ -58,6 +58,19 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
     {
         ::std::uint16_t available_{0xfffeu};
 
+        // Two independent four-bit colors per entry. All five lookups for
+        // an interior allocation can execute without a serial bit-set chain.
+        static constexpr auto pair_exclusions_ = []() constexpr noexcept
+        {
+            ::std::array<::std::uint16_t,256> masks{};
+            for(unsigned pair{}; pair < masks.size(); ++pair)
+            { masks[pair]=static_cast<::std::uint16_t>((1u << (pair & 15u)) | (1u << (pair >> 4u))); }
+            return masks;
+        }();
+
+        [[nodiscard]] static constexpr unsigned pair_exclusions(unsigned a, unsigned b) noexcept
+        { return pair_exclusions_[(a & 15u) | ((b & 15u) << 4u)]; }
+
         // Each entry holds eight three-bit positions and a population in its top byte.
         static constexpr auto byte_entries_ = []() constexpr noexcept
         {
@@ -119,8 +132,17 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                                    ::std::span<::std::uint8_t const,Right> right={}) noexcept
         {
             unsigned excluded{};
-            for(auto tag : left) { excluded |= 1u << tag_class(tag); }
-            for(auto tag : right) { excluded |= 1u << tag_class(tag); }
+            if constexpr(Left == 5u && Right == 5u)
+            {
+                excluded=pair_exclusions(left[0],left[1]) | pair_exclusions(left[2],left[3]) |
+                    pair_exclusions(right[0],right[1]) | pair_exclusions(right[2],right[3]) |
+                    pair_exclusions(left[4],right[4]);
+            }
+            else
+            {
+                for(auto tag : left) { excluded |= 1u << tag_class(tag); }
+                for(auto tag : right) { excluded |= 1u << tag_class(tag); }
+            }
             available_ &= static_cast<::std::uint16_t>(~excluded);
         }
 
