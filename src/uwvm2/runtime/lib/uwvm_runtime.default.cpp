@@ -198,6 +198,7 @@
 #  include <llvm/Transforms/Scalar/GVN.h>
 #  include <llvm/Transforms/Scalar/SimplifyCFG.h>
 #  include <uwvm2/runtime/compiler/llvm_jit/memory_minimum_proof.h>
+#  include <uwvm2/runtime/compiler/llvm_jit/memtag_projection.h>
 #  include <llvm/Transforms/Utils.h>
 #  include <llvm/Transforms/Utils/LoopSimplify.h>
 #  include "uwvm_runtime_llvm_memtag_loop_versioning.h"
@@ -9539,6 +9540,15 @@ namespace uwvm2::runtime::lib
                 ::llvm::PassBuilder pass_builder{::std::addressof(target_machine), pipeline_tuning_options,
                     ::std::nullopt, ::std::addressof(pass_instrumentation)};
                 details::register_runtime_llvm_jit_expanded_lane_unroll_policy(pass_builder);
+                if(module.getNamedMetadata("uwvm.memtag.extract"))
+                {
+                    // The balanced AOT pipeline uses O1. Its peephole hook
+                    // runs on complete SSA after SROA and before loop motion.
+                    pass_builder.registerPeepholeEPCallback([](::llvm::FunctionPassManager& passes, ::llvm::OptimizationLevel)
+                    {
+                        passes.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_projection_pass{});
+                    });
+                }
 
                 pass_builder.registerModuleAnalyses(module_analysis_manager);
                 pass_builder.registerCGSCCAnalyses(cgscc_analysis_manager);

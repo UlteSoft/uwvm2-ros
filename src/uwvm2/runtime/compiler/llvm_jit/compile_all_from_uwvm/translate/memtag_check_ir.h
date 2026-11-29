@@ -59,7 +59,15 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
         if(bits!=32u && bits!=64u) {return false;}
         if(comparison_mask==0u) { return true; } // Authenticated active MTE mapping checks the complete 4-bit tag.
         if(!tag_start) { tag_start=raw->getType()->getIntegerBitWidth()-4u; }
-        auto const tag{b.CreateAnd(b.CreateTrunc(b.CreateLShr(raw,tag_start),b.getInt8Ty()),b.getInt8(15u),"memtag.pointer")};
+        auto* const shifted{b.CreateLShr(raw,tag_start)};
+        if(auto* shift{::llvm::dyn_cast<::llvm::BinaryOperator>(shifted)})
+        {
+            // The optimizer may simplify this integer projection once the
+            // complete function, including loop backedges, is available.
+            b.GetInsertBlock()->getModule()->getOrInsertNamedMetadata("uwvm.memtag.extract");
+            shift->setMetadata("uwvm.memtag.extract", ::llvm::MDNode::get(b.getContext(), {}));
+        }
+        auto const tag{b.CreateAnd(b.CreateTrunc(shifted,b.getInt8Ty()),b.getInt8(15u),"memtag.pointer")};
         // The complete byte span already fits this native data mapping. On a
         // narrow host discard the proven-zero high bits before the shift.
         auto const native_offset{b.CreateZExtOrTrunc(offset,b.getIntNTy(bits))};
