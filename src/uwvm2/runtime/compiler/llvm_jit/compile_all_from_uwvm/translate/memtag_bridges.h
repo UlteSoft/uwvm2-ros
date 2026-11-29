@@ -100,6 +100,45 @@ template<::uwvm2::extension::memtag::opcode Operation>
     return llvm_jit_adm16_private_allocation_bridge<Operation>(owner,input,::uwvm2::extension::memtag::granule_size,minimum);
 }
 
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+template<auto Function> struct private_allocation_host_entry;
+template<class Result, class... Args, Result(*Function)(Args...) noexcept>
+struct private_allocation_host_entry<Function>
+{
+    static Result invoke(::std::uintptr_t token, Args... arguments) noexcept
+    {
+        ::uwvm2::runtime::lib::llvm_jit_publish_ros_provenance(token);
+        return Function(arguments...);
+    }
+};
+#endif
+
+// The private, non-debug allocation bridge has no suspension point between
+// publication and the transition. Pass the compiler's token with the operands
+// so live Wasm arguments need not spill across a separate publication call.
+template<auto Function>
+[[nodiscard]] inline ::llvm::Value* emit_private_allocation_call(::llvm::IRBuilder<>& b,
+    ::llvm::FunctionType* type, ::uwvm2::utils::container::u8string_view name,
+    ::llvm::ArrayRef<::llvm::Value*> arguments) noexcept
+{
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+    if(auto* token=llvm_jit_ros_provenance(b))
+    {
+        ::llvm::SmallVector<::llvm::Type*,5> types{token->getType()};
+        types.append(type->param_begin(),type->param_end());
+        auto* signature=::llvm::FunctionType::get(type->getReturnType(),types,false);
+        auto* target=get_llvm_runtime_bridge_function_symbol_value<private_allocation_host_entry<Function>::invoke>(
+            b,signature,name);
+        if(!target) { return nullptr; }
+        ::llvm::SmallVector<::llvm::Value*,5> values{token};
+        values.append(arguments.begin(),arguments.end());
+        return apply_llvm_jit_calling_conv(b.CreateCall(signature,target,values),get_llvm_jit_host_calling_conv());
+    }
+#endif
+    auto* target=get_llvm_runtime_bridge_function_symbol_value<Function>(b,type,name);
+    return target ? apply_llvm_jit_host_calling_conv(b.CreateCall(type,target,arguments)) : nullptr;
+}
+
 template<::uwvm2::extension::memtag::opcode Operation,typename Address,bool Shared,bool ManagedTraps=false,bool Journal=false>
 [[nodiscard]] inline ::std::uint64_t llvm_jit_memtag_operation_bridge(::std::uintptr_t owner,
     ::std::uint64_t first,::std::uint64_t second,::std::uint64_t third,::std::uint64_t fourth) noexcept(!ManagedTraps)

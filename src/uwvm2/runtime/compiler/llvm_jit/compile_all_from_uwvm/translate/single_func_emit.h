@@ -14934,31 +14934,25 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                                         auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-granule-v1-",
                                             static_cast<unsigned>(Operation))};
                                         auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
-                                        auto* const target{get_llvm_runtime_bridge_function_symbol_value<
-                                            llvm_jit_adm16_private_granule_bridge<Operation>>(ir_builder,type,tag)};
-                                        if(!target) { return nullptr; }
-                                        return apply_llvm_jit_host_calling_conv(ir_builder.CreateCall(type,target,
-                                            {owner,operands[0],::llvm::ConstantInt::get(native,minimum)}));
+                                        return emit_private_allocation_call<llvm_jit_adm16_private_granule_bridge<Operation>>(
+                                            ir_builder,type,tag,{owner,operands[0],::llvm::ConstantInt::get(native,minimum)});
                                     }
                                     auto const type{::llvm::FunctionType::get(wide,{native,wide,wide,native},false)};
                                     auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v1-",
                                         static_cast<unsigned>(Operation))};
                                     auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
-                                    auto* const target{get_llvm_runtime_bridge_function_symbol_value<
-                                        llvm_jit_adm16_private_allocation_bridge<Operation>>(ir_builder,type,tag)};
-                                    if(!target) { return nullptr; }
-                                    return apply_llvm_jit_host_calling_conv(ir_builder.CreateCall(type,target,
-                                        {owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)}));
+                                    return emit_private_allocation_call<llvm_jit_adm16_private_allocation_bridge<Operation>>(
+                                            ir_builder,type,tag,{owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)});
                                 }
                                 auto const type{::llvm::FunctionType::get(address_type,{native,address_type,address_type},false)};
                                 auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-private-allocation-v1-",
                                     static_cast<unsigned>(Operation),u8"-",address_type->getBitWidth())};
                                 auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
-                                auto* const target{address_type->getBitWidth()==64u ?
-                                    get_llvm_runtime_bridge_function_symbol_value<llvm_jit_private_allocation_bridge<Operation,::std::uint64_t>>(ir_builder,type,tag) :
-                                    get_llvm_runtime_bridge_function_symbol_value<llvm_jit_private_allocation_bridge<Operation,::std::uint32_t>>(ir_builder,type,tag)};
-                                if(!target) { return nullptr; }
-                                return apply_llvm_jit_host_calling_conv(ir_builder.CreateCall(type,target,{owner,operands[0],operands[1]}));
+                                return address_type->getBitWidth()==64u ?
+                                    emit_private_allocation_call<llvm_jit_private_allocation_bridge<Operation,::std::uint64_t>>(
+                                        ir_builder,type,tag,{owner,operands[0],operands[1]}) :
+                                    emit_private_allocation_call<llvm_jit_private_allocation_bridge<Operation,::std::uint32_t>>(
+                                        ir_builder,type,tag,{owner,operands[0],operands[1]});
                             }
                         }
                         auto choose{[&]<typename Address,bool Shared>() noexcept
