@@ -240,7 +240,17 @@
                     return b.CreateICmpEQ(tag,expected);
                 };
                 auto* match=matches(offset);
-                if(shape.bytes>1u)match=b.CreateAnd(match,matches(b.CreateAdd(offset,b.getInt64(shape.bytes-1u))));
+                if(shape.bytes>1u)
+                {
+                    // This pass runs on the complete worker function. Prove the
+                    // span from the effective address, including the memarg offset.
+                    // The owner lease keeps a single granule's shadow byte stable.
+                    constexpr auto granule=::uwvm2::extension::memtag::granule_size;
+                    auto const known=::llvm::computeKnownBits(offset,call.getModule()->getDataLayout());
+                    auto const last_start=known.getMaxValue().getZExtValue() & (granule-1u);
+                    if(last_start+shape.bytes>granule)
+                        match=b.CreateAnd(match,matches(b.CreateAdd(offset,b.getInt64(shape.bytes-1u))));
+                }
                 b.CreateCondBr(match,effect,slow,likely);
             }
             b.SetInsertPoint(effect);

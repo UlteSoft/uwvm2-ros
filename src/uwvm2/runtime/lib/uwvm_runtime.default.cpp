@@ -165,6 +165,7 @@
 # if defined(UWVM_RUNTIME_LLVM_JIT)
 // Keep LLVM dependencies behind the backend macro so interpreter-only builds do not pay the compile-time or link dependency cost.
 #  include <llvm/Analysis/TargetTransformInfo.h>
+#  include <llvm/Analysis/ValueTracking.h>
 #  include <llvm/ADT/StringMap.h>
 #  include <llvm/Bitcode/BitcodeReader.h>
 #  include <llvm/Bitcode/BitcodeWriter.h>
@@ -188,6 +189,7 @@
 #  include <llvm/Passes/PassBuilder.h>
 #  include <llvm/Passes/StandardInstrumentations.h>
 #  include <llvm/Support/CodeGen.h>
+#  include <llvm/Support/KnownBits.h>
 #  include <llvm/Support/MemoryBuffer.h>
 #  include <llvm/Support/TargetSelect.h>
 #  include <llvm/MC/MCAsmInfo.h>
