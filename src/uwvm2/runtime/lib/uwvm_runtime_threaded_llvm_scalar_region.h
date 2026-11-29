@@ -369,15 +369,12 @@
                 unsigned rank{};
                 ::std::size_t proved_polls{};
                 ::std::size_t simd_instructions{};
-                for(auto& block:function)order.try_emplace(&block,rank++);
-                for(auto& block:function)
+                ::llvm::ReversePostOrderTraversal<::llvm::Function*> reachable{&function};
+                for(auto* block:reachable)order.try_emplace(block,rank++);
+                for(auto* current:reachable)
                 {
-                    // Every cycle, including an irreducible cycle, has a
-                    // non-increasing edge in this fixed block order. Scalar-
-                    // free loops must also yield to a pending exclusive writer.
-                    for(auto* next: ::llvm::successors(&block))
-                        if(order.lookup(next)<=order.lookup(&block))
-                        {checkpoints.push_back(&*block.getFirstInsertionPt());break;}
+                    auto& block=*current;
+                    auto const previous_sites=sites.size();
                     for(auto& inst:block)
                     {
                         if(auto* call=::llvm::dyn_cast<::llvm::CallInst>(&inst))
@@ -409,6 +406,18 @@
                         else if(inst.isTerminator() && !inst.getNumSuccessors() && !block.getTerminatingMustTailCall())
                             boundaries.push_back(&inst);
                     }
+                    // Every reachable cycle has a non-increasing RPO edge,
+                    // even with multiple loop entries. An admitted access on
+                    // this block already tests for a waiting writer, releasing
+                    // the reader lease on its slow path. Keep an explicit
+                    // checkpoint on backedges without such an access.
+                    if(sites.size()==previous_sites)
+                        for(auto* next: ::llvm::successors(current))
+                            if(order.lookup(next)<=order.lookup(current))
+                            {
+                                checkpoints.push_back(&*block.getFirstInsertionPt());
+                                break;
+                            }
                 }
                 if(sites.empty())continue;
                 auto const instructions=sites.size()*50u+simd_instructions+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u;
