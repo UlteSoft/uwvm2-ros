@@ -3548,6 +3548,19 @@ struct runtime_memory_access_info_t
         return mmap_data_capacity != 0uz && mmap_data_capacity <= mmap_partial_guard_limit &&
             offset <= mmap_partial_guard_limit - mmap_data_capacity;
     }
+
+    // When the immediate exceeds the trailing guard, restrict the base to
+    // starts whose entire access fits the owner's physical growth ceiling.
+    // Every such byte is mapped or protected. A larger base cannot become
+    // valid after memory.grow. Subtract before adding to keep this exact for
+    // 64-bit immediates on both host widths. Zero leaves the generic path.
+    [[nodiscard]] constexpr ::std::size_t mmap_exact_base_limit(
+        ::std::uint64_t offset, ::std::size_t width) const noexcept
+    {
+        if(!mmap_partial_guard_limit || !width || mmap_data_capacity > stable_memory_reserved_span_bytes ||
+           offset >= mmap_data_capacity || width > mmap_data_capacity - offset) { return 0u; }
+        return mmap_data_capacity - static_cast<::std::size_t>(offset) - width + 1u;
+    }
 };
 
 [[nodiscard]] inline constexpr bool runtime_local_imported_page_size_is_representable(::std::uint_least64_t page_size_bytes) noexcept

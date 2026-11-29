@@ -83,6 +83,10 @@ int main(int argc,char** argv)
  d::runtime_memory_access_info_t info{};
  d::populate_runtime_memory_access_info_mmap_fields(info,memory);
  CHECK(info.mmap_data_capacity==2*65536 && info.mmap_partial_guard_limit>=info.mmap_data_capacity);
+ CHECK(info.mmap_exact_base_limit(65536,4)==65533);
+ CHECK(info.mmap_exact_base_limit(info.mmap_data_capacity-4,4)==1);
+ CHECK(info.mmap_exact_base_limit(info.mmap_data_capacity-3,4)==0);
+ CHECK(info.mmap_exact_base_limit(UINT64_MAX,1)==0);
  auto const last_offset=info.mmap_partial_guard_limit-info.mmap_data_capacity;
  CHECK(info.mmap_guard_covers_base_offset(last_offset) && !info.mmap_guard_covers_base_offset(last_offset+1));
  {

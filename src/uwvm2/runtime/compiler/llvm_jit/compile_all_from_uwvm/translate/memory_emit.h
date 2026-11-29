@@ -349,9 +349,9 @@ template <typename LoadLength>
     }
     else if(protection == llvm_jit_memory_protection::guarded_base && !proved_guard)
     {
-        // The caller proved that every base below the immutable data capacity
+        // The caller proved that every base below this exclusive threshold
         // leaves the entire memarg inside this mmap. The guard handles current
-        // length changes. A base at or above capacity can only trap, even if
+        // length changes. A base at or above the threshold can only trap, even if
         // the 65-bit effective address would wrap back into the reservation.
         auto function{b.GetInsertBlock()->getParent()};
         auto trap{::llvm::BasicBlock::Create(b.getContext(), "memory.oob.trap", function)};
@@ -584,17 +584,23 @@ template<typename MaskedAddress>
         else { protection = llvm_jit_memory_protection::software; }
     }
     auto partial_limit{info.mmap_partial_guard_limit};
+    bool const fits_guard_tail{info.mmap_guard_covers_base_offset(static_offset)};
     // A Wasm64 base below capacity and this static offset cannot leave the
     // protected prefix. Field accesses at different offsets can therefore
-    // share one base comparison. Masked multibyte stores retain their single
+    // share one base comparison. For larger immediates use the exact last
+    // admissible start, so a load followed by an equal-width store can share
+    // the threshold as well. Small masked multibyte stores keep their
     // explicit end check instead of gaining a page-crossing preflight.
     if(allow_fault_guard && !checked && address != nullptr && address->getType()->isIntegerTy(64u) &&
        (protection == llvm_jit_memory_protection::partial_guard ||
-        (protection == llvm_jit_memory_protection::masked_length && (!is_store || access_size == 1uz))) &&
-       info.mmap_guard_covers_base_offset(static_offset))
+        (protection == llvm_jit_memory_protection::masked_length && (!fits_guard_tail || !is_store || access_size == 1uz))))
     {
-        protection = llvm_jit_memory_protection::guarded_base;
-        partial_limit = info.mmap_data_capacity;
+        auto const limit{fits_guard_tail ? info.mmap_data_capacity : info.mmap_exact_base_limit(static_offset, access_size)};
+        if(limit)
+        {
+            protection = llvm_jit_memory_protection::guarded_base;
+            partial_limit = limit;
+        }
     }
     ::std::uint64_t raw_prefix{};
 #if defined(UWVM_SUPPORT_MMAP)
@@ -603,7 +609,7 @@ template<typename MaskedAddress>
        raw_address->getType()->isIntegerTy(64u) && !::llvm::isa<::llvm::ConstantInt>(raw_address))
     {
         auto const mask{shadow.address_mask()};
-        if(protection == llvm_jit_memory_protection::guarded_base && partial_limit != 0u && partial_limit - 1u <= mask)
+        if(protection == llvm_jit_memory_protection::guarded_base && fits_guard_tail && partial_limit != 0u && partial_limit - 1u <= mask)
         { raw_prefix = partial_limit; }
         else if(is_store && protection == llvm_jit_memory_protection::masked_length)
         {
