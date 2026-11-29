@@ -6,6 +6,9 @@
 # include <cstddef>
 # include <cstdint>
 # include <span>
+# if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
+#  include <immintrin.h>
+# endif
 # include "instruction.h"
 # include "software_x86.h"
 #endif
@@ -74,15 +77,36 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         [[nodiscard]] static constexpr unsigned byte_position(::std::uint32_t entry, unsigned rank) noexcept
         { return (entry >> (3u * rank)) & 7u; }
 
+        // Zero is permanently excluded, leaving at most fifteen legal colors.
+        static constexpr auto rejection_threshold_ = []() constexpr noexcept
+        {
+            ::std::array<::std::uint8_t,16> thresholds{};
+            for(unsigned count{1}; count < thresholds.size(); ++count)
+            { thresholds[count] = static_cast<::std::uint8_t>(65536u % count); }
+            return thresholds;
+        }();
+
         [[nodiscard]] static constexpr tag_selection choose_rank(::std::uint16_t entropy, unsigned total, unsigned& rank) noexcept
         {
             if (!total) { return tag_selection::no_color; }
             ::std::uint32_t const product{static_cast<::std::uint32_t>(entropy) * total};
             unsigned const low{product & 0xffffu};
-            if (low < total && low < 65536u % total) { return tag_selection::retry_entropy; }
+            if (low < rejection_threshold_[total]) { return tag_selection::retry_entropy; }
             rank = product >> 16u;
             return tag_selection::selected;
         }
+
+#if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
+        [[nodiscard,gnu::target("bmi2,popcnt")]] static tag_selection select_bmi2(
+            ::std::uint16_t mask, ::std::uint16_t entropy, ::std::uint8_t& out) noexcept
+        {
+            unsigned rank{};
+            auto const status{choose_rank(entropy,::std::popcount(mask),rank)};
+            if(status == tag_selection::selected)
+            { out = static_cast<::std::uint8_t>(::std::countr_zero(_pdep_u32(1u << rank,mask))); }
+            return status;
+        }
+#endif
 
     public:
         constexpr explicit allocation_neighborhood(address_width, bool = false) noexcept {}
@@ -128,6 +152,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
 
         [[nodiscard]] constexpr tag_selection select(::std::uint16_t entropy, ::std::uint8_t& out) const noexcept
         {
+#if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
+            if !consteval
+            {
+                if(software_x86::host_features.bmi2_popcnt) { return select_bmi2(available_,entropy,out); }
+            }
+#endif
             auto const low{byte_entries_[static_cast<::std::uint8_t>(available_)]};
             auto const high{byte_entries_[static_cast<::std::uint8_t>(available_ >> 8u)]};
             unsigned const lower_count{low >> 24u};
