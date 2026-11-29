@@ -24,12 +24,22 @@
             auto* gate=memory->memtag_shadow.shared_tag_gate_;
             if(!gate || e->scalar_gate)return 0u;
             auto old=gate->bits.load(::std::memory_order_relaxed);
-            if((old&(locks::rwlock_writer_mask()|locks::rwlock_pending_mask())) ||
-               old>UINT_MAX-locks::rwlock_reader_mask() ||
-               !gate->bits.compare_exchange_strong(old,old+locks::rwlock_reader_mask(),
-                    ::std::memory_order_acquire,::std::memory_order_relaxed))return 0u;
-            e->scalar_gate=gate;
-            return 1u;
+            // Concurrent readers may change only the count between the load
+            // and CAS. Use the refreshed word on a bounded retry. A writer,
+            // cancellation, or an exhausted count still takes the slow path.
+            for(unsigned attempt{}; attempt != 3u; ++attempt)
+            {
+                if((old&(locks::rwlock_writer_mask()|locks::rwlock_pending_mask())) ||
+                   old>UINT_MAX-locks::rwlock_reader_mask())return 0u;
+                if(gate->bits.compare_exchange_strong(old,old+locks::rwlock_reader_mask(),
+                       ::std::memory_order_acquire,::std::memory_order_relaxed))
+                {
+                    e->scalar_gate=gate;
+                    return 1u;
+                }
+                if(stopped(*e))return 0u;
+            }
+            return 0u;
         }
 
         static ::std::uintptr_t scalar_region_poll(::std::size_t function) noexcept
