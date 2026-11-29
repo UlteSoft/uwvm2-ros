@@ -184,24 +184,25 @@
                 !frame->isArrayAllocation() && frame->getAllocatedType()==vector ? frame : nullptr;
         }
 
-        static void move_simd_region_bytes(::llvm::IRBuilder<>& b,::llvm::Value* shared,
+        static void move_simd_region(::llvm::IRBuilder<>& b,::llvm::Value* shared,
             ::llvm::AllocaInst* frame,bool store)
         {
-            auto* vector=frame->getAllocatedType();
-            ::llvm::Value* value=store ? static_cast<::llvm::Value*>(b.CreateLoad(vector,frame)) : ::llvm::PoisonValue::get(vector);
-            for(unsigned i{};i<16u;++i)
+            namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
+            // Region admission proves little endian and provides the unaligned
+            // i64 MOV. Ordinary shared v128 accesses may tear. Keep both halves
+            // ordered under the same reader, including at a granule boundary.
+            auto* half=b.getInt64Ty();
+            auto* halves=::llvm::FixedVectorType::get(half,2u);
+            auto* bytes=frame->getAllocatedType();
+            ::llvm::Value* value=::llvm::PoisonValue::get(halves);
+            if(store)value=b.CreateBitCast(b.CreateAlignedLoad(bytes,frame,frame->getAlign()),halves);
+            for(unsigned i{};i<2u;++i)
             {
-                auto* at=b.CreateConstGEP1_64(b.getInt8Ty(),shared,i);
-                if(store)b.CreateAlignedStore(b.CreateExtractElement(value,i),at,::llvm::Align{1u},true)
-                    ->setAtomic(::llvm::AtomicOrdering::Monotonic);
-                else
-                {
-                    auto* byte=b.CreateAlignedLoad(b.getInt8Ty(),at,::llvm::Align{1u},true);
-                    byte->setAtomic(::llvm::AtomicOrdering::Monotonic);
-                    value=b.CreateInsertElement(value,byte,i);
-                }
+                auto* at=b.CreateConstGEP1_64(b.getInt8Ty(),shared,i*8u);
+                if(store)static_cast<void>(emit::emit_threaded_scalar_move(b,at,half,b.CreateExtractElement(value,i)));
+                else value=b.CreateInsertElement(value,emit::emit_threaded_scalar_move(b,at,half),i);
             }
-            if(!store)b.CreateStore(value,frame);
+            if(!store)b.CreateAlignedStore(b.CreateBitCast(value,bytes),frame,frame->getAlign());
         }
 
         static void emit_scalar_region_access(::llvm::CallInst& call,scalar_region_ir const& r,
@@ -269,7 +270,7 @@
             {
                 // The complete 16-byte interval and both endpoint granules
                 // have passed under this reader lease before the first effect.
-                move_simd_region_bytes(b,at,frame,shape.store);
+                move_simd_region(b,at,frame,shape.store);
                 b.CreateBr(done);
                 if(post_poll)continue_scalar_poll(*post_poll,effect,slow,r.stop);
                 return;
