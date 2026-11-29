@@ -58,24 +58,6 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
     {
         ::std::uint16_t available_{0xfffeu};
 
-        // A four-bit palette has fifteen usable tags. Pack their sorted
-        // positions in the low fifteen nibbles and the count in the last.
-        // Each doubling adds the next tag to every smaller palette.
-        static constexpr auto ranked_palettes_ = []() constexpr noexcept
-        {
-            ::std::array<::std::uint64_t, 1u << 15u> words{};
-            for(unsigned size{1}, tag{1}; size < words.size(); size *= 2u, ++tag)
-            {
-                for(unsigned i{}; i < size; ++i)
-                {
-                    auto const prior{words[i]};
-                    auto const shift{4u * static_cast<unsigned>(prior >> 60u)};
-                    words[size + i] = (prior + (UINT64_C(1) << 60u)) | (static_cast<::std::uint64_t>(tag) << shift);
-                }
-            }
-            return words;
-        }();
-
         // Two independent four-bit colors per entry. All five lookups for
         // an interior allocation can execute without a serial bit-set chain.
         static constexpr auto pair_exclusions_ = []() constexpr noexcept
@@ -190,17 +172,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             return true;
         }
 
-        [[nodiscard,gnu::always_inline]] constexpr tag_selection select(::std::uint16_t entropy, ::std::uint8_t& out) const noexcept
+        [[nodiscard]] constexpr tag_selection select(::std::uint16_t entropy, ::std::uint8_t& out) const noexcept
         {
-            if constexpr(sizeof(::std::uintptr_t) == 8u)
-            {
-                auto const palette{ranked_palettes_[available_ >> 1u]};
-                unsigned rank{};
-                auto const status{choose_rank(entropy, static_cast<unsigned>(palette >> 60u), rank)};
-                if(status == tag_selection::selected)
-                { out = static_cast<::std::uint8_t>((palette >> (4u * rank)) & 15u); }
-                return status;
-            }
 #if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
             if !consteval
             {
