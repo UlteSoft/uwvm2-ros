@@ -87,7 +87,14 @@
             return memory_geometry(*memory,[&]<typename Address,bool Shared>() noexcept -> ::std::uint64_t
             {
                 ::std::array<Address,4u> arguments{static_cast<Address>(first),static_cast<Address>(second),static_cast<Address>(third),static_cast<Address>(fourth)};
-                auto const result=::uwvm2::runtime::memtag::execute<true,Address,Shared>(*memory,Operation,
+                // The Wasm instruction is already fixed at this call site.
+                // Keep it constant through the exclusive lifecycle transition.
+                constexpr auto selected{[] {
+                    if constexpr(Shared && mt::is_allocation_operation(Operation))
+                        return ::std::integral_constant<mt::opcode,Operation>{};
+                    else return Operation;
+                }()};
+                auto const result=::uwvm2::runtime::memtag::execute<true,Address,Shared>(*memory,selected,
                     ::std::span<Address const>{arguments.data(),descriptor->operand_count});
                 if(!result)
                 {

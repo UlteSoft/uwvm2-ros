@@ -265,9 +265,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
     }
 
     /// @brief Apply a decoded lifecycle operation with entropy already drawn by the caller.
-    template<::std::unsigned_integral Address, bool Shared>
+    template<::std::unsigned_integral Address, bool Shared, typename Operation>
     [[nodiscard]] inline operation_result<Address> transition_allocation(managed_allocations& directory,
-        bool hardware, opcode operation, ::std::span<Address const> arguments, ::std::span<::std::byte> data,
+        bool hardware, Operation operation, ::std::span<Address const> arguments, ::std::span<::std::byte> data,
         shadow_view<Address,Shared> view, ::std::uint16_t entropy, bool& retry) noexcept
     {
         return allocation_details::transition(directory,hardware,operation,arguments[0],arguments[1],data,view,

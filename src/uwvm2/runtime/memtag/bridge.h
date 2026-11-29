@@ -507,12 +507,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::memtag
     }
 
     template<bool Enabled, ::std::unsigned_integral Address, bool Shared, typename Memory,
-        typename Random=decltype(&next_random_tag)>
+        typename Random=decltype(&next_random_tag), typename Operation=::uwvm2::extension::memtag::opcode>
     [[nodiscard]] inline execution_result<Address> execute(
-        Memory const& memory, ::uwvm2::extension::memtag::opcode operation,
+        Memory const& memory, Operation selected,
         ::std::span<Address const> arguments,Random random_source=&next_random_tag) noexcept
     {
         namespace mt = ::uwvm2::extension::memtag;
+        mt::opcode const operation{selected};
         using view_type = mt::shadow_view<Address,Shared>;
         execution_result<Address> result{};
         auto const* descriptor{mt::find_instruction(static_cast<::std::uint32_t>(operation))};
@@ -575,7 +576,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::memtag
                         return memory.memtag_shadow.template with_shared_tag_lease<Shared,true>([&]() noexcept
                         {
                             return mt::transition_allocation(memory.memtag_shadow.allocation_directory(),
-                                memory.memtag_shadow.hardware_selected(),operation,arguments,data,
+                                memory.memtag_shadow.hardware_selected(),selected,arguments,data,
                                 memory.memtag_shadow.template view_under_tag_lease<Address,Shared>(data.size()),word,retry);
                         });
                     });
