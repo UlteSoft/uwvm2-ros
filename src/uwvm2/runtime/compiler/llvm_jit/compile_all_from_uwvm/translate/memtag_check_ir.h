@@ -72,7 +72,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
         // narrow host discard the proven-zero high bits before the shift.
         auto const native_offset{b.CreateZExtOrTrunc(offset,b.getIntNTy(bits))};
         auto const first{b.CreateLShr(native_offset,4u,"memtag.first")};
-        auto const check{[&](::llvm::Value* granule) noexcept
+        auto const load_tag{[&](::llvm::Value* granule) noexcept
         {
             auto const address{b.CreateGEP(b.getInt8Ty(),tags,granule,"memtag.address")};
             auto const stored{b.CreateLoad(b.getInt8Ty(),address,"memtag.allocation")};
@@ -93,22 +93,24 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
                         ::llvm::ValueAsMetadata::get(data_global),
                         ::llvm::ConstantAsMetadata::get(b.getInt64(immutable_minimum))}));
             }
+            return stored;
+        }};
+        auto const mismatch{[&](::llvm::Value* stored) noexcept
+        {
+            return comparison_mask==0xffu ? b.CreateICmpNE(tag,stored) :
+                b.CreateICmpNE(b.CreateAnd(b.CreateXor(tag,stored),b.getInt8(comparison_mask)),b.getInt8(0u));
+        }};
+        auto const branch_on_mismatch{[&](::llvm::Value* failed, auto&& report) noexcept
+        {
             auto const fn{b.GetInsertBlock()->getParent()};
             auto const bad{::llvm::BasicBlock::Create(b.getContext(),"memtag.mismatch",fn)};
             auto const good{::llvm::BasicBlock::Create(b.getContext(),"memtag.matches",fn)};
-            // Software compares the byte containing each four-bit allocation
-            // tag. A masked comparison retains the loaded value for diagnostics.
-            auto* const mismatch{comparison_mask==0xffu ? b.CreateICmpNE(tag,stored) :
-                b.CreateICmpNE(b.CreateAnd(b.CreateXor(tag,stored),b.getInt8(comparison_mask)),b.getInt8(0u))};
             // This is layout/profile information, never a tag assumption.
             // Both successors and every diagnostic side effect remain present.
-            b.CreateCondBr(mismatch,bad,good,
+            b.CreateCondBr(failed,bad,good,
                 ::llvm::MDBuilder{b.getContext()}.createBranchWeights(1u,2000u));
             b.SetInsertPoint(bad);
-            // The common fault ABI uses the granule's starting BYTE offset,
-            // matching shadow_view::check, not the shadow-array element index.
-            fail(b.CreateZExtOrTrunc(raw,b.getInt64Ty()),b.CreateShl(b.CreateZExtOrTrunc(granule,b.getInt64Ty()),4u),
-                b.CreateZExt(tag,b.getInt32Ty()),b.CreateZExt(stored,b.getInt32Ty()));
+            report();
             // LLVM 23 getTerminator() requires a well-formed block and no
             // longer returns null for an unterminated block. Inspect the last
             // instruction without asking that API to assume the very property
@@ -122,6 +124,30 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
             }
             b.SetInsertPoint(good);return true;
         }};
+        auto const report{[&](::llvm::Value* granule,::llvm::Value* stored) noexcept
+        {
+            // The runtime reports a byte offset and the first mismatching tag.
+            fail(b.CreateZExtOrTrunc(raw,b.getInt64Ty()),b.CreateShl(b.CreateZExtOrTrunc(granule,b.getInt64Ty()),4u),
+                 b.CreateZExt(tag,b.getInt32Ty()),b.CreateZExt(stored,b.getInt32Ty()));
+        }};
+        auto const check{[&](::llvm::Value* granule) noexcept
+        {
+            auto const stored{load_tag(granule)};
+            return branch_on_mismatch(mismatch(stored),[&]{ report(granule,stored); });
+        }};
+        if(!shared && !deferred_fault && bytes >= 4u && bits == 64u)
+        {
+            // The complete byte span has already passed the data bounds proof.
+            // Its endpoints are always readable, even when they name the same
+            // shadow byte at the last granule. Keep the first failure's identity.
+            auto const last{b.CreateLShr(b.CreateAdd(native_offset,b.getInt64(bytes-1u)),4u)};
+            auto const head{load_tag(first)}, tail{load_tag(last)};
+            auto const head_bad{mismatch(head)};
+            return branch_on_mismatch(b.CreateOr(head_bad,mismatch(tail)),[&]
+            {
+                report(b.CreateSelect(head_bad,first,last),b.CreateSelect(head_bad,head,tail));
+            });
+        }
         if(!check(first)) {return false;}
         if(bytes!=1u)
         {
