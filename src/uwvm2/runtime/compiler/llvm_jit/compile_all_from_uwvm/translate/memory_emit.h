@@ -238,7 +238,7 @@ template <typename LoadLength>
     ::std::uint64_t static_offset, ::std::size_t access_size,
     llvm_jit_memory_protection protection, ::std::uint64_t partial_limit, LoadLength&& load_length,
     ::std::size_t memory_index = 0uz, ::std::uint64_t declared_minimum = 0u,
-    ::std::uint64_t threaded_scalar_limit = 0u) noexcept
+    ::std::uint64_t committed_base_limit = 0u) noexcept
 {
     if(base == nullptr || address == nullptr || !address->getType()->isIntegerTy() || access_size == 0uz) { return nullptr; }
     auto address_bits{address->getType()->getIntegerBitWidth()};
@@ -281,9 +281,9 @@ template <typename LoadLength>
         if((pointer_bits == 64u || declared_minimum <= 0xffff'ffffull) &&
            llvm_jit_address_span_within_minimum(address, static_offset, access_size,
                declared_minimum, module.getDataLayout())) { return true; }
-        // The private threaded world pins this exact shared native owner.
-        // Every raw index below the limit fits the complete access in its
-        // committed declared minimum. A peer may grow it beyond that prefix.
+        // The owner committed its declared minimum before execution. An
+        // access wholly in that prefix needs no publication from a grow.
+        // The slow path still acquires the live length for the grown suffix.
         auto length{load_length()};
         if(length == nullptr) { return false; }
         // The native memory extent is size_t. Reject an inconsistent bridge ABI
@@ -291,12 +291,12 @@ template <typename LoadLength>
         if(!length->getType()->isIntegerTy(pointer_bits)) { return false; }
         auto* const start=b.GetInsertBlock();
         ::llvm::BasicBlock* live{};
-        if(threaded_scalar_limit && protection==llvm_jit_memory_protection::software)
+        if(committed_base_limit)
         {
             if(auto* load=::llvm::dyn_cast<::llvm::LoadInst>(length);
                load && !load->isVolatile() && load->getOrdering()==::llvm::AtomicOrdering::Acquire && load->getParent()==start)
             {
-                live=::llvm::BasicBlock::Create(b.getContext(),"threaded.memory.length",start->getParent());
+                live=::llvm::BasicBlock::Create(b.getContext(),"memory.grown.length",start->getParent());
                 load->moveBefore(*live,live->end());
                 b.SetInsertPoint(live);
             }
@@ -335,9 +335,10 @@ template <typename LoadLength>
         if(live)
         {
             auto* const ready=b.GetInsertBlock();
-            live->getTerminator()->setMetadata("uwvm.threaded.scalar.bounds",::llvm::MDNode::get(b.getContext(),{}));
+            if(protection==llvm_jit_memory_protection::software)
+                live->getTerminator()->setMetadata("uwvm.threaded.scalar.bounds",::llvm::MDNode::get(b.getContext(),{}));
             b.SetInsertPoint(start);
-            b.CreateCondBr(b.CreateICmpULT(dynamic,b.getInt64(threaded_scalar_limit)),ready,live,
+            b.CreateCondBr(b.CreateICmpULT(dynamic,b.getInt64(committed_base_limit)),ready,live,
                 ::llvm::MDBuilder{b.getContext()}.createBranchWeights(8u,1u));
             b.SetInsertPoint(ready);
         }
@@ -626,7 +627,21 @@ template<typename MaskedAddress>
         }
     }
 #endif
-    ::std::uint64_t threaded_scalar_limit{};
+    ::std::uint64_t committed_base_limit{};
+    if(allow_fault_guard && shadow.enabled() && !shadow.shared() && shadow.stable_address() &&
+       protection == llvm_jit_memory_protection::masked_length && access_size <= 16u)
+    {
+        auto const minimum{info.declared_minimum_byte_length};
+        if(static_offset < minimum && access_size <= minimum - static_offset)
+        {
+            // Use the canonical ADM address. A common bound for small fields
+            // lets adjacent accesses share the prefix test. Tag checks still
+            // run for the complete byte span on both paths.
+            auto const end{static_offset + access_size};
+            constexpr ::std::uint64_t fields{64u};
+            committed_base_limit = minimum - (end <= fields && fields <= minimum ? fields : end) + 1u;
+        }
+    }
     if(scalar && address && threaded_host_emission_scope::selected() && protection==llvm_jit_memory_protection::software &&
        !shadow.enabled() && !shadow.ignored_bits() && info.effective_page_limits && info.stable_memory_length_p &&
        ::uwvm2::runtime::wasm_threads::is_shared(*info.memory_p))
@@ -646,13 +661,13 @@ template<typename MaskedAddress>
                fits_address_width &&
                minimum<=info.stable_memory_length_p->load(::std::memory_order_acquire) &&
                threaded_host_emission_scope::record_scalar_bounds(b.GetInsertBlock()->getModule(),*module))
-                threaded_scalar_limit=minimum-static_offset-access_size+1u;
+                committed_base_limit=minimum-static_offset-access_size+1u;
         }
     }
     auto pointer{emit_llvm_jit_adm_raw_prefix(b, base, raw_address, static_offset, raw_prefix, [&] {
         return emit_llvm_jit_memory_address(b, base, address, static_offset, access_size, protection, partial_limit,
             [&]() noexcept { return emit_llvm_jit_memory_length(state, true); }, state.current_memory_index,
-            info.declared_minimum_byte_length, threaded_scalar_limit);
+            info.declared_minimum_byte_length, committed_base_limit);
     })};
     if(pointer != nullptr && checked)
     {
