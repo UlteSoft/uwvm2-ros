@@ -599,9 +599,7 @@ template<typename MaskedAddress>
     ::std::uint64_t raw_prefix{};
 #if defined(UWVM_SUPPORT_MMAP)
     if(allow_fault_guard && access_size != 0uz && access_size <= ::uwvm2::object::memory::linear::mmap_guard_max_access_size &&
-       // An unchecked access uses the same address mask even when this
-       // private memory carries tags. Nonzero high bits take the masked edge.
-       shadow.ignored_bits() && !checked && !shadow.shared() &&
+       shadow.ignored_bits() && !shadow.enabled() && !shadow.shared() &&
        raw_address->getType()->isIntegerTy(64u) && !::llvm::isa<::llvm::ConstantInt>(raw_address))
     {
         auto const mask{shadow.address_mask()};
