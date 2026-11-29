@@ -72,10 +72,12 @@
             ::llvm::DenseMap<::llvm::Function*,shared_scalar_shape> declarations;
             for(auto const& bridge:emitted_bridges_)
             {
-                if(!emit::memtag_shared_lease_declaration(*bridge.declaration,emit::memtag_shared_access_family::scalar,
-                    sizeof(::std::uintptr_t)*CHAR_BIT,emit::get_llvm_jit_host_calling_conv()))continue;
+                bool const scalar=emit::memtag_shared_lease_declaration(*bridge.declaration,emit::memtag_shared_access_family::scalar,
+                    sizeof(::std::uintptr_t)*CHAR_BIT,emit::get_llvm_jit_host_calling_conv());
+                if(!scalar && !(region && bridge.declaration->getReturnType()->isVoidTy()))continue;
                 shared_scalar_shape shape{};
-                if(memtag_bridge_replacement(*bridge.declaration,bridge.original,&shape)&&shape.bytes)
+                if(memtag_bridge_replacement(*bridge.declaration,bridge.original,&shape) && shape.bytes &&
+                   (scalar || shape.result_bits==128u))
                     declarations.try_emplace(bridge.declaration,shape);
             }
             char const name[]{"uwvm.threaded.scalar.state.v1"};

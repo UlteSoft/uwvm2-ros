@@ -337,7 +337,11 @@
                 constexpr bool store=Op==code::v128_store||Op==code::v128_store8_lane||
                     Op==code::v128_store16_lane||Op==code::v128_store32_lane||Op==code::v128_store64_lane;
                 if(original==address(&emit::llvm_jit_memtag_simd_bridge<Op,Address,Shared,false>))
+                {
                     replacement=address(&simd_memory<Op,true>);
+                    if constexpr(Shared && (Op==code::v128_load || Op==code::v128_store))
+                        if(shape)*shape={sizeof(Address)*CHAR_BIT,128u,16u,false,store};
+                }
                 if constexpr(store)
                 {
                     if(original==address(&emit::llvm_jit_simd_memory_store_bridge<Op>))replacement=address(&simd_store<Op>);

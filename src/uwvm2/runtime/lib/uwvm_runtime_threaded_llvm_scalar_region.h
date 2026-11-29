@@ -149,8 +149,53 @@
         }
 #endif
 
+        // Accept only the private frame slot created by the v128 emitter.
+        // A Wasm address, lane operation or other host pointer cannot select
+        // the native destination. The declaration's native endpoint has
+        // already been matched to the exact shared full-width specialization.
+        static ::llvm::AllocaInst* simd_region_frame(::llvm::CallInst& call,bool store)
+        {
+            namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
+            auto* fn=call.getCalledFunction();
+            auto* word=::llvm::IntegerType::get(call.getContext(),sizeof(::std::uintptr_t)*CHAR_BIT);
+            auto* wide=::llvm::Type::getInt64Ty(call.getContext());
+            auto* type=::llvm::FunctionType::get(::llvm::Type::getVoidTy(call.getContext()),
+                {word,wide,wide,word,wide,word},false);
+            auto const convention=emit::get_llvm_jit_host_calling_conv();
+            if(!fn || !fn->isDeclaration() || fn->getFunctionType()!=type || call.getFunctionType()!=type ||
+               fn->getCallingConv()!=convention || call.getCallingConv()!=convention || call.isTailCall())return nullptr;
+            auto const* lane=::llvm::dyn_cast<::llvm::ConstantInt>(call.getArgOperand(4u));
+            auto const* unused=::llvm::dyn_cast<::llvm::ConstantInt>(call.getArgOperand(store?5u:3u));
+            if(!lane || !lane->isZero() || !unused || !unused->isZero())return nullptr;
+            auto* cast=::llvm::dyn_cast<::llvm::PtrToIntInst>(call.getArgOperand(store?3u:5u));
+            auto* frame=cast ? ::llvm::dyn_cast<::llvm::AllocaInst>(cast->getPointerOperand()) : nullptr;
+            auto* vector=::llvm::FixedVectorType::get(::llvm::Type::getInt8Ty(call.getContext()),16u);
+            return frame && frame->getFunction()==call.getFunction() && frame->isStaticAlloca() &&
+                !frame->isArrayAllocation() && frame->getAllocatedType()==vector ? frame : nullptr;
+        }
+
+        static void move_simd_region_bytes(::llvm::IRBuilder<>& b,::llvm::Value* shared,
+            ::llvm::AllocaInst* frame,bool store)
+        {
+            auto* vector=frame->getAllocatedType();
+            ::llvm::Value* value=store ? static_cast<::llvm::Value*>(b.CreateLoad(vector,frame)) : ::llvm::PoisonValue::get(vector);
+            for(unsigned i{};i<16u;++i)
+            {
+                auto* at=b.CreateConstGEP1_64(b.getInt8Ty(),shared,i);
+                if(store)b.CreateAlignedStore(b.CreateExtractElement(value,i),at,::llvm::Align{1u},true)
+                    ->setAtomic(::llvm::AtomicOrdering::Monotonic);
+                else
+                {
+                    auto* byte=b.CreateAlignedLoad(b.getInt8Ty(),at,::llvm::Align{1u},true);
+                    byte->setAtomic(::llvm::AtomicOrdering::Monotonic);
+                    value=b.CreateInsertElement(value,byte,i);
+                }
+            }
+            if(!store)b.CreateStore(value,frame);
+        }
+
         static void emit_scalar_region_access(::llvm::CallInst& call,scalar_region_ir const& r,
-            shared_scalar_layout layout,shared_scalar_shape shape,::llvm::CallInst* post_poll)
+            shared_scalar_layout layout,shared_scalar_shape shape,::llvm::CallInst* post_poll,::llvm::AllocaInst* frame)
         {
             namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
             auto* entry=call.getParent();
@@ -200,6 +245,15 @@
             }
             b.SetInsertPoint(effect);
             auto* at=b.CreateGEP(byte,r.base,b.CreateZExtOrTrunc(offset,word));
+            if(frame)
+            {
+                // The complete 16-byte interval and both endpoint granules
+                // have passed under this reader lease before the first effect.
+                move_simd_region_bytes(b,at,frame,shape.store);
+                b.CreateBr(done);
+                if(post_poll)continue_scalar_poll(*post_poll,effect,slow,r.stop);
+                return;
+            }
             auto* bits=b.getIntNTy(shape.bytes*8u);
             ::llvm::Value* value=shape.store ? b.CreateTruncOrBitCast(call.getArgOperand(3u),bits) : nullptr;
             // The same admitted x86 MOV as ordinary shared Wasm only touches
@@ -285,13 +339,15 @@
             for(auto& function:module)
             {
                 if(function.isDeclaration())continue;
-                struct site { ::llvm::CallInst* call;shared_scalar_layout layout;shared_scalar_shape shape;::llvm::CallInst* post; };
+                struct site { ::llvm::CallInst* call;shared_scalar_layout layout;shared_scalar_shape shape;
+                    ::llvm::CallInst* post;::llvm::AllocaInst* frame; };
                 ::llvm::SmallVector<site,16> sites;
                 ::llvm::SmallVector<::llvm::Instruction*,32> boundaries,checkpoints;
                 ::llvm::SmallVector<::std::pair<::llvm::CallInst*,scalar_poll_proof>,16> publications;
                 ::llvm::DenseMap<::llvm::BasicBlock*,unsigned> order;
                 unsigned rank{};
                 ::std::size_t proved_polls{};
+                ::std::size_t simd_instructions{};
                 for(auto& block:function)order.try_emplace(&block,rank++);
                 for(auto& block:function)
                 {
@@ -318,11 +374,14 @@
 #endif
                             auto it=declarations.find(call->getCalledFunction());
                             if(it==declarations.end())continue;
+                            auto* frame=it->second.result_bits==128u ? simd_region_frame(*call,it->second.store) : nullptr;
+                            if(it->second.result_bits==128u && !frame)continue;
                             auto layout=shared_scalar_owner(*call,it->second,false,true);
                             if(layout.owner_slot==&memories_[0])
                             {
                                 auto* post=scalar_poll_edges(*call,ros_poll,false).after;
-                                sites.push_back({call,layout,it->second,post});
+                                sites.push_back({call,layout,it->second,post,frame});
+                                if(frame)simd_instructions+=64u;
                                 proved_polls+=post!=nullptr;
                             }
                         }
@@ -331,7 +390,7 @@
                     }
                 }
                 if(sites.empty())continue;
-                auto const instructions=sites.size()*50u+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u;
+                auto const instructions=sites.size()*50u+simd_instructions+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u;
                 auto const blocks=sites.size()*6u+checkpoints.size()*2u+publications.size()*2u+proved_polls*2u;
                 if(instructions>room.instructions || blocks>room.blocks)continue;
                 room.instructions-=instructions;room.blocks-=blocks;
@@ -382,7 +441,7 @@
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
                 for(auto const& [publication,proof]:publications)inline_scalar_region_publication(*publication,r,proof);
 #endif
-                for(auto const& s:sites)emit_scalar_region_access(*s.call,r,s.layout,s.shape,s.post);
+                for(auto const& s:sites)emit_scalar_region_access(*s.call,r,s.layout,s.shape,s.post,s.frame);
                 // The original scalar calls are now cold edges. A failing
                 // proof drops the lease before the complete diagnostic bridge.
                 for(auto* at:boundaries)
