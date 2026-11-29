@@ -56,7 +56,10 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
     /// owner snapshot in which the reservation or allocation will be published.
     class allocation_neighborhood
     {
-        ::std::uint16_t available_{0xfffeu};
+        // Only the low sixteen bits may be set. A native integer lets the
+        // inner directory scan clear one indexed bit without rotating a
+        // sixteen-bit constant and widening the result on each visit.
+        unsigned available_{0xfffeu};
 
         // Two independent four-bit colors per entry. All five lookups for
         // an interior allocation can execute without a serial bit-set chain.
@@ -125,7 +128,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         constexpr explicit allocation_neighborhood(address_width, bool = false) noexcept {}
 
         constexpr void forbid(::std::uint8_t tag) noexcept
-        { available_ &= static_cast<::std::uint16_t>(~(1u << (tag & 15u))); }
+        { available_ &= ~(1u << (tag & 15u)); }
 
         template<::std::size_t Left, ::std::size_t Right=0>
         constexpr void forbid_tags(::std::span<::std::uint8_t const,Left> left,
@@ -143,7 +146,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 for(auto tag : left) { excluded |= 1u << tag_class(tag); }
                 for(auto tag : right) { excluded |= 1u << tag_class(tag); }
             }
-            available_ &= static_cast<::std::uint16_t>(~excluded);
+            available_ &= ~excluded;
         }
 
         [[nodiscard]] static constexpr unsigned tag_class(unsigned tag) noexcept { return tag & 15u; }
@@ -151,7 +154,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
 
         [[nodiscard]] constexpr bool prefer(allocation_neighborhood const& subset) noexcept
         {
-            auto const intersection{static_cast<::std::uint16_t>(available_ & subset.available_)};
+            auto const intersection{available_ & subset.available_};
             if(!intersection) { return false; }
             available_=intersection;
             return true;
@@ -177,7 +180,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
 #if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
             if !consteval
             {
-                if(software_x86::host_features.bmi2_popcnt) { return select_bmi2(available_,entropy,out); }
+                if(software_x86::host_features.bmi2_popcnt)
+                { return select_bmi2(static_cast<::std::uint16_t>(available_),entropy,out); }
             }
 #endif
             auto const low{byte_entries_[static_cast<::std::uint8_t>(available_)]};
