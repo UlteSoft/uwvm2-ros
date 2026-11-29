@@ -319,7 +319,7 @@ namespace uwvm2::runtime::compiler::uwvm_int::threaded
                 {host_results_.data(),out},{host_parameters_.data(),in},caller.cross_module||caller.module!=target.module,target.module)};
             if(result==threads::host_dispatch_status::group_stopped) { return fail(status::cancelled); }
             if(result!=threads::host_dispatch_status::returned) { return fail(status::host_denied); }
-            if(lease.cancellation().stop_requested()) { return fail(status::cancelled); }
+            if(lease.stop_requested()) { return fail(status::cancelled); }
             value_top_=base;out=0;
             for(::std::size_t i{};i<results;++i)
             {
@@ -594,7 +594,7 @@ namespace uwvm2::runtime::compiler::uwvm_int::threaded
             ::uwvm2::runtime::memtag::deferred::entry_scope memtag_delivery{};
             if(execute_memtag_ && !memtag_delivery.enter()) { return {status::resource_limit}; }
             clear_activation();result_={};last_grow_={};
-            if(lease.cancellation().stop_requested()) { result_.code=status::cancelled;return result_; }
+            if(lease.stop_requested()) { result_.code=status::cancelled;return result_; }
             ::std::size_t offset{};
             for(auto i{type->parameter.begin};i!=type->parameter.end;++i)
             {
@@ -620,10 +620,10 @@ namespace uwvm2::runtime::compiler::uwvm_int::threaded
                     if(execute_memtag_ && (::uwvm2::extension::memtag::asynchronous_requested() || ::uwvm2::extension::memtag::logging_requested()))
                     { ::uwvm2::runtime::memtag::deferred::boundary(frame.module,frame.function,source_function.expression_offset(ins.offset),
                         ::uwvm2::runtime::memtag::deferred::draining_opcode(ins.primary_opcode())?1u:0u); }
-                    if(lease.cancellation().stop_requested()) { static_cast<void>(fail(status::cancelled));break; }
+                    if(lease.stop_requested()) { static_cast<void>(fail(status::cancelled));break; }
                     if(!lease.debug_safepoint(threads::debug_stop_site::before_instruction,
                         frame.module,frame.function,ins.offset,frame.pc-1u))
-                    {static_cast<void>(fail(lease.cancellation().stop_requested()?status::cancelled:status::invariant_failure));break;}
+                    {static_cast<void>(fail(lease.stop_requested()?status::cancelled:status::invariant_failure));break;}
                     if(!step(lease,ins)) { break; }
                 }
             }
