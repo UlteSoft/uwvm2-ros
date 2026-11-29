@@ -275,7 +275,7 @@
                     return {::std::move(data),status::ok};
                 }
                 adm16_object_owner adm16{};
-                bool const relocatable=native_object_arch==::llvm::Triple::x86_64 && module_index==0u &&
+                bool const relocatable=supports_group_object_cache && module_index==0u &&
                     cache && cache->limit && lowering && !observing && !instruction_control &&
                     !data->world_->admission().initial_worker_only() && !module.module_name.empty() &&
                     (data->qualify_adm16_object_owner(adm16) || !has_tagged_memory);

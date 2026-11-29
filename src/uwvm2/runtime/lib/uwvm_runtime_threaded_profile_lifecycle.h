@@ -1155,7 +1155,7 @@
 #endif
                 auto maintenance{g_runtime.execution_domain.try_maintenance_transition()};
                 if(!maintenance) { return threaded_main_status::rejected; }
-#if defined(UWVM_RUNTIME_LLVM_JIT) && defined(__x86_64__) && __SIZEOF_POINTER__ == 8
+#if defined(UWVM_RUNTIME_LLVM_JIT)
                 ::std::size_t object_cache_bytes{};
 #endif
                 if(control_owner().cli_storage_derived)
@@ -1182,13 +1182,14 @@
                         return threaded_main_status::rejected;
 #endif
                     }
-#if defined(UWVM_RUNTIME_LLVM_JIT) && defined(__x86_64__) && __SIZEOF_POINTER__ == 8
+#if defined(UWVM_RUNTIME_LLVM_JIT)
                     // The CLI derives its aggregate grant from per-worker and group
                     // costs. Preserve explicit embedding caps and all space reserved
                     // for guest GC, exception, table and compiler-job allocations.
                     // An explicitly tight relocation cap is measured on the
                     // original object, without adding per-instance data relocations.
-                    if(control_owner().llvm_limits.relocations>=ThreadedLlvmChild::minimum_cache_relocation_limit &&
+                    if(ThreadedLlvmChild::supports_group_object_cache &&
+                       control_owner().llvm_limits.relocations>=ThreadedLlvmChild::minimum_cache_relocation_limit &&
                        runtime_compiler_requests_llvm_jit_translation() && !control_owner().journal && !signal_limits.read_fd &&
                        control_owner().observation==::uwvm2::runtime::wasm_threads::threaded_debug_observation::none)
                     {
@@ -1315,8 +1316,8 @@
                         control_bytes+=static_cast<::std::size_t>(bytes);
                     }
 #endif
-#if defined(UWVM_RUNTIME_LLVM_JIT) && defined(__x86_64__) && __SIZEOF_POINTER__ == 8
-                    if(!state->admitted->initial_worker_only() && object_cache_bytes<=SIZE_MAX-control_bytes)
+#if defined(UWVM_RUNTIME_LLVM_JIT)
+                    if(object_cache_bytes && !state->admitted->initial_worker_only() && object_cache_bytes<=SIZE_MAX-control_bytes)
                     {
                         state->llvm_objects.limit=object_cache_bytes;
                         control_bytes+=object_cache_bytes;

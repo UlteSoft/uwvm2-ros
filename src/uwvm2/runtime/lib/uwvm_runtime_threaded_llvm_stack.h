@@ -46,6 +46,10 @@
         static constexpr bool native_stack_rela=false;
         static constexpr ::std::string_view native_printer{};
 #endif
+        // AArch64 rebinds the cached object through LLVM RuntimeDyld for each
+        // worker. Only x86-64 has a separately verified loaded-image plan.
+        static constexpr bool supports_group_object_cache =
+            native_object_arch == ::llvm::Triple::x86_64 || native_object_arch == ::llvm::Triple::aarch64;
         static constexpr unsigned native_address_bytes=sizeof(void*);
 #if defined(__arm__) && __SIZEOF_POINTER__ == 4
         // AAPCS stack alignment is eight; fixed v128 spills require sixteen.
