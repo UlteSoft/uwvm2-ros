@@ -93,13 +93,11 @@ template<::uwvm2::extension::memtag::opcode Operation>
     return llvm_jit_private_allocation_full<Operation>(*memory,input,length);
 }
 
-template<::uwvm2::extension::memtag::opcode Operation, unsigned Granules>
-[[nodiscard]] inline ::std::uint64_t llvm_jit_adm16_private_fixed_allocation_bridge(::std::uintptr_t owner,
+template<::uwvm2::extension::memtag::opcode Operation>
+[[nodiscard]] inline ::std::uint64_t llvm_jit_adm16_private_granule_bridge(::std::uintptr_t owner,
     ::std::uint64_t input,::std::size_t minimum) noexcept
 {
-    static_assert(Granules == 1u || Granules == 4u);
-    return llvm_jit_adm16_private_allocation_bridge<Operation>(owner,input,
-        Granules * ::uwvm2::extension::memtag::granule_size,minimum);
+    return llvm_jit_adm16_private_allocation_bridge<Operation>(owner,input,::uwvm2::extension::memtag::granule_size,minimum);
 }
 
 template<::uwvm2::extension::memtag::opcode Operation,typename Address,bool Shared,bool ManagedTraps=false,bool Journal=false>
