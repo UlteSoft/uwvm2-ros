@@ -14921,7 +14921,9 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                                 auto const minimum{info.declared_minimum_byte_length};
                                 auto const* length{::llvm::dyn_cast<::llvm::ConstantInt>(operands[1])};
                                 bool const one_granule{length && length->equalsInt(mt::granule_size)};
-                                if((one_granule || !state.execute_memtag) && address_type->getBitWidth()==64u &&
+                                // The allocation bridge validates the issued extent and its shadow
+                                // in both modes. Its geometry and prefix depend only on this owner.
+                                if(address_type->getBitWidth()==64u &&
                                    shadow.ignored_bits()==16u && shadow.tag_start_bit()==60u && shadow.stable_address() &&
                                    shadow.tag_data() && info.stable_memory_begin && info.stable_memory_length_p &&
                                    minimum>=mt::granule_size && minimum<=shadow.prepared_memory_bytes())
