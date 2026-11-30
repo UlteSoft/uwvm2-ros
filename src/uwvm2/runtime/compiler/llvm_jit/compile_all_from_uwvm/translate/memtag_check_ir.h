@@ -4,9 +4,11 @@
 # include <cstddef>
 # include <cstdint>
 # include <uwvm2/extension/memtag/instruction.h>
+# include <llvm/Config/llvm-config.h>
 # include <llvm/IR/IRBuilder.h>
 # include <llvm/IR/Module.h>
 # include <llvm/IR/MDBuilder.h>
+# include <llvm/TargetParser/Triple.h>
 #endif
 #ifndef UWVM_MODULE_EXPORT
 # define UWVM_MODULE_EXPORT
@@ -117,6 +119,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
         // narrow host discard the proven-zero high bits before the shift.
         auto const native_offset{b.CreateZExtOrTrunc(offset,b.getIntNTy(bits))};
         auto const first{b.CreateLShr(native_offset,4u,"memtag.first")};
+        bool const reload_fault_color{!shared && !deferred_fault && comparison_mask==0xffu && private_data && immutable_minimum &&
+#if LLVM_VERSION_MAJOR >= 21
+            b.GetInsertBlock()->getModule()->getTargetTriple().getArch()==::llvm::Triple::x86_64};
+#else
+            ::llvm::Triple{b.GetInsertBlock()->getModule()->getTargetTriple()}.getArch()==::llvm::Triple::x86_64};
+#endif
         auto const check{[&](::llvm::Value* granule) noexcept
         {
             auto const address{b.CreateGEP(b.getInt8Ty(),tags,granule,"memtag.address")};
@@ -152,8 +160,17 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
             b.SetInsertPoint(bad);
             // The common fault ABI uses the granule's starting BYTE offset,
             // matching shadow_view::check, not the shadow-array element index.
+            auto* reported=stored;
+            if(reload_fault_color)
+            {
+                // Between the branch and this report the private owner cannot
+                // retag and there is no safepoint or callback. Fetch the same
+                // byte on the fault edge so x86 can compare memory directly
+                // on the success edge without keeping its value in a register.
+                reported=b.CreateAlignedLoad(b.getInt8Ty(),address,::llvm::Align{1u},true,"memtag.fault.allocation");
+            }
             fail(b.CreateZExtOrTrunc(raw,b.getInt64Ty()),b.CreateShl(b.CreateZExtOrTrunc(granule,b.getInt64Ty()),4u),
-                b.CreateZExt(tag,b.getInt32Ty()),b.CreateZExt(stored,b.getInt32Ty()));
+                b.CreateZExt(tag,b.getInt32Ty()),b.CreateZExt(reported,b.getInt32Ty()));
             // LLVM 23 getTerminator() requires a well-formed block and no
             // longer returns null for an unterminated block. Inspect the last
             // instruction without asking that API to assume the very property

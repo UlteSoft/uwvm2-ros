@@ -50,8 +50,11 @@ void emit(llvm::Module& m,unsigned bits,unsigned bytes,bool shared)
  b.CreateCondBr(b.CreateICmpUGT(offset,b.getInt64(256u-bytes)),bad,good);
  b.SetInsertPoint(bad);b.CreateRet(b.getInt32(0xffffu));b.SetInsertPoint(good);
  CHECK(jit::emit_memtag_scalar_check(b,f->getArg(0),f->getArg(2),offset,bytes,shared,
-  [&](llvm::Value*,llvm::Value* granule,llvm::Value*,llvm::Value*) noexcept
-  {b.CreateRet(b.CreateAdd(b.CreateTrunc(granule,b.getInt32Ty()),b.getInt32(1u)));}));
+  [&](llvm::Value*,llvm::Value* granule,llvm::Value*,llvm::Value* stored) noexcept
+  {
+   auto* position=b.CreateAdd(b.CreateTrunc(granule,b.getInt32Ty()),b.getInt32(1u));
+   b.CreateRet(b.CreateOr(position,b.CreateShl(stored,16u)));
+  },f->getArg(1),256u));
  auto destination=b.CreateGEP(b.getInt8Ty(),f->getArg(1),offset);
  for(unsigned i{};i!=bytes;++i){auto s=b.CreateStore(b.getInt8(0xa5),b.CreateGEP(b.getInt8Ty(),destination,b.getInt64(i)));s->setAlignment(llvm::Align{1});if(shared)s->setAtomic(llvm::AtomicOrdering::Monotonic);}
  b.CreateRet(b.getInt32(0));
@@ -66,7 +69,11 @@ template<typename A>void exercise(llvm::ExecutionEngine& engine,unsigned bytes,b
   CHECK(fn(tags.data(),data.data(),pointer)==0u);++cases;
   for(unsigned i{};i!=data.size();++i)CHECK(data[i]==(i>=offset&&i<offset+bytes?0xa5u:0x3cu));
   auto first=offset/16u,last=(offset+bytes-1u)/16u;
-  for(auto bad:{first,last}){tags.fill(tag);tags[bad]=tag^1u;data.fill(0x3c);CHECK(fn(tags.data(),data.data(),pointer)==bad*16u+1u);++cases;for(auto v:data)CHECK(v==0x3cu);}
+  for(auto bad:{first,last}){
+   tags.fill(tag);tags[bad]=tag^1u;data.fill(0x3c);
+   CHECK(fn(tags.data(),data.data(),pointer)==((unsigned(tags[bad])<<16u) | (bad*16u+1u)));
+   ++cases;for(auto v:data)CHECK(v==0x3cu);
+  }
  }
  data.fill(0x3c);CHECK(fn(nullptr,data.data(),V::insert(256u,1u))==0xffffu);++cases;for(auto v:data)CHECK(v==0x3cu);
 }
@@ -103,6 +110,11 @@ int main()
  adjacent_claim_proof();
  CHECK(!llvm::InitializeNativeTarget()&&!llvm::InitializeNativeTargetAsmPrinter());
  llvm::LLVMContext c;auto m=std::make_unique<llvm::Module>("memtag-scalar-proof",c);std::unique_ptr<llvm::TargetMachine> target{llvm::EngineBuilder{}.selectTarget()};CHECK(target);m->setDataLayout(target->createDataLayout());
+#if LLVM_VERSION_MAJOR >= 21
+ m->setTargetTriple(target->getTargetTriple());
+#else
+ m->setTargetTriple(target->getTargetTriple().str());
+#endif
  if(sizeof(void*)==8u) for(unsigned bits : {32u,64u}) for(unsigned depth : {4u,8u,11u})
  { emit_arm_pointer(*m,bits,bits-depth); }
  for(unsigned bits:{32u,64u})for(unsigned bytes=1;bytes<=16;++bytes)for(bool shared:{false,true})emit(*m,bits,bytes,shared);
