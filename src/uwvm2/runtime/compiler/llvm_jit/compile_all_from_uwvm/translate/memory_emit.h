@@ -432,7 +432,8 @@ template <typename LoadLength>
     auto tag_name{::uwvm2::utils::container::u8concat_uwvm(get_llvm_runtime_module_symbol_prefix(module),
         u8"_memory",state.current_memory_index,u8"_memtag")};
     return get_llvm_external_host_byte_span_pointer(b,reinterpret_cast<::std::uintptr_t>(shadow.tag_data()),
-        static_cast<::std::size_t>(extent),::uwvm2::utils::container::u8string_view{tag_name.data(),tag_name.size()});
+        static_cast<::std::size_t>(extent)+static_cast<::std::size_t>(shadow.has_private_tag_lookahead()),
+        ::uwvm2::utils::container::u8string_view{tag_name.data(),tag_name.size()});
 }
 
 // memtag.load reads the allocation tag even when the input pointer's tag
@@ -723,7 +724,8 @@ template<typename MaskedAddress>
                 emit_llvm_jit_memory_clobber(b);
                 if(!deferred_fault) { b.CreateUnreachable(); }
             }, base, !state.emit_debug_safe_points && !threaded_host_emission_scope::selected()
-                ? info.declared_minimum_byte_length : 0u,deferred_fault,comparison_mask,shadow.tag_start_bit()) || !emitted)) { return nullptr; }
+                ? info.declared_minimum_byte_length : 0u,deferred_fault,comparison_mask,shadow.tag_start_bit(),
+                shadow.has_private_tag_lookahead()) || !emitted)) { return nullptr; }
         if(deferred_fault && state.memtag_direct_origin_offset==state.current_wasm_op_offset)
         {
             // This direct private access never acquires an owner lock or calls
@@ -772,4 +774,236 @@ template<typename MaskedAddress>
         { emit_llvm_jit_guarded_store_preflight(b, pointer, effective, access_size, info.custom_page_size_log2); }
     }
     return pointer;
+}
+
+struct llvm_jit_shared_memtag_reader_region
+{
+    ::llvm::AtomicRMWInst* release{};
+    ::llvm::BasicBlock* native{};
+    ::llvm::BasicBlock* bridge{};
+    unsigned accesses{};
+};
+
+// Retain the reader only through a short straight-line region on exactly the
+// same owner. The intervening IR can access only statically sized native
+// locals. No Guest call, potentially faulting access or exit may keep a reader.
+[[nodiscard]] inline llvm_jit_shared_memtag_reader_region find_shared_memtag_reader_region(
+    ::llvm::CallInst& next, ::llvm::Value* gate) noexcept
+{
+    auto* const block{next.getParent()};
+    llvm_jit_shared_memtag_reader_region region{};
+    constexpr unsigned access_limit{8u};
+    for(auto* user : block->users())
+    {
+        auto* const branch{::llvm::dyn_cast<::llvm::BranchInst>(user)};
+        if(!branch || !branch->isUnconditional() || branch->getSuccessor(0u)!=block || branch->getParent()==block)
+        { return {}; }
+        auto* const release{::llvm::dyn_cast_or_null<::llvm::AtomicRMWInst>(branch->getPrevNode())};
+        auto* const metadata{release ? release->getMetadata("uwvm.memtag.shared.region") : nullptr};
+        if(!metadata)
+        {
+            if(region.bridge) { return {}; }
+            region.bridge=branch->getParent();
+            continue;
+        }
+        if(region.native || release->getPointerOperand()!=gate || release->getOperation()!=::llvm::AtomicRMWInst::Sub)
+        { return {}; }
+        auto const count{::llvm::mdconst::extract<::llvm::ConstantInt>(metadata->getOperand(0u))->getZExtValue()};
+        if(count>=access_limit) { return {}; }
+        region.release=release;
+        region.native=branch->getParent();
+        region.accesses=static_cast<unsigned>(count);
+    }
+    if(!region.release || !region.bridge) { return {}; }
+
+    auto local = [](::llvm::Value const* pointer, ::llvm::Type const* type, ::llvm::Align align) noexcept
+    {
+        auto* const slot{::llvm::dyn_cast<::llvm::AllocaInst>(pointer)};
+        return slot && slot->isStaticAlloca() && !slot->isArrayAllocation() &&
+            slot->getAllocatedType()==type && slot->getAlign()>=align;
+    };
+    unsigned between{};
+    for(auto const& instruction : *block)
+    {
+        if(&instruction==&next) { return region; }
+        if(++between>48u) { return {}; }
+        if(auto* const load{::llvm::dyn_cast<::llvm::LoadInst>(&instruction)})
+        {
+            if(!load->isSimple() || !local(load->getPointerOperand(),load->getType(),load->getAlign())) { return {}; }
+        }
+        else if(auto* const store{::llvm::dyn_cast<::llvm::StoreInst>(&instruction)})
+        {
+            if(!store->isSimple() || !local(store->getPointerOperand(),store->getValueOperand()->getType(),store->getAlign()))
+            { return {}; }
+        }
+        else if(!::llvm::isa<::llvm::PHINode>(instruction) &&
+                (::llvm::isa<::llvm::CallBase>(instruction) || instruction.mayReadOrWriteMemory() ||
+                 !::llvm::isSafeToSpeculativelyExecute(&instruction))) { return {}; }
+    }
+    return {};
+}
+
+// Expand one ordinary scalar/SIMD effect on a stable shared owner. The bridge
+// remains the authority for contention, faults, and unsupported mappings.
+// Success holds the owner's fair reader count across the complete byte effect.
+[[nodiscard]] UWVM_NOINLINE inline ::llvm::Value* emit_llvm_jit_shared_memtag_access(
+    runtime_local_func_llvm_jit_emit_state_t& state, ::llvm::CallInst* bridge,
+    ::llvm::Value* raw, ::std::uint64_t displacement, ::std::size_t bytes,
+    ::llvm::function_ref<::llvm::Value*(::llvm::Value*)> emit_effect) noexcept
+{
+#if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
+    namespace locks = ::uwvm2::utils::mutex;
+    namespace mt = ::uwvm2::extension::memtag;
+    if(!bridge || !raw || !state.selected_memory_access_info_resolved ||
+       state.emit_debug_safe_points || threaded_host_emission_scope::selected() ||
+       mt::logging_requested() || mt::asynchronous_requested() || mt::hardware_checked_access_requested())
+    { return bridge; }
+
+    auto const& info{state.selected_memory_access_info};
+    if(!info.memory_p || !info.stable_memory_begin || !info.stable_memory_length_p || !info.stable_memory_reserved_span_bytes)
+    { return bridge; }
+    auto const& shadow{info.memory_p->memtag_shadow};
+    auto const gate_word{shadow.shared_tag_lease_word()};
+    auto const mask{shadow.address_mask()};
+    if(!shadow.enabled() || !shadow.shared() || !shadow.stable_address() || !gate_word ||
+       !shadow.ignored_bits() || !bytes || bytes>16u ||
+       !raw->getType()->isIntegerTy(static_cast<unsigned>(shadow.width())) ||
+       !::uwvm2::extension::adm::masked_access_fits(mask,displacement,bytes,UINT64_MAX))
+    { return bridge; }
+
+    auto& b{*state.ir_builder};
+    auto* const origin{bridge->getParent()};
+    if(b.GetInsertBlock()!=origin || bridge->getNextNode() || !bridge->use_empty() ||
+       origin->getModule()->getDataLayout().getPointerSizeInBits()!=64u)
+    { return bridge; }
+
+    auto const& module{*state.local_func_storage_ptr->runtime_module_ptr};
+    auto const prefix{::uwvm2::utils::container::u8concat_uwvm(get_llvm_runtime_module_symbol_prefix(module),
+        u8"_memory",state.current_memory_index)};
+    auto symbol = [&](::std::uintptr_t address, ::std::size_t extent, auto const& suffix) noexcept
+    {
+        auto const name{::uwvm2::utils::container::u8concat_uwvm(prefix,suffix)};
+        return get_llvm_external_host_byte_span_pointer(b,address,extent,
+            ::uwvm2::utils::container::u8string_view{name.data(),name.size()});
+    };
+    b.SetInsertPoint(bridge);
+    auto* const gate{symbol(reinterpret_cast<::std::uintptr_t>(gate_word),sizeof(*gate_word),u8"_memtag_gate")};
+    auto const inherited{gate ? find_shared_memtag_reader_region(*bridge,gate) : llvm_jit_shared_memtag_reader_region{}};
+    auto* const base{symbol(reinterpret_cast<::std::uintptr_t>(info.stable_memory_begin),
+        info.stable_memory_reserved_span_bytes,u8"_begin")};
+    auto* const length{emit_llvm_jit_memory_length(state,true)};
+    auto const tag_extent{shadow.maximum_memory_bytes()/16u + (shadow.maximum_memory_bytes()%16u != 0u)};
+    auto* const tags{state.execute_memtag ? get_llvm_jit_memtag_shadow_pointer(state,module,shadow,tag_extent) : nullptr};
+    b.SetInsertPoint(origin);
+    if(!gate || !base || !length || (state.execute_memtag && !tags)) { return bridge; }
+
+    auto block = [&](char const* name) noexcept
+    { return ::llvm::BasicBlock::Create(b.getContext(),name,origin->getParent()); };
+    auto* const claim{block("memtag.shared.claim")};
+    auto* const contended{block("memtag.shared.contended")};
+    auto* const retry{block("memtag.shared.retry")};
+    auto* const effect{block("memtag.shared.effect")};
+    auto* const slow{block("memtag.shared.bridge")};
+    auto* const done{block("memtag.shared.done")};
+    auto* const likely{::llvm::MDBuilder{b.getContext()}.createBranchWeights(2000u,1u)};
+    static_assert(sizeof(::std::atomic_uint)==sizeof(::std::uint32_t));
+    auto const gate_alignment{::llvm::Align{alignof(::std::atomic_uint)}};
+    auto* const readers{b.getInt32(locks::rwlock_reader_mask())};
+    auto release = [&]() noexcept
+    { return b.CreateAtomicRMW(::llvm::AtomicRMWInst::Sub,gate,readers,gate_alignment,::llvm::AtomicOrdering::Release); };
+
+    bridge->removeFromParent();
+    b.SetInsertPoint(slow);
+    b.Insert(bridge);
+    b.CreateBr(done);
+
+    b.SetInsertPoint(origin);
+    auto* const offset{b.CreateAdd(b.CreateAnd(b.CreateZExtOrTrunc(raw,b.getInt64Ty()),b.getInt64(mask)),b.getInt64(displacement))};
+    auto* const end{b.CreateAdd(offset,b.getInt64(bytes))};
+    auto* const acquired_path{tags ? block("memtag.shared.check") : effect};
+    auto* const exit_reader{tags || inherited.release ? block("memtag.shared.release") : nullptr};
+    auto* const fits{b.CreateICmpULE(end,length)};
+    if(inherited.release)
+    {
+        // Bridge returns reach the continuation without a reader. Only the
+        // predecessor that completed the effect can transfer its reader.
+        b.SetInsertPoint(origin,origin->begin());
+        auto* const held{b.CreatePHI(b.getInt1Ty(),2u,"memtag.shared.inherited")};
+        held->addIncoming(b.getTrue(),inherited.native);
+        held->addIncoming(b.getFalse(),inherited.bridge);
+        auto* const valid{block("memtag.shared.in.bounds")};
+        auto* const rejected{block("memtag.shared.out.of.bounds")};
+        b.SetInsertPoint(origin);
+        b.CreateCondBr(fits,valid,rejected,likely);
+        b.SetInsertPoint(rejected);
+        b.CreateCondBr(held,exit_reader,slow);
+        b.SetInsertPoint(valid);
+        b.CreateCondBr(held,acquired_path,claim);
+    }
+    else { b.CreateCondBr(fits,claim,slow,likely); }
+
+    // The idle owner takes one locked instruction. On a busy owner, use the
+    // observed word to admit one more reader only if no writer is pending.
+    b.SetInsertPoint(claim);
+    auto* const idle{b.CreateAtomicCmpXchg(gate,b.getInt32(0u),readers,gate_alignment,
+        ::llvm::AtomicOrdering::Acquire,::llvm::AtomicOrdering::Monotonic)};
+    b.CreateCondBr(b.CreateExtractValue(idle,1u),acquired_path,contended,likely);
+
+    b.SetInsertPoint(contended);
+    auto* const old{b.CreateExtractValue(idle,0u)};
+    auto* const available{b.CreateIsNull(b.CreateAnd(old,locks::rwlock_writer_mask()|locks::rwlock_pending_mask()))};
+    auto* const room{b.CreateICmpULE(old,b.getInt32(UINT_MAX-locks::rwlock_reader_mask()))};
+    b.CreateCondBr(b.CreateAnd(available,room),retry,slow,likely);
+
+    b.SetInsertPoint(retry);
+    auto* const acquired{b.CreateAtomicCmpXchg(gate,old,b.CreateAdd(old,readers),gate_alignment,
+        ::llvm::AtomicOrdering::Acquire,::llvm::AtomicOrdering::Monotonic)};
+    auto* const locked{b.CreateExtractValue(acquired,1u)};
+    b.CreateCondBr(locked,acquired_path,slow,likely);
+    if(tags)
+    {
+        b.SetInsertPoint(acquired_path);
+        static_assert(sizeof(::std::atomic<::std::uint8_t>)==1u);
+        auto* const expected{b.CreateAnd(b.CreateTrunc(b.CreateLShr(raw,shadow.tag_start_bit()),b.getInt8Ty()),b.getInt8(15u))};
+        auto matches = [&](::llvm::Value* at) noexcept
+        {
+            auto* const cell{b.CreateGEP(b.getInt8Ty(),tags,b.CreateLShr(at,4u))};
+            auto* const tag{b.CreateAlignedLoad(b.getInt8Ty(),cell,::llvm::Align{1u})};
+            tag->setAtomic(::llvm::AtomicOrdering::Monotonic);
+            return b.CreateICmpEQ(tag,expected);
+        };
+        auto* matched{matches(offset)};
+        if(bytes>1u)
+        { matched=b.CreateAnd(matched,matches(b.CreateSub(end,b.getInt64(1u)))); }
+        b.CreateCondBr(matched,effect,exit_reader,likely);
+    }
+    if(exit_reader)
+    {
+        b.SetInsertPoint(exit_reader);
+        release();
+        b.CreateBr(slow);
+    }
+
+    b.SetInsertPoint(effect);
+    auto* const value{emit_effect(b.CreateGEP(b.getInt8Ty(),base,offset))};
+    if(!value) { return nullptr; }
+    auto* const final_release{release()};
+    final_release->setMetadata("uwvm.memtag.shared.region",::llvm::MDNode::get(b.getContext(),
+        {::llvm::ConstantAsMetadata::get(b.getInt32(inherited.accesses+1u))}));
+    b.CreateBr(done);
+    if(inherited.release) { inherited.release->eraseFromParent(); }
+    b.SetInsertPoint(done);
+    if(bridge->getType()->isVoidTy()) { return bridge; }
+    auto* const result{b.CreatePHI(bridge->getType(),2u)};
+    result->addIncoming(bridge,slow);
+    result->addIncoming(value,effect);
+    return result;
+#else
+    static_cast<void>(state);
+    static_cast<void>(raw);
+    static_cast<void>(displacement);
+    static_cast<void>(bytes);
+    static_cast<void>(emit_effect);
+    return bridge;
+#endif
 }

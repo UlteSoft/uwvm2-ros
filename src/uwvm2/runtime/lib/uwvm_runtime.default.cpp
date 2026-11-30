@@ -10288,13 +10288,16 @@ namespace uwvm2::runtime::lib
                     return false;
                 }
             }
+            // Ordinary full AOT uses only the loaded object after resolving its
+            // entries. Checkpoint builds on constrained hosts also retire IR
+            // before the live world and a restored world must fit together.
+            bool const retire_serial_ir{
+                (!g_runtime.debug_pause_control && !rec.llvm_jit_full_publication->plan)
 #if defined(__linux__) && (defined(__arm__) || defined(__i386__))
-            // A checkpoint publication uses its native entries, Wasm source and
-            // sealed plans after finalization. Keep a borrow until all symbol
-            // lookups and native ownership checks have finished.
-            auto* const checkpoint_ir{!use_parallel_objects && rec.llvm_jit_full_publication->checkpoint_profile ?
-                merged_module.get() : nullptr};
+                || static_cast<bool>(rec.llvm_jit_full_publication->checkpoint_profile)
 #endif
+            };
+            auto* const finalized_ir{!use_parallel_objects && retire_serial_ir ? merged_module.get() : nullptr};
             ::llvm::ExecutionEngine* raw_engine{};
             if(use_parallel_objects)
             {
@@ -10738,16 +10741,14 @@ namespace uwvm2::runtime::lib
             if(rec.llvm_jit_full_publication->checkpoint_profile &&
                !checkpoint_root_generation_publication_bridge::seal_actual_full(rec)) { return false; }
 #endif
-#if defined(__linux__) && (defined(__arm__) || defined(__i386__))
-            if(checkpoint_ir != nullptr && rec.llvm_jit_full_publication->engine->removeModule(checkpoint_ir))
+            if(finalized_ir != nullptr && rec.llvm_jit_full_publication->engine->removeModule(finalized_ir))
             {
-                // MCJIT retains the loaded object, relocations, code and unwind
-                // registration independently. Drop the compiler IR before a
-                // restored world has to fit next to this live debug session.
+                // MCJIT owns its relocated object and unwind registration
+                // independently of the IR. All consumers now use native entry
+                // addresses or copied metadata and the context remains owned.
                 llvm_jit_module_storage.native_exception_imports = {};
-                ::uwvm2::runtime::compiler::llvm_jit::fast_io_support::module_deleter{}(checkpoint_ir);
+                ::uwvm2::runtime::compiler::llvm_jit::fast_io_support::module_deleter{}(finalized_ir);
             }
-#endif
             rec.llvm_jit_ready = true;
             if(materialized_module_id != ::std::numeric_limits<::std::size_t>::max() && materialized_module_id < g_runtime.defined_func_cache.size())
             {
