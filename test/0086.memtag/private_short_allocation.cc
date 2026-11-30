@@ -196,6 +196,61 @@ static void reservations()
     auto const exhausted{rt::execute_private_allocation<op::reserve>(candidate,input,Address{16u})};
     CHECK(exhausted.error==mt::operation_error::allocation_entropy && used==32u && !directory.exact(56u,56u));
 }
+template<typename Address>
+static void spare_with_tree_neighbors()
+{
+    constexpr auto width{sizeof(Address)==4u ? mt::address_width::i32 : mt::address_width::i64};
+    constexpr auto status{sizeof(Address)==4u ? linear::mmap_memory_status_t::wasm32 : linear::mmap_memory_status_t::wasm64};
+    constexpr Address base{65u*16u}, length{32u};
+    linear::mmap_memory_t candidate{65536u,status},reference{65536u,status};
+    for(auto* owner : {&candidate,&reference})
+    {
+        owner->init_by_page_count(1,1);
+        CHECK(owner->enable_memtag(width,false,4u,mt::owner_backend::software)==mt::storage_error::none);
+        auto& dir{owner->memtag_shadow.allocation_directory()};
+        CHECK(dir.add_private({62u,62u,15u,0u,false,false}));
+        CHECK(dir.add_private({130u,130u,8u,0u,false,false}));
+        CHECK(dir.add_private({200u,201u,7u,0u,false,false}));
+        dir.remove(dir.locate(200u,201u));
+        CHECK(dir.add_permanent(63u,63u,2u));
+        CHECK(dir.add_permanent(70u,70u,4u));
+        auto view{owner->memtag_shadow.template view<Address>(65536u)};
+        CHECK(view.store(view.with_tag(68u*16u,9u),16u));
+    }
+    auto& dir{candidate.memtag_shadow.allocation_directory()};
+    auto view{candidate.memtag_shadow.template view<Address>(65536u)};
+    auto& used{rt::details::entropy_buffer.position};
+    Address tagged{};
+    buffer_word(0xffffu);
+    CHECK(!rt::try_short_private_allocation<op::reserve>(candidate,Address{69u*16u},length,tagged));
+    CHECK(!rt::try_short_private_allocation<op::reserve>(candidate,Address{(32u*64u+5u)*16u},length,tagged));
+    CHECK(!used); // actual overlap and occupied hash slot both leave the spare detached
+    buffer_word(0u);
+    CHECK(!rt::try_short_private_allocation<op::reserve>(candidate,base,length,tagged));
+    CHECK(!used && !dir.exact(65,66));
+    for(unsigned rank{1u}; rank<=16u; ++rank)
+    {
+        auto const word{static_cast<std::uint16_t>(rank*4095u)};
+        buffer_word(word);
+        auto expected{rt::execute_private_allocation<op::reserve>(reference,base,length)};
+        CHECK(expected && used==2u);
+        buffer_word(word);
+        CHECK(rt::try_short_private_allocation<op::reserve>(candidate,base,length,tagged));
+        auto const color{view.pointer_tag(tagged)};
+        CHECK(tagged==expected.value && used==2u && color && color!=15u && color!=2u && color!=4u && color!=9u);
+        unsigned count{};
+        dir.visit(0u,UINT64_MAX,[&](mt::allocation_extent const& e) noexcept {
+            constexpr unsigned order[]{62,63,65,70,130};
+            CHECK(count<5 && e.first==order[count++]);
+        });
+        CHECK(count==5 && dir.exact(65,66) && !dir.exact(65,66)->active);
+        Address result{};
+        CHECK(rt::try_short_private_allocation<op::activate>(candidate,tagged,length,result) && result==tagged);
+        CHECK(rt::try_short_private_allocation<op::release>(candidate,tagged,length,result) && result==base);
+        CHECK(rt::execute_private_allocation<op::release>(reference,tagged,length));
+    }
+}
+
 // The fast prefix and live-length paths both preserve the raw shadow,
 // unused ADM bits, the exact lifetime and every zeroed byte.
 static void adm16_committed_prefix()
@@ -253,6 +308,8 @@ int main()
 {
 #if defined(__linux__)
     adm16_committed_prefix();
+    spare_with_tree_neighbors<std::uint32_t>();
+    spare_with_tree_neighbors<std::uint64_t>();
     cases<std::uint32_t>();
     cases<std::uint64_t>();
     reservations<std::uint32_t>();

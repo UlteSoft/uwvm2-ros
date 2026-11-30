@@ -157,20 +157,28 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 if(neighbors.empty()) { return false; }
                 allocation_neighborhood colors{sizeof(Address) == 4u ? address_width::i32 : address_width::i64};
                 bool overlaps{};
-                auto const page{directory.visit_indexed_window<reach>(first,last,[&] [[gnu::always_inline]] (managed_allocations::extent const& item) noexcept
-                { overlaps |= forbid_extent(colors,item,first,last); })};
-                if(!page || overlaps) { return false; }
-                colors.forbid_tags(neighbors.template first<reach>(),neighbors.template last<reach>());
-                ::std::uint8_t tag{};
-                if(!try_entropy([&] [[gnu::always_inline]] (::std::uint16_t word) noexcept { return colors.select(word,tag) == tag_selection::selected; }))
-                { return false; }
-                // The proven page already owns this slot. Nothing below can
-                // allocate, fail, call outside the snapshot or request entropy.
-                directory.add_to_page(page,{first,last,tag,0u,Operation != opcode::reserve,false});
-                if constexpr(Operation != opcode::reserve) { tags.store(tag); }
-                if constexpr(Operation == opcode::claimz)
-                { operation_details::zero_memory<false>(data.data()+static_cast<::std::size_t>(address),static_cast<::std::size_t>(length)); }
-                value=view.with_tag(input,tag);
+                auto const forbid{[&] [[gnu::always_inline]] (managed_allocations::extent const& item) noexcept
+                { overlaps |= forbid_extent(colors,item,first,last); }};
+                auto const finish{[&]<auto Publish>(managed_allocations::insertion_page page) noexcept
+                {
+                    if(overlaps) { return false; }
+                    colors.forbid_tags(neighbors.template first<reach>(),neighbors.template last<reach>());
+                    ::std::uint8_t tag{};
+                    if(!try_entropy([&] [[gnu::always_inline]] (::std::uint16_t word) noexcept { return colors.select(word,tag) == tag_selection::selected; }))
+                    { return false; }
+                    // Both destinations are already charged. Publication cannot fail.
+                    (directory.*Publish)(page,{first,last,tag,0u,Operation != opcode::reserve,false});
+                    if constexpr(Operation != opcode::reserve) { tags.store(tag); }
+                    if constexpr(Operation == opcode::claimz)
+                    { operation_details::zero_memory<false>(data.data()+static_cast<::std::size_t>(address),static_cast<::std::size_t>(length)); }
+                    value=view.with_tag(input,tag);
+                    return true;
+                }};
+                if(auto page=directory.visit_indexed_window<reach>(first,last,forbid)) [[likely]]
+                { return finish.template operator()<&managed_allocations::add_to_page>(page); }
+                if(auto spare=directory.visit_spare_window<reach>(first,last,forbid))
+                { return finish.template operator()<&managed_allocations::add_to_spare>(spare); }
+                return false;
             }
             return true;
         }

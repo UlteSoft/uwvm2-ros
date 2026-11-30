@@ -81,6 +81,15 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             entry=entry->table->slots[slot(number)];
             return entry && entry->number == number ? entry : nullptr;
         }
+        static void link_page(index* table, page* fresh, ::std::uint64_t number) noexcept
+        {
+            fresh->number=number;
+            fresh->table=table;
+            auto** link{&table->first};
+            while(*link && (*link)->number < number) { link=&(*link)->next; }
+            fresh->next=*link;
+            *link=table->slots[slot(number)]=fresh;
+        }
         // The caller looked up this page under the same lease. The first page
         // needs only the owner pointer. Allocate a hash index on the second.
         [[nodiscard]] page* open_page(::std::uint64_t number) noexcept
@@ -110,12 +119,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 fresh=table->spare ? ::std::exchange(table->spare,nullptr) : allocate<page>();
                 if(!fresh) { return nullptr; }
             }
-            fresh->number=number;
-            fresh->table=table;
-            auto** link{&table->first};
-            while(*link && (*link)->number < number) { link=&(*link)->next; }
-            fresh->next=*link;
-            *link=table->slots[slot(number)]=fresh;
+            link_page(table,fresh,number);
             return fresh;
         }
         void close_page(page* entry) noexcept
@@ -344,6 +348,22 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             return insertion_page{lo == hi ? entry : nullptr};
         }
 
+        // A detached page is charged to this owner. Check its destination and
+        // every neighboring extent before entropy selection. Only commit links
+        // the page, so a rejected draw or overlap leaves the directory unchanged.
+        template<unsigned Neighbors, typename Visitor>
+        insertion_page visit_spare_window(::std::uint64_t first, ::std::uint64_t last, Visitor&& visitor) const noexcept
+        {
+            static_assert(Neighbors < page_granules);
+            auto const number{first/page_granules};
+            auto* table{recent_page_ ? recent_page_->table : nullptr};
+            if(!table || !table->spare || table->slots[slot(number)] ||
+               number != last/page_granules || first < Neighbors || last > UINT64_MAX-Neighbors)
+            { return insertion_page{nullptr}; }
+            visit_near(first-Neighbors,last+Neighbors,visitor);
+            return insertion_page{table->spare};
+        }
+
         // Borrowed until the next directory mutation, under this owner's lease.
         // A release can erase the indexed record it just validated directly.
         class location
@@ -404,6 +424,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             ::new(static_cast<void*>(&entry->records[bit].value)) extent(value);
             entry->starts |= ::std::uint64_t{1} << bit;
             recent_page_=entry;
+        }
+        void add_to_spare(insertion_page target, extent value) noexcept
+        {
+            auto* table{target.entry_->table};
+            table->spare=nullptr;
+            link_page(table,target.entry_,value.first/page_granules);
+            add_to_page(target,value);
         }
         [[nodiscard,gnu::always_inline]] bool add_private(extent value, insertion_page hint=insertion_page{nullptr}) noexcept
         {
