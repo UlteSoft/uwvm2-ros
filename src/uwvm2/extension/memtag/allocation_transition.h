@@ -150,10 +150,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             {
                 if(view.pointer_tag(input) || !tags.matches(0u)) { return false; }
                 allocation_neighborhood colors{sizeof(Address) == 4u ? address_width::i32 : address_width::i64};
-                bool overlaps{};
-                auto const page{directory.visit_indexed_window<reach>(first,last,[&] [[gnu::always_inline]] (managed_allocations::extent const& item) noexcept
-                { overlaps |= forbid_extent(colors,item,first,last); })};
-                if(!page || overlaps) { return false; }
+                auto const page{directory.visit_free_indexed_window<reach>(first,last,[&] [[gnu::always_inline]] (managed_allocations::extent const& item) noexcept
+                { colors.forbid(item.tag); })};
+                if(!page) { return false; }
                 colors.forbid_tags(neighbors.template first<reach>(),neighbors.template last<reach>());
                 ::std::uint8_t tag{};
                 if(!try_entropy([&] [[gnu::always_inline]] (::std::uint16_t word) noexcept { return colors.select(word,tag) == tag_selection::selected; }))

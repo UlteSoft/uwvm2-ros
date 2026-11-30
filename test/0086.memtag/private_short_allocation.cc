@@ -17,6 +17,46 @@ static void check(bool ok, unsigned line)
 #define CHECK(...) check(static_cast<bool>((__VA_ARGS__)),__LINE__)
 
 #if defined(__linux__)
+static void indexed_coverage()
+{
+    mt::managed_allocations directory;
+    CHECK(directory.add_private({63u,63u,1u,0u,true,false}));
+    CHECK(directory.add_private({64u,127u,2u,0u,false,false}));
+    // A reservation covering a complete page blocks claims even at its two edges.
+    for(unsigned first{64u}; first<=127u; ++first)
+    {
+        CHECK(!directory.visit_free_indexed_window<5>(first,first,[](auto const&) {}));
+        unsigned matches{};
+        directory.visit_near(first,first,[&](auto const& item) { CHECK(item.tag==2u); ++matches; });
+        CHECK(matches==1u);
+    }
+    directory.remove(directory.locate(64u,127u));
+    CHECK(directory.add_private({72u,89u,3u,0u,false,false}));
+    CHECK(directory.add_private({90u,90u,4u,0u,true,false}));
+    CHECK(directory.add_private({110u,127u,5u,0u,true,false}));
+    mt::allocation_extent const rows[]{{63u,63u,1u,0u,true,false},{72u,89u,3u,0u,false,false},
+                                       {90u,90u,4u,0u,true,false},{110u,127u,5u,0u,true,false}};
+    // This page was recycled. Compare every subinterval with the original ranges.
+    for(unsigned first{64u}; first<=127u; ++first)
+    {
+        for(unsigned last{first}; last<=127u; ++last)
+        {
+            unsigned expected{}, near{}, seen{}, visited{};
+            for(auto const& row : rows)
+            {
+                if(row.first<=last && first<=row.last) { expected |= 1u<<row.tag; }
+                if(row.first<=last+5u && first-5u<=row.last) { near |= 1u<<row.tag; }
+            }
+            directory.visit_near(first,last,[&](auto const& item) { seen |= 1u<<item.tag; });
+            CHECK(seen==expected);
+            auto const available{directory.visit_free_indexed_window<5>(first,last,
+                [&](auto const& item) { visited |= 1u<<item.tag; })};
+            CHECK(static_cast<bool>(available)==(expected==0u));
+            if(available) { CHECK(visited==near); }
+        }
+    }
+}
+
 static void buffer_word(std::uint16_t word)
 {
     auto& buffer{rt::details::entropy_buffer};
@@ -333,6 +373,7 @@ static void adm16_committed_prefix()
 int main()
 {
 #if defined(__linux__)
+    indexed_coverage();
     adm16_committed_prefix();
     spare_with_tree_neighbors<std::uint32_t>();
     spare_with_tree_neighbors<std::uint64_t>();
