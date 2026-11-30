@@ -420,7 +420,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::memtag
         if(!tags_type::supports(input,length)) { return false; }
         auto const address{input & geometry.address_mask};
         constexpr bool needs_neighbors{Operation!=mt::opcode::activate && Operation!=mt::opcode::release};
-        constexpr auto right{needs_neighbors ? mt::allocation_details::reach*mt::granule_size : 0u};
+        constexpr ::std::size_t granule_bytes{mt::granule_size}, neighbor_count{mt::allocation_details::reach};
+        constexpr auto right{needs_neighbors ? neighbor_count*granule_bytes : 0u};
         // The 48-bit address and bounded length cannot overflow. Prove the
         // whole window once before deriving either the central or adjacent tags.
         auto const end{address+length+right};
@@ -433,13 +434,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::memtag
         }
         auto* const shadow{static_cast<::std::uint8_t*>(memory.memtag_shadow.tag_data())};
         if(!shadow) { return false; }
-        auto* const center{shadow+static_cast<::std::size_t>(address/mt::granule_size)};
-        auto const count{static_cast<::std::size_t>(length/mt::granule_size)};
+        auto* const center{shadow+static_cast<::std::size_t>(address/granule_bytes)};
+        auto const count{static_cast<::std::size_t>(length/granule_bytes)};
         auto const tags{tags_type::from_committed_slice({center,count})};
         ::std::span<::std::uint8_t const> neighbors{};
         if constexpr(needs_neighbors)
-        { neighbors={center-mt::allocation_details::reach,count+2u*mt::allocation_details::reach}; }
-        auto const view{view_type{shadow,bytes/mt::granule_size,bytes,nullptr,nullptr,geometry.address_mask,geometry.start_bit}};
+        { neighbors={center-neighbor_count,count+2u*neighbor_count}; }
+        auto const view{view_type{shadow,bytes/granule_bytes,bytes,nullptr,nullptr,geometry.address_mask,geometry.start_bit}};
         auto buffered_entropy{[] [[gnu::always_inline]] (auto&& accept) noexcept { return try_buffered_allocation_entropy_if(accept); }};
         return mt::allocation_details::transition_in_short_window<Operation>(memory.memtag_shadow.allocation_directory(),
             input,length,::std::span<::std::byte>{memory.memory_begin,bytes},view,address,tags,neighbors,buffered_entropy,value);
