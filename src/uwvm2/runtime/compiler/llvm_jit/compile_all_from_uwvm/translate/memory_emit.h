@@ -283,24 +283,17 @@ template <typename LoadLength>
                declared_minimum, module.getDataLayout())) { return true; }
         // The owner committed its declared minimum before execution. An
         // access wholly in that prefix needs no publication from a grow.
-        // The slow path still acquires the live length for the grown suffix.
+        // Emit both the live length and its owner binding in the grown-suffix
+        // block. Some targets materialize the binding with a volatile load.
+        auto* const start=b.GetInsertBlock();
+        auto* const live=committed_base_limit ?
+            ::llvm::BasicBlock::Create(b.getContext(),"memory.grown.length",start->getParent()) : nullptr;
+        if(live) { b.SetInsertPoint(live); }
         auto length{load_length()};
         if(length == nullptr) { return false; }
         // The native memory extent is size_t. Reject an inconsistent bridge ABI
         // before using its range as a proof for a narrower host pointer.
         if(!length->getType()->isIntegerTy(pointer_bits)) { return false; }
-        auto* const start=b.GetInsertBlock();
-        ::llvm::BasicBlock* live{};
-        if(committed_base_limit)
-        {
-            if(auto* load=::llvm::dyn_cast<::llvm::LoadInst>(length);
-               load && !load->isVolatile() && load->getOrdering()==::llvm::AtomicOrdering::Acquire && load->getParent()==start)
-            {
-                live=::llvm::BasicBlock::Create(b.getContext(),"memory.grown.length",start->getParent());
-                load->moveBefore(*live,live->end());
-                b.SetInsertPoint(live);
-            }
-        }
         auto length64{b.CreateZExtOrTrunc(length, b.getInt64Ty())};
         auto width{b.getInt64(access_size)};
         ::llvm::Value* overflow{};
@@ -683,13 +676,15 @@ template<typename MaskedAddress>
     {
         auto const tag_extent{shadow.maximum_memory_bytes() / 16u + (shadow.maximum_memory_bytes() % 16u != 0u)};
         if(tag_extent > SIZE_MAX || !shadow.stable_address() || shadow.tag_data() == nullptr) { return nullptr; }
-        auto const tags{get_llvm_jit_memtag_shadow_pointer(state,*module,shadow,tag_extent)};
         auto const effective{b.CreateAdd(b.CreateZExtOrTrunc(address,b.getInt64Ty()),b.getInt64(static_offset))};
         bool const deferred_fault{::uwvm2::extension::memtag::asynchronous_requested() || ::uwvm2::extension::memtag::logging_requested()};
         ::std::uint8_t comparison_mask{0xffu};
 #if defined(__linux__) && defined(__aarch64__)
         if(shadow.hardware_selected()) { comparison_mask=0u; }
 #endif
+        // Hardware compares the tag on the native access. Materializing the
+        // software shadow symbol would retain a volatile relocation load.
+        auto const tags{comparison_mask ? get_llvm_jit_memtag_shadow_pointer(state,*module,shadow,tag_extent) : nullptr};
         if(!claimed && comparison_mask && protection == llvm_jit_memory_protection::full_adm_guard &&
            !llvm_jit_memory_span_within_declared_minimum(info,address,static_offset,access_size))
         {
@@ -703,7 +698,7 @@ template<typename MaskedAddress>
             emit_llvm_jit_memory_clobber(b);
         }
         bool emitted{true};
-        if(!emit_memtag_scalar_check(b,tags,raw_address,effective,access_size,shadow.shared(),
+        if(comparison_mask && (!emit_memtag_scalar_check(b,tags,raw_address,effective,access_size,shadow.shared(),
             [&](::llvm::Value* raw, ::llvm::Value* granule, ::llvm::Value* pointer_tag, ::llvm::Value* stored_tag) noexcept
             {
                 auto const native{b.getIntNTy(sizeof(::std::uintptr_t)*CHAR_BIT)};
@@ -728,7 +723,7 @@ template<typename MaskedAddress>
                 emit_llvm_jit_memory_clobber(b);
                 if(!deferred_fault) { b.CreateUnreachable(); }
             }, base, !state.emit_debug_safe_points && !threaded_host_emission_scope::selected()
-                ? info.declared_minimum_byte_length : 0u,deferred_fault,comparison_mask,shadow.tag_start_bit()) || !emitted) { return nullptr; }
+                ? info.declared_minimum_byte_length : 0u,deferred_fault,comparison_mask,shadow.tag_start_bit()) || !emitted)) { return nullptr; }
         if(deferred_fault && state.memtag_direct_origin_offset==state.current_wasm_op_offset)
         {
             // This direct private access never acquires an owner lock or calls
@@ -748,7 +743,20 @@ template<typename MaskedAddress>
             bool const canonical{::uwvm2::extension::memtag::hardware_mte::canonical_native_span(
                 reinterpret_cast<::std::uintptr_t>(info.stable_memory_begin),
                 info.stable_memory_reserved_span_bytes)};
-            pointer=emit_memtag_hardware_pointer(b,base,raw_address,pointer,shadow.tag_start_bit(),canonical);
+            constexpr auto host_tag_start{::uwvm2::extension::memtag::arm_mte_layout.host_start};
+            constexpr auto native_address_mask{(UINT64_C(1) << host_tag_start) - 1u};
+            auto const guest_mask{shadow.address_mask()};
+            if(canonical && raw_address->getType()->isIntegerTy(64u) &&
+               shadow.tag_start_bit()==host_tag_start && guest_mask<=native_address_mask)
+            {
+                // The ordinary bounds path has already checked the address.
+                // The full native reservation fits below the hardware tag,
+                // so adding its base and the displacement cannot alter it.
+                // Preserve exactly four tag bits while clearing other ADM bits.
+                auto const tagged_offset{b.CreateAnd(raw_address,guest_mask | (UINT64_C(15) << host_tag_start))};
+                pointer=b.CreateGEP(b.getInt8Ty(),base,b.CreateAdd(tagged_offset,b.getInt64(static_offset)),"memory.hardware.tagged");
+            }
+            else { pointer=emit_memtag_hardware_pointer(b,base,raw_address,pointer,shadow.tag_start_bit(),canonical); }
             if(pointer==nullptr) { return nullptr; }
         }
 #endif
