@@ -81,6 +81,15 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             entry=entry->table->slots[slot(number)];
             return entry && entry->number == number ? entry : nullptr;
         }
+        static void link_page(index* table, page* fresh, ::std::uint64_t number) noexcept
+        {
+            fresh->number=number;
+            fresh->table=table;
+            auto** link{&table->first};
+            while(*link && (*link)->number < number) { link=&(*link)->next; }
+            fresh->next=*link;
+            *link=table->slots[slot(number)]=fresh;
+        }
         // The caller looked up this page under the same lease. The first page
         // needs only the owner pointer. Allocate a hash index on the second.
         [[nodiscard]] page* open_page(::std::uint64_t number) noexcept
@@ -110,12 +119,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 fresh=table->spare ? ::std::exchange(table->spare,nullptr) : allocate<page>();
                 if(!fresh) { return nullptr; }
             }
-            fresh->number=number;
-            fresh->table=table;
-            auto** link{&table->first};
-            while(*link && (*link)->number < number) { link=&(*link)->next; }
-            fresh->next=*link;
-            *link=table->slots[slot(number)]=fresh;
+            link_page(table,fresh,number);
             return fresh;
         }
         void close_page(page* entry) noexcept
@@ -318,7 +322,14 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto const lo{first-Neighbors}, hi{last+Neighbors};
             if(number != last/page_granules || lo > first || hi < last || tree_may_intersect(lo,hi)) { return insertion_page{nullptr}; }
             auto* entry{lookup_page(number)};
-            if(!entry) { return insertion_page{nullptr}; }
+            if(!entry)
+            {
+                auto* table{recent_page_ ? recent_page_->table : nullptr};
+                if(!table || !table->spare || table->slots[slot(number)]) { return insertion_page{nullptr}; }
+                // The vacant slot can publish this already charged, empty page.
+                // Keep it detached until the caller has accepted its entropy.
+                entry=table->spare;
+            }
             auto const start=static_cast<unsigned>(lo % page_granules);
             auto const end=static_cast<unsigned>(hi % page_granules);
             bool const left=lo/page_granules != number, right=hi/page_granules != number;
@@ -400,6 +411,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         void add_to_page(insertion_page target, extent value) noexcept
         {
             auto* entry{target.entry_};
+            if(!entry->starts && entry->table && entry->table->spare == entry)
+            {
+                auto* table{entry->table};
+                table->spare=nullptr;
+                link_page(table,entry,value.first/page_granules);
+            }
             auto const bit{static_cast<unsigned>(value.first % page_granules)};
             ::new(static_cast<void*>(&entry->records[bit].value)) extent(value);
             entry->starts |= ::std::uint64_t{1} << bit;

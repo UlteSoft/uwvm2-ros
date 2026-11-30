@@ -164,8 +164,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 ::std::uint8_t tag{};
                 if(!try_entropy([&] [[gnu::always_inline]] (::std::uint16_t word) noexcept { return colors.select(word,tag) == tag_selection::selected; }))
                 { return false; }
-                // The proven page already owns this slot. Nothing below can
-                // allocate, fail, call outside the snapshot or request entropy.
+                // The page is live or already charged to this owner for a vacant
+                // slot. Publication cannot allocate, fail or request entropy.
                 directory.add_to_page(page,{first,last,tag,0u,Operation != opcode::reserve,false});
                 if constexpr(Operation != opcode::reserve) { tags.store(tag); }
                 if constexpr(Operation == opcode::claimz)
