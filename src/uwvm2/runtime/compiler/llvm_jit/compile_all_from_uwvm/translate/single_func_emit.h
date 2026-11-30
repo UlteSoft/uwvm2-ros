@@ -1060,9 +1060,11 @@ inline constexpr CallSite* apply_llvm_jit_raw_entry_calling_conv(CallSite* call_
     // established ABI until rebuilt, and the musttail guards remain authoritative.
     static_cast<void>(type);
 # elif (defined(__arm__) || defined(_M_ARM)) && \
-       !(defined(LLVM_UWVM_ARM_CALLEE_POP_SP_FIXED) && LLVM_UWVM_ARM_CALLEE_POP_SP_FIXED == 1)
-    // ARM also needs the reserved caller-frame restore before spill reloads;
-    // final callee stack alignment alone does not qualify this convention.
+       !(defined(LLVM_UWVM_ARM_CALLEE_POP_SP_FIXED) && LLVM_UWVM_ARM_CALLEE_POP_SP_FIXED == 1 && \
+         defined(LLVM_UWVM_ARM_TAILCC_UNWIND_FIXED) && LLVM_UWVM_ARM_TAILCC_UNWIND_FIXED == 1)
+    // ARM also needs the caller-frame restore before spill reloads and
+    // cross-arity TailCC EHABI unwind/dynamic-frame support; final callee stack
+    // alignment alone does not qualify this convention.
     static_cast<void>(type);
 # else
     if(!type.getReturnType()->isAggregateType())
@@ -12020,6 +12022,21 @@ struct llvm_jit_simd_scalar_traits<::uwvm2::runtime::compiler::shared::wasm1p1_s
 #include "threaded_scalar_move.h"
 #include "simd_emit.h"
 
+[[nodiscard]] inline ::llvm::Instruction* emit_llvm_jit_shared_memtag_move(::llvm::IRBuilder<>& b,
+    ::llvm::Value* address, ::llvm::IntegerType* type, ::llvm::Value* store = nullptr) noexcept
+{
+    if(!type->isIntegerTy(8u)) { return emit_threaded_scalar_move(b,address,type,store,true); }
+    if(store)
+    {
+        auto* const move{b.CreateAlignedStore(store,address,::llvm::Align{1u},true)};
+        move->setAtomic(::llvm::AtomicOrdering::Monotonic);
+        return move;
+    }
+    auto* const move{b.CreateAlignedLoad(type,address,::llvm::Align{1u},true)};
+    move->setAtomic(::llvm::AtomicOrdering::Monotonic);
+    return move;
+}
+
 // SIMD arithmetic is lowered to target-independent vector IR. Buffers are reserved for provider/pinned-allocation
 // fallbacks; native mmap SIMD shares exactly the scalar address/protection path.
 template <llvm_jit_simd_code Op,
@@ -12285,6 +12302,45 @@ template <llvm_jit_simd_code Op,
                 if(address64) { call=shared ? typed.template operator()<::std::uint64_t,true>() : typed.template operator()<::std::uint64_t,false>(); }
                 else { call=shared ? typed.template operator()<::std::uint32_t,true>() : typed.template operator()<::std::uint32_t,false>(); }
                 if(call==nullptr) { return false; }
+                if(shared && !emit_llvm_jit_shared_memtag_access(state,call,address.value,static_offset,access_size,
+                    [&](::llvm::Value* data) noexcept -> ::llvm::Value*
+                    {
+                        // Vector lane selection and extension use the regular
+                        // emitter on private scratch. Only the exact memory
+                        // width is moved into or out of the leased data.
+                        auto* const scratch{create_v128_buffer(nullptr,"memtag.simd.scratch")};
+                        if(!scratch) { return nullptr; }
+                        if constexpr(Kind==simd_kind::memory_store)
+                        {
+                            if(!simd_ir::emit_store<Op>(ir_builder,scratch,vector_value.value,lane)) { return nullptr; }
+                        }
+                        auto* const byte{ir_builder.getInt8Ty()};
+                        constexpr auto chunk{access_size>8u ? 8u : access_size};
+                        auto* const bits{ir_builder.getIntNTy(chunk*8u)};
+                        for(::std::size_t at{}; at<access_size; at+=chunk)
+                        {
+                            auto* const source{ir_builder.CreateConstGEP1_64(byte,data,at)};
+                            auto* const target{ir_builder.CreateConstGEP1_64(byte,scratch,at)};
+                            if constexpr(Kind==simd_kind::memory_load)
+                            {
+                                auto* const value{emit_llvm_jit_shared_memtag_move(ir_builder,source,bits)};
+                                if(!value) { return nullptr; }
+                                ir_builder.CreateAlignedStore(value,target,::llvm::Align{1u});
+                            }
+                            else
+                            {
+                                auto* const value{ir_builder.CreateAlignedLoad(bits,target,::llvm::Align{1u})};
+                                if(!emit_llvm_jit_shared_memtag_move(ir_builder,source,bits,value)) { return nullptr; }
+                            }
+                        }
+                        if constexpr(Kind==simd_kind::memory_load)
+                        {
+                            auto* const value{simd_ir::emit_load<Op>(ir_builder,scratch,vector_value.value,lane,false)};
+                            if(!value) { return nullptr; }
+                            ir_builder.CreateStore(value,result_buffer);
+                        }
+                        return call;
+                    })) { return false; }
                 if constexpr(Kind==simd_kind::memory_load) { return push_v128_result(result_buffer); }
                 else { return true; }
             }
@@ -13705,7 +13761,7 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
     // Relocating native owners keep the snapshot pinned for the complete tag
     // proof and access. The stable mmap path above remains fully inline.
     auto const emit_memtag_scalar_call{[&]<unsigned ValueBits,::std::size_t Bytes,bool Signed,bool Store>(
-        ::std::uint64_t offset,::llvm::Value* address,::llvm::Value* input) noexcept -> ::llvm::CallInst*
+        ::std::uint64_t offset,::llvm::Value* address,::llvm::Value* input) noexcept -> ::llvm::Value*
     {
         auto const owner{emit_native_memory_object_address()};
         if(owner==nullptr || address==nullptr) { return nullptr; }
@@ -13726,7 +13782,7 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
         auto const identity{::uwvm2::utils::container::u8concat_uwvm(prefix,Store,u8"-",ValueBits,
             u8"-",Bytes,u8"-",Signed,u8"-",address64,u8"-",shared)};
         auto const discriminator{::uwvm2::utils::container::u8string_view{identity.data(),identity.size()}};
-        auto typed{[&]<typename Address,bool Shared>() noexcept
+        auto typed{[&]<typename Address,bool Shared>() noexcept -> ::llvm::Value*
         {
             auto const call{emit_memtag_bridge_call.template operator()<
                 llvm_jit_memtag_scalar_bridge<Address,Shared,ValueBits,Bytes,Signed,Store>,
@@ -13734,7 +13790,19 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
             if constexpr(Shared)
             {
                 if(call==nullptr||!mark_memtag_shared_lease_call(*call,memtag_shared_access_family::scalar,
-                    sizeof(::std::uintptr_t)*CHAR_BIT,get_llvm_jit_host_calling_conv()))return static_cast<::llvm::CallInst*>(nullptr);
+                    sizeof(::std::uintptr_t)*CHAR_BIT,get_llvm_jit_host_calling_conv()))return nullptr;
+                return emit_llvm_jit_shared_memtag_access(state,call,address,offset,Bytes,
+                    [&](::llvm::Value* data) noexcept -> ::llvm::Value*
+                    {
+                        auto* const bits{ir_builder.getIntNTy(Bytes*8u)};
+                        if constexpr(Store)
+                        {
+                            return emit_llvm_jit_shared_memtag_move(ir_builder,data,bits,ir_builder.CreateTruncOrBitCast(input_bits,bits))
+                                ? ir_builder.getInt64(0u) : nullptr;
+                        }
+                        auto* const value{emit_llvm_jit_shared_memtag_move(ir_builder,data,bits)};
+                        return value ? ir_builder.CreateZExtOrTrunc(ir_builder.CreateIntCast(value,bits_type,Signed),wide) : nullptr;
+                    });
             }
             return call;
         }};

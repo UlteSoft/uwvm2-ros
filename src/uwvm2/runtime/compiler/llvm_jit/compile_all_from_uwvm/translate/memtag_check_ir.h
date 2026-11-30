@@ -97,7 +97,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
         ::llvm::Value* tags, ::llvm::Value* raw, ::llvm::Value* offset,
         ::std::size_t bytes, bool shared, Failure&& fail,
         ::llvm::Value* private_data = nullptr, ::std::uint64_t immutable_minimum = 0,
-        bool deferred_fault=false, ::std::uint8_t comparison_mask=0xffu, unsigned tag_start=0u) noexcept
+        bool deferred_fault=false, ::std::uint8_t comparison_mask=0xffu, unsigned tag_start=0u,
+        bool readable_lookahead=false) noexcept
     {
         if(!tags || !raw || !offset || bytes==0u || bytes>16u ||
            !tags->getType()->isPointerTy() || !offset->getType()->isIntegerTy(64u) ||
@@ -125,27 +126,67 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
 #else
             ::llvm::Triple{b.GetInsertBlock()->getModule()->getTargetTriple()}.getArch()==::llvm::Triple::x86_64};
 #endif
+        // Translator-owned witness: the stable tag and data reservations are
+        // disjoint, private execution cannot retag concurrently, and the
+        // declared minimum remains committed across restore/growth.
+        if(!deferred_fault && comparison_mask==0xffu && !shared && bits==64u && private_data && immutable_minimum)
+        {
+            auto* const tag_global{::llvm::dyn_cast<::llvm::GlobalVariable>(tags->stripPointerCasts())};
+            auto* const data_global{::llvm::dyn_cast<::llvm::GlobalVariable>(private_data->stripPointerCasts())};
+            if(tag_global && data_global && tag_global!=data_global)
+                tag_global->setMetadata("uwvm.memtag.private.minimum.v1", ::llvm::MDNode::get(b.getContext(), {
+                    ::llvm::ConstantAsMetadata::get(b.getInt32(1u)),
+                    ::llvm::ValueAsMetadata::get(tag_global),
+                    ::llvm::ValueAsMetadata::get(data_global),
+                    ::llvm::ConstantAsMetadata::get(b.getInt64(immutable_minimum))}));
+        }
+        if(reload_fault_color && (bytes==16u || (readable_lookahead && bytes==8u)))
+        {
+            auto* const first_cell{b.CreateGEP(b.getInt8Ty(),tags,first)};
+            auto const last_granule = [&]() noexcept
+            { return b.CreateLShr(b.CreateAdd(native_offset,b.getInt64(bytes-1u)),4u); };
+            ::llvm::Value* mismatch{};
+            if(readable_lookahead)
+            {
+                // Bounds prove the actual granules; the owner's extra byte
+                // makes this word readable even at the last prepared tag.
+                // A contained access disregards the byte beyond its range.
+                auto* const stored{b.CreateAlignedLoad(b.getInt16Ty(),first_cell,::llvm::Align{1u})};
+                auto* const expected{b.CreateMul(b.CreateZExt(tag,b.getInt16Ty()),b.getInt16(0x0101u))};
+                auto* const low{b.CreateAnd(b.CreateTrunc(native_offset,b.getInt8Ty()),b.getInt8(15u))};
+                auto* const crosses{b.CreateICmpUGT(low,b.getInt8(16u-bytes))};
+                auto* const mask{b.CreateSelect(crosses,b.getInt16(0xffffu),b.getInt16(0x00ffu))};
+                mismatch=b.CreateIsNotNull(b.CreateAnd(b.CreateXor(stored,expected),mask));
+            }
+            else
+            {
+                auto* const last_cell{b.CreateGEP(b.getInt8Ty(),tags,last_granule())};
+                auto* const first_tag{b.CreateAlignedLoad(b.getInt8Ty(),first_cell,::llvm::Align{1u})};
+                auto* const last_tag{b.CreateAlignedLoad(b.getInt8Ty(),last_cell,::llvm::Align{1u})};
+                mismatch=b.CreateOr(b.CreateICmpNE(tag,first_tag),b.CreateICmpNE(tag,last_tag));
+            }
+            auto* const function{b.GetInsertBlock()->getParent()};
+            auto* const bad{::llvm::BasicBlock::Create(b.getContext(),"memtag.wide.mismatch",function)};
+            auto* const good{::llvm::BasicBlock::Create(b.getContext(),"memtag.wide.matches",function)};
+            b.CreateCondBr(mismatch,bad,good,::llvm::MDBuilder{b.getContext()}.createBranchWeights(1u,2000u));
+            b.SetInsertPoint(bad);
+            auto* const check_first{b.CreateAlignedLoad(b.getInt8Ty(),first_cell,::llvm::Align{1u},true)};
+            auto* const first_bad{b.CreateICmpNE(check_first,tag)};
+            auto* const failing_granule{b.CreateSelect(first_bad,first,last_granule())};
+            auto* const cell{b.CreateGEP(b.getInt8Ty(),tags,failing_granule)};
+            auto* const reported{b.CreateAlignedLoad(b.getInt8Ty(),cell,::llvm::Align{1u},true)};
+            fail(b.CreateZExtOrTrunc(raw,b.getInt64Ty()),b.CreateShl(failing_granule,4u),
+                b.CreateZExt(tag,b.getInt32Ty()),b.CreateZExt(reported,b.getInt32Ty()));
+            if(b.GetInsertBlock()->empty() || !b.GetInsertBlock()->back().isTerminator()) { return false; }
+            b.SetInsertPoint(good);
+            return true;
+        }
         auto const check{[&](::llvm::Value* granule) noexcept
         {
             auto const address{b.CreateGEP(b.getInt8Ty(),tags,granule,"memtag.address")};
             auto const stored{b.CreateLoad(b.getInt8Ty(),address,"memtag.allocation")};
             stored->setAlignment(::llvm::Align{1u});
             if(shared) {stored->setAtomic(::llvm::AtomicOrdering::Monotonic);}
-            // Translator-owned witness: tags/data are distinct stable native
-            // reservations, private execution cannot retag concurrently, and
-            // the declared minimum remains committed across restore/growth.
-            // Guest custom metadata never supplies this witness.
-            if(!deferred_fault && comparison_mask==0xffu && !shared && bits == 64u && private_data && immutable_minimum != 0u)
-            {
-                auto* tag_global = ::llvm::dyn_cast<::llvm::GlobalVariable>(tags->stripPointerCasts());
-                auto* data_global = ::llvm::dyn_cast<::llvm::GlobalVariable>(private_data->stripPointerCasts());
-                if(tag_global && data_global && tag_global != data_global)
-                    tag_global->setMetadata("uwvm.memtag.private.minimum.v1", ::llvm::MDNode::get(b.getContext(), {
-                        ::llvm::ConstantAsMetadata::get(b.getInt32(1u)),
-                        ::llvm::ValueAsMetadata::get(tag_global),
-                        ::llvm::ValueAsMetadata::get(data_global),
-                        ::llvm::ConstantAsMetadata::get(b.getInt64(immutable_minimum))}));
-            }
             auto const fn{b.GetInsertBlock()->getParent()};
             auto const bad{::llvm::BasicBlock::Create(b.getContext(),"memtag.mismatch",fn)};
             auto const good{::llvm::BasicBlock::Create(b.getContext(),"memtag.matches",fn)};

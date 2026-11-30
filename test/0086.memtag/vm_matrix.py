@@ -80,7 +80,7 @@ def markers(wide):
   p.eq(b'\x20\0'+mem(0x28),0 if opcode==0x38 else 77)
   p.eq(b'\x20\0'+op(0x21),9,bits)
  return module(p.code,wide)
-def scalars(wide,*,memory32_adm=4):
+def scalars(wide,*,memory32_adm=4,shared=False):
  p=Program(wide);p.add(p.tags());data=bytes([0xff,0xee,0xdd,0xcc,0xbb,0xaa,0x99,0x88])
  loads=[(0x28,32,4,False,False),(0x29,64,8,False,False),(0x2a,32,4,False,True),(0x2b,64,8,False,True),
  (0x2c,32,1,True,False),(0x2d,32,1,False,False),(0x2e,32,2,True,False),(0x2f,32,2,False,False),
@@ -96,13 +96,13 @@ def scalars(wide,*,memory32_adm=4):
   value=0x887766554433eeff&((1<<bits)-1)
   p.add(p.tagged(0)+c(value,bits)+(bytes([0xbe if bits==32 else 0xbf]) if floating else b'')+mem(opcode,15))
   p.check_bytes(15,value.to_bytes(bits//8,'little')[:width])
- return module(p.code,wide,memory32_adm=memory32_adm)
+ return module(p.code,wide,shared=shared,memory32_adm=memory32_adm)
 SIMD=[(0,16,0,False,False),(1,8,0,False,False),(2,8,0,False,False),(3,8,0,False,False),(4,8,0,False,False),
  (5,8,0,False,False),(6,8,0,False,False),(7,1,0,False,False),(8,2,0,False,False),(9,4,0,False,False),
  (10,8,0,False,False),(11,16,0,True,True),(84,1,15,True,False),(85,2,7,True,False),(86,4,3,True,False),
  (87,8,1,True,False),(88,1,15,True,True),(89,2,7,True,True),(90,4,3,True,True),(91,8,1,True,True),
  (92,4,0,False,False),(93,8,0,False,False)]
-def simds(wide):
+def simds(wide,*,shared=False):
  p=Program(wide);p.add(p.tags());source=bytes(range(0x80,0x90));vector=bytes(range(0x40,0x50))
  for opcode,width,lane,consumes,store in SIMD:
   p.bytes(15,source);p.bytes(128,bytes(16));expected=bytearray(vector if consumes else bytes(16))
@@ -121,7 +121,7 @@ def simds(wide):
   p.add(simd(opcode,lane=lane if 84<=opcode<=91 else None))
   if not store:p.add(simd(11))
   p.check_bytes(128,expected)
- return module(p.code,wide)
+ return module(p.code,wide,shared=shared)
 def bulks(wide):
  p=Program(wide);p.add(p.tags());p.bytes(0,range(128))
  p.add(p.tagged(256)+p.tagged(0)+p.n(128)+fc(10)+u(0));p.check_bytes(256,range(128))
@@ -146,7 +146,7 @@ def atomics(wide):
   p.eq(p.tagged(0)+mem(0x2d),expected)
  p.add(b'\xfe\x03\0')
  return module(p.code,wide)
-def denial(wide,kind,*,memory32_adm=4):
+def denial(wide,kind,*,memory32_adm=4,shared=False):
  p=Program(wide);p.add(p.tags());bad=16 if kind in ['scalar','simd'] else 64
  p.add(p.tags(bad,16,4))
  if kind=='scalar':p.add(p.tagged(0)+c(17,64)+mem(0x37,15))
@@ -155,7 +155,38 @@ def denial(wide,kind,*,memory32_adm=4):
  elif kind=='copy':p.add(p.tagged(128)+p.tagged(0)+p.n(128)+fc(10)+u(0))
  elif kind=='atomic':p.add(p.tagged(64)+c(55)+b'\xfe\x17\x02\0')
  elif kind=='bounds':p.add(p.tagged(65535)+mem(0x28)+b'\x1a')
- return module(p.code,wide,memory32_adm=memory32_adm)
+ return module(p.code,wide,shared=shared,memory32_adm=memory32_adm)
+
+
+def shared_growth(wide):
+    program = Program(wide)
+    page = 65536
+    # Grow on this owner, then exercise the last tag of the old prefix and the
+    # first tag of the newly published page in one unaligned vector access.
+    program.eq(program.n(1) + b'\x40\x00', 1, program.bits)
+    program.add(program.tags(page - 16, 32))
+    data = bytes(range(16))
+    program.add(program.tagged(page - 8) + b'\xfd\x0c' + data + simd(11))
+    program.check_bytes(page - 8, data)
+    return module(program.code, wide, shared=True)
+
+
+def private_shadow_boundary(wide):
+    program = Program(wide)
+    page = 65536
+    data = bytes(range(1, 17))
+    for pages in (1, 2):
+        if pages == 2:
+            program.eq(program.n(1) + b'\x40\x00', 1, program.bits)
+        last = pages * page - len(data)
+        program.add(program.tags(last, len(data)))
+        program.add(program.tagged(last) + b'\xfd\x0c' + data + simd(11))
+        program.eq(program.tagged(last + 8) + mem(0x29), int.from_bytes(data[8:], 'little'), 64)
+        program.add(program.tagged(last) + program.tagged(last) + simd(0) + simd(11))
+        program.check_bytes(last, data)
+    return module(program.code, wide)
+
+
 def main():
  from vm_diagnostics import fault_matches
  a=argparse.ArgumentParser();a.add_argument('--vm',type=Path);a.add_argument('--out',type=Path,required=True)
@@ -168,6 +199,14 @@ def main():
    for kind in ['scalar','simd','fill','copy','atomic','bounds']:
     expected='bounds' if kind=='bounds' else 'memtag' if enabled else 'success'
     cases.append((f'deny-{kind}-{64 if wide else 32}-{int(enabled)}',denial(wide,kind),enabled,expected))
+   suffix = f'{64 if wide else 32}-{int(enabled)}'
+   cases.append((f'private-shadow-boundary-{suffix}', private_shadow_boundary(wide), enabled, 'success'))
+   cases.append((f'shared-scalars-{suffix}', scalars(wide, shared=True), enabled, 'success'))
+   cases.append((f'shared-simd-{suffix}', simds(wide, shared=True), enabled, 'success'))
+   cases.append((f'shared-growth-{suffix}', shared_growth(wide), enabled, 'success'))
+   for kind in ('scalar', 'simd', 'bounds'):
+    expected = 'bounds' if kind == 'bounds' else 'memtag' if enabled else 'success'
+    cases.append((f'shared-deny-{kind}-{suffix}', denial(wide, kind, shared=True), enabled, expected))
  manifest=[]
  for name,wasm,enabled,expected in cases:
   file=args.out/(name+'.wasm');file.write_bytes(wasm)
@@ -178,7 +217,7 @@ def main():
  rows=[]
  for case in manifest:
   for engine in args.engines.split(','):
-   command=[str(args.vm),f'--runtime-{engine}','--wasm-policy-global', 'parser.memory64', 'on','--wasm-policy-global', 'parser.table64', 'on', "--wasm-policy-global", "runtime.memtag-backend", "software",'--wasm-policy-global', 'parser.threads', 'on','--wasm-set-main-module-name','main','--wasip1-single-create','main','--wasip1-single-enable','main','--wasm-set-start-func','0']
+   command=[str(args.vm),f'--runtime-{engine}','--debug-fault-action','exit','--wasm-policy-global', 'parser.memory64', 'on','--wasm-policy-global', 'parser.table64', 'on', "--wasm-policy-global", "runtime.memtag-backend", "software",'--wasm-policy-global', 'parser.threads', 'on','--wasm-set-main-module-name','main','--wasip1-single-create','main','--wasip1-single-enable','main','--wasm-set-start-func','0']
    if engine=='aot':command+=['--runtime-llvm-jit-cache-path','disable','--runtime-compile-threads','0']
    if not case['enabled']:command+=['--wasm-policy-global', 'runtime.memtag-checks', 'off']
    command+=['--',case['file']]

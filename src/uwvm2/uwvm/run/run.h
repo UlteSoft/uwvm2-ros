@@ -64,6 +64,9 @@
 # include <type_traits>
 # include <utility>
 # include <vector>
+# if defined(__GLIBC__)
+#  include <malloc.h>
+# endif
 // macro
 # include <uwvm2/utils/macro/push_macros.h>
 # include <uwvm2/uwvm/utils/ansies/uwvm_color_push_macro.h>
@@ -1240,6 +1243,19 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
         return false;
     }
 
+    inline void reclaim_full_compiler_heap() noexcept
+    {
+#if defined(__GLIBC__) && defined(UWVM_RUNTIME_LLVM_JIT)
+        if(::uwvm2::uwvm::runtime::runtime_mode::global_runtime_compiler ==
+           ::uwvm2::uwvm::runtime::runtime_mode::runtime_compiler_t::llvm_jit_only)
+        {
+            // The CLI has finished compiling its initial graph. Return unused
+            // compiler heap pages before running or launching the guests.
+            static_cast<void>(::malloc_trim(0u));
+        }
+#endif
+    }
+
     /**
      * @brief Execute preloaded start sections and the selected main entry using the full backend.
      * @details Runtime storage and imports are already initialized. Eager compilation is cached across these entries.
@@ -1281,6 +1297,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
                     ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_RST_ALL));
                 ::fast_io::fast_terminate();
             }
+            reclaim_full_compiler_heap();
         }
         using start_section_t = ::uwvm2::parser::wasm::standard::wasm1::features::start_section_storage_t;
         // Preloaded Wasm modules are instances too: run each actual start section once, in preload order.
@@ -1389,6 +1406,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
         // construction, actual parent active once, private table-view refresh,
         // then native launch. No ordinary module-start/command runs here.
         if(!runtime::full_compile_prepare_host_api()) { return completion; }
+        reclaim_full_compiler_heap();
         if(signal)
         {
             completion.prelaunch_signal_code = signal->pending_before_launch();
