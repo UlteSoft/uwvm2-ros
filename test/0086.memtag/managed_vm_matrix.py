@@ -40,6 +40,17 @@ def fixtures(wide):
         code += assertion(perform(release,num(0)+op(0x27)),0,bits)
         code += assertion(perform(release,perform(reserve,num(16))),16,bits)
         yield fixture('lifecycle',code)
+        # The immediate store crosses two granules of one freshly issued span.
+        code = perform(claimz,num(256),32) + b'\x22\x00' + c(91) + mem(0x36,14)
+        code += assertion(local+mem(0x28,14),91)
+        code += assertion(perform(release,local,32),256,bits)
+        yield fixture('immediate-claim-store',code)
+        # One neighboring granule belongs to the untagged backing. The same
+        # access is checked in full when the new extent stops after 16 bytes.
+        code = perform(claim,num(256)) + c(91) + mem(0x36,14)
+        yield fixture('immediate-claim-crosses-extent-access',code,122)
+        code = perform(claim,num(256)) + op(0x28) + c(91) + mem(0x36)
+        yield fixture('immediate-claim-cleared-tag-access',code,122)
         code = perform(reserve,num(16)) + mem(0x28) + drop
         yield fixture('reserved-pointer-access',code,122)
         code = perform(claim,num(16)) + save + perform(release,local) + drop + local + mem(0x28) + drop

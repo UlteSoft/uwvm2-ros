@@ -673,7 +673,13 @@ template<typename MaskedAddress>
             [&]() noexcept { return emit_llvm_jit_memory_length(state, true); }, state.current_memory_index,
             info.declared_minimum_byte_length, committed_base_limit);
     })};
-    if(pointer != nullptr && checked)
+    // A successful private claim issued this exact pointer and published its
+    // tag to every granule of the proven span. The straight-line witness
+    // excludes callbacks, tag writes, alias stores and control transfers.
+    // Preserve the ordinary observer path for asynchronous or logged access.
+    bool const fresh_private_tag{claimed && !::uwvm2::extension::memtag::asynchronous_requested() &&
+        !::uwvm2::extension::memtag::logging_requested()};
+    if(pointer != nullptr && checked && !fresh_private_tag)
     {
         auto const tag_extent{shadow.maximum_memory_bytes() / 16u + (shadow.maximum_memory_bytes() % 16u != 0u)};
         if(tag_extent > SIZE_MAX || !shadow.stable_address() || shadow.tag_data() == nullptr) { return nullptr; }
