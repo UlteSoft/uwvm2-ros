@@ -131,6 +131,7 @@ template<auto Function>
         {
             constexpr char property[]{"uwvm.memtag.preserves.low60"};
             fn->addParamAttr(index,::llvm::Attribute::get(b.getContext(),property));
+            fn->addParamAttr(index,::llvm::Attribute::get(b.getContext(),"uwvm.memtag.aligned.on.return"));
             fn->getParent()->getOrInsertNamedMetadata(property);
         }
     }};

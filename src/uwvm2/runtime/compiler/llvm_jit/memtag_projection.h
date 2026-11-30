@@ -1,8 +1,10 @@
 // Copyright (c) 2026 UlteSoft. Licensed under APL-2.0 (see LICENSE).
 #pragma once
+#include <uwvm2/extension/memtag/instruction.h>
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/Analysis/ValueTracking.h>
 #include <llvm/IR/Constants.h>
+#include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Module.h>
 #include <llvm/IR/PassManager.h>
@@ -11,6 +13,36 @@
 
 namespace uwvm2::runtime::compiler::llvm_jit
 {
+    // The private managed allocator rejects a misaligned base before returning.
+    // Only its normal continuation knows that both addresses begin a granule.
+    // In particular this is not an alignment precondition on the host call.
+    inline void expose_private_memtag_allocation_alignment(::llvm::Module& module)
+    {
+        if(!module.getNamedMetadata("uwvm.memtag.preserves.low60")) { return; }
+        for(auto& bridge : module)
+        {
+            if(!bridge.isDeclaration() || !bridge.getReturnType()->isIntegerTy(64u)) { continue; }
+            for(auto& argument : bridge.args())
+            {
+                auto const index{argument.getArgNo()};
+                if(argument.getType()!=bridge.getReturnType() ||
+                   !bridge.getAttributes().hasParamAttr(index,"uwvm.memtag.aligned.on.return")) { continue; }
+                for(auto* user : bridge.users())
+                {
+                    auto* call{::llvm::dyn_cast<::llvm::CallInst>(user)};
+                    if(!call || call->getCalledFunction()!=&bridge || call->getFunctionType()!=bridge.getFunctionType() ||
+                       call->isMustTailCall()) { continue; }
+                    ::llvm::IRBuilder<> after{call->getNextNode()};
+                    constexpr auto mask{::uwvm2::extension::memtag::granule_size-1u};
+                    auto mark=[&](::llvm::Value* value)
+                    { after.CreateAssumption(after.CreateIsNull(after.CreateAnd(value,after.getInt64(mask)))); };
+                    mark(call->getArgOperand(index));
+                    mark(call);
+                }
+            }
+        }
+    }
+
     // Keep the original address and returned tag separate during ordinary
     // optimization. Afterwards any remaining full-width reconstruction is
     // exactly the private bridge return, including the other twelve ADM bits.

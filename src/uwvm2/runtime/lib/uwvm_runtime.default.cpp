@@ -9521,6 +9521,7 @@ namespace uwvm2::runtime::lib
                 ::llvm::CGSCCAnalysisManager cgscc_analysis_manager{};
                 ::llvm::ModuleAnalysisManager module_analysis_manager{};
                 auto const pipeline_opt_level{get_runtime_llvm_jit_pipeline_opt_level(codegen_opt_level)};
+                ::uwvm2::runtime::compiler::llvm_jit::expose_private_memtag_allocation_alignment(module);
                 ::llvm::PipelineTuningOptions pipeline_tuning_options{};
                 // LLVM 23.1 changed OptimizationLevel from a class (with
                 // getSpeedupLevel()) to an enum. We select only O0/O1/O2/O3,
