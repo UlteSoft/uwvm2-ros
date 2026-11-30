@@ -4853,11 +4853,14 @@ auto const emit_memory64_scalar_if_selected{[&]<typename Value, ::std::size_t By
         auto const& memory{*resolved_memory.memory_p};
         constexpr bool integer{::std::same_as<Value,::uwvm2::parser::wasm::standard::wasm1::type::wasm_i32> ||
                                ::std::same_as<Value,::uwvm2::parser::wasm::standard::wasm1::type::wasm_i64>};
+        constexpr bool cached_float{sizeof(::std::size_t) >= 8u &&
+                                    (::std::same_as<Value,wasm_f32> || ::std::same_as<Value,wasm_f64>)};
 #if defined(UWVM_SUPPORT_MMAP)
         using bounds=mtopt::memtag_details::adm_scalar_bounds;
         auto const adm_bounds{select_adm_scalar_bounds(offset,Bytes)};
-        bool const adm16_live{integer && adm_bounds == bounds::live_length && current_memory_address64 &&
-                              memory.memtag_shadow.address_mask() == mtopt::memtag_details::wasm64_adm16_mask};
+        bool const adm16_owner{current_memory_address64 &&
+                               memory.memtag_shadow.address_mask() == mtopt::memtag_details::wasm64_adm16_mask};
+        bool const adm16_live{adm16_owner && adm_bounds == bounds::live_length};
 # if defined(UWVM_ENABLE_UWVM_INT_COMBINE_OPS)
         if constexpr(!Store && !Signed && ((::std::same_as<Value,wasm_i64> && Bytes == 8u) || (::std::same_as<Value,wasm_i32> && Bytes == 1u)))
         {
@@ -4881,7 +4884,7 @@ auto const emit_memory64_scalar_if_selected{[&]<typename Value, ::std::size_t By
 #ifdef UWVM_ENABLE_UWVM_INT_COMBINE_OPS
         flush_conbine_pending();
 #endif
-        if constexpr(integer)
+        if constexpr(integer || cached_float)
         {
             [[maybe_unused]] auto const emit_cached{[&](auto select) constexpr
             {
@@ -4893,8 +4896,15 @@ auto const emit_memory64_scalar_if_selected{[&]<typename Value, ::std::size_t By
                     if(stacktop_enabled_for_vt(value_type) && !stacktop_ranges_merged_for(address_type,value_type))
                     { stacktop_prepare_push1_if_reachable(bytecode,value_type); }
                 }
-                emit_opfunc_to(bytecode,current_memory_address64 ? select.template operator()<::std::uint64_t>() :
-                                                                  select.template operator()<::std::uint32_t>());
+                auto const handler{[&]() constexpr
+                {
+                    if constexpr(integer)
+                    {
+                        if(!current_memory_address64) { return select.template operator()<::std::uint32_t>(); }
+                    }
+                    return select.template operator()<::std::uint64_t>();
+                }()};
+                emit_opfunc_to(bytecode,handler);
                 emit_imm_to(bytecode,resolved_memory.memory_p);
                 emit_imm_to(bytecode,static_cast<::std::uint64_t>(offset));
 #if defined(UWVM_SUPPORT_MMAP)
@@ -4914,7 +4924,7 @@ auto const emit_memory64_scalar_if_selected{[&]<typename Value, ::std::size_t By
                 else { stacktop_after_pop_n_push1_typed_if_reachable(bytecode,1uz,value_type); }
             }};
 #if defined(UWVM_SUPPORT_MMAP)
-            if(adm_bounds != bounds::unavailable)
+            if(adm_bounds != bounds::unavailable && (integer || adm16_owner))
             {
                 emit_cached([&]<typename Address>() constexpr
                 {
@@ -4932,27 +4942,30 @@ auto const emit_memory64_scalar_if_selected{[&]<typename Value, ::std::size_t By
                 return true;
             }
 #endif
+            if constexpr(integer)
+            {
 #if defined(__x86_64__) || defined(_M_X64) || \
     (defined(__linux__) && defined(__aarch64__) && defined(UWVM_STUDY_AARCH64_MEMTAG_SCALAR))
-            if(options.execute_memtag && memory.memtag_shadow.enabled() && !memory.memtag_shadow.shared())
-            {
-                emit_cached([&]<typename Address>() constexpr
+                if(options.execute_memtag && memory.memtag_shadow.enabled() && !memory.memtag_shadow.shared())
                 {
-                    using policy=mtopt::memtag_details::scalar_policy;
-                    auto const get{[&]<policy Policy>() constexpr
+                    emit_cached([&]<typename Address>() constexpr
                     {
-                        return mtopt::translate::get_uwvmint_memtag_scalar_cached_from_tuple<Address,Value,Bytes,Signed,Store,
-                            Policy,CompileOption>(curr_stacktop,memory,interpreter_tuple);
-                    }};
-                    if(memtag_sync_log) { return get.template operator()<policy::synchronous_log>(); }
-                    if(memtag_software_async) { return get.template operator()<policy::software_async>(); }
-                    if(!::uwvm2::extension::memtag::asynchronous_requested() && !::uwvm2::extension::memtag::hardware_checked_access_requested())
-                    { return get.template operator()<policy::enforcing>(); }
-                    return get.template operator()<policy::generic>();
-                });
-                return true;
-            }
+                        using policy=mtopt::memtag_details::scalar_policy;
+                        auto const get{[&]<policy Policy>() constexpr
+                        {
+                            return mtopt::translate::get_uwvmint_memtag_scalar_cached_from_tuple<Address,Value,Bytes,Signed,Store,
+                                Policy,CompileOption>(curr_stacktop,memory,interpreter_tuple);
+                        }};
+                        if(memtag_sync_log) { return get.template operator()<policy::synchronous_log>(); }
+                        if(memtag_software_async) { return get.template operator()<policy::software_async>(); }
+                        if(!::uwvm2::extension::memtag::asynchronous_requested() && !::uwvm2::extension::memtag::hardware_checked_access_requested())
+                        { return get.template operator()<policy::enforcing>(); }
+                        return get.template operator()<policy::generic>();
+                    });
+                    return true;
+                }
 #endif
+            }
         }
         stacktop_flush_all_to_operand_stack(bytecode);
         if(memtag_sync_log || memtag_software_async) { emit_memtag_origin_boundary(0u); }

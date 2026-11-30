@@ -301,7 +301,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
         UWVM_ALWAYS_INLINE inline constexpr void execute_scalar_cached(Type&... args) UWVM_THROWS
         {
             using wasm_address = ::std::conditional_t<sizeof(Address)==4u,details::wasm_i32,details::wasm_i64>;
-            static_assert(::std::same_as<Value,details::wasm_i32> || ::std::same_as<Value,details::wasm_i64>);
+            constexpr bool integer{::std::same_as<Value,details::wasm_i32> || ::std::same_as<Value,details::wasm_i64>};
+            constexpr bool unchecked_adm{Policy==scalar_policy::adm || Policy==scalar_policy::adm16_live ||
+                                         Policy==scalar_policy::adm16_live_local};
+            static_assert(integer || (unchecked_adm && ::std::is_floating_point_v<Value> &&
+                                      !Signed && Bytes==sizeof(Value)));
             static_assert(Bytes>=1u && Bytes<=sizeof(Value));
             constexpr auto value_begin{details::stacktop_range_begin_pos<Option,Value>()};
             constexpr auto value_end{details::stacktop_range_end_pos<Option,Value>()};
@@ -316,7 +320,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
             auto const memory{details::read_imm<native_memory_t*>(args...[0])};
             auto const offset{details::read_imm<::std::uint64_t>(args...[0])};
             Value value{};
-            if constexpr(Store)
+            if constexpr(Store && !integer && value_begin==value_end)
+            {
+                // Preserve a spilled floating payload, including a signalling NaN.
+                args...[1]-=sizeof(Value);
+                ::std::memcpy(::std::addressof(value),args...[1],sizeof(Value));
+            }
+            else if constexpr(Store)
             { value=get_curr_val_from_operand_stack_top<Option,Value,ValuePos>(args...); }
             wasm_address address{};
             if constexpr(Policy==scalar_policy::adm16_live_local)
@@ -376,7 +386,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
                 }
                 else
                 {
-                    // [older operands][reserved integer result] frame end.
+                    // [older operands][reserved result] frame end.
                     ::std::memcpy(args...[1],::std::addressof(value),sizeof(value));
                     args...[1]+=sizeof(value);
                 }
