@@ -131,7 +131,14 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
             // Only the low nibble decides whether the last byte lies in the
             // next granule. Contained accesses still perform one shadow load.
             auto const within{b.CreateAnd(b.CreateTrunc(native_offset,b.getInt8Ty()),b.getInt8(15u))};
-            b.CreateCondBr(b.CreateICmpUGT(within,b.getInt8(16u-bytes)),second,done);b.SetInsertPoint(second);
+            auto const crosses{b.CreateICmpUGT(within,b.getInt8(16u-bytes))};
+            // Keep the first comparison next to the data access in ordinary
+            // private code. Unaligned accesses still check the second granule
+            // before touching data; no alignment is inferred from the memarg.
+            auto* weights{!shared && !deferred_fault ?
+                ::llvm::MDBuilder{b.getContext()}.createBranchWeights(1u,4u) : nullptr};
+            b.CreateCondBr(crosses,second,done,weights);
+            b.SetInsertPoint(second);
             if(!check(b.CreateAdd(first,b.getIntN(bits,1u),"memtag.next"))) {return false;}
             b.CreateBr(done);b.SetInsertPoint(done);
         }
