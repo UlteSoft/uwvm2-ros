@@ -118,15 +118,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         // A short software transition either commits in full or leaves both the
         // owner and the entropy stream untouched for the general transition.
         // try_entropy consumes its buffered word only when selection succeeds.
-        template<opcode Operation, ::std::unsigned_integral Address, typename TryEntropy, typename View = shadow_view<Address,false>>
-        [[nodiscard,gnu::always_inline]] inline bool try_short_private_transition(managed_allocations& directory,
-            Address input, Address length, ::std::span<::std::byte> data, View const& view,
-            TryEntropy&& try_entropy, Address& value) noexcept
+        template<opcode Operation, ::std::unsigned_integral Address, typename TryEntropy>
+        [[nodiscard,gnu::always_inline]] inline bool transition_in_short_window(managed_allocations& directory,
+            Address input, Address length, ::std::span<::std::byte> data, shadow_view<Address,false> const& view,
+            ::std::uint64_t address, typename shadow_view<Address,false>::short_allocation_tags tags,
+            ::std::span<::std::uint8_t const> neighbors, TryEntropy& try_entropy, Address& value) noexcept
         {
             static_assert(is_allocation_operation(Operation));
-            auto const tags{view.short_software_allocation(input,length)};
-            auto const address{static_cast<::std::uint64_t>(view.canonical_address(input))};
-            if(!tags || address+length > data.size()) { return false; }
             auto const first{address / granule_size}, last{first + length / granule_size - 1u};
             if constexpr(Operation == opcode::activate || Operation == opcode::release)
             {
@@ -150,11 +148,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             }
             else
             {
-                if(view.pointer_tag(input) || !tags.matches(0u) || first < reach) { return false; }
-                auto const lo{first-reach}, hi{last+reach};
-                if(hi > (data.size()-1u)/granule_size) { return false; }
-                auto const neighbors{view.private_tag_window(lo,hi)};
-                if(neighbors.empty()) { return false; }
+                if(view.pointer_tag(input) || !tags.matches(0u)) { return false; }
                 allocation_neighborhood colors{sizeof(Address) == 4u ? address_width::i32 : address_width::i64};
                 bool overlaps{};
                 auto const page{directory.visit_indexed_window<reach>(first,last,[&] [[gnu::always_inline]] (managed_allocations::extent const& item) noexcept
@@ -173,6 +167,26 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 value=view.with_tag(input,tag);
             }
             return true;
+        }
+
+        // Resolve the entire private data/shadow window before changing any state.
+        template<opcode Operation, ::std::unsigned_integral Address, typename TryEntropy>
+        [[nodiscard,gnu::always_inline]] inline bool try_short_private_transition(managed_allocations& directory,
+            Address input, Address length, ::std::span<::std::byte> data, shadow_view<Address,false> const& view,
+            TryEntropy&& try_entropy, Address& value) noexcept
+        {
+            auto const tags{view.short_software_allocation(input,length)};
+            auto const address{static_cast<::std::uint64_t>(view.canonical_address(input))};
+            if(!tags || address+length > data.size()) { return false; }
+            ::std::span<::std::uint8_t const> neighbors{};
+            if constexpr(Operation != opcode::activate && Operation != opcode::release)
+            {
+                auto const first{address / granule_size}, last{first + length / granule_size - 1u};
+                if(first < reach || last+reach > (data.size()-1u)/granule_size) { return false; }
+                neighbors=view.private_tag_window(first-reach,last+reach);
+                if(neighbors.empty()) { return false; }
+            }
+            return transition_in_short_window<Operation>(directory,input,length,data,view,address,tags,neighbors,try_entropy,value);
         }
 
         // An instruction selected during native lowering can pass an integral_constant

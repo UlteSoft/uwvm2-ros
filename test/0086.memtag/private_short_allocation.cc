@@ -280,6 +280,25 @@ static void adm16_committed_prefix()
     CHECK(!rt::try_short_adm16_private_allocation<op::claimz>(memory,pointer+1u,length,window_end,value));
     CHECK(!rt::try_short_adm16_private_allocation<op::claimz>(memory,pointer,UINT64_MAX,window_end,value));
     CHECK(!used && !directory.exact(base/16u,end/16u-1u) && memory.memory_begin[base]==std::byte{0x5a});
+    // The five-granule radius must be backed on both sides. A full
+    // diagnostic transition can handle clipped neighbors after a quick miss.
+    constexpr address_type radius{mt::allocation_details::reach*mt::granule_size};
+    constexpr address_type upper{65536u-radius-length};
+    for(address_type edge : {radius-mt::granule_size,upper+mt::granule_size})
+    {
+        CHECK(!rt::try_short_adm16_private_allocation<op::claim>(memory,metadata|edge,length,65536u,value));
+        CHECK(!used && !directory.exact(edge/16u,(edge+length)/16u-1u));
+    }
+    CHECK(directory.add_private({upper/16u-1u,upper/16u-1u,3u,0u,false,false}));
+    for(address_type edge : {radius,upper})
+    {
+        buffer_word(0xffffu);
+        CHECK(rt::try_short_adm16_private_allocation<op::claim>(memory,metadata|edge,length,65536u,value));
+        address_type raw{};
+        CHECK(rt::try_short_adm16_private_allocation<op::release>(memory,value,length,65536u,raw));
+        CHECK(raw==(metadata|edge) && used==2u);
+    }
+    buffer_word(0xffffu);
     CHECK(rt::try_short_adm16_private_allocation<op::claimz>(memory,pointer,length,window_end-1u,value));
     auto const tag{shadow.pointer_tag(value)};
     CHECK(tag && tag!=2u && tag!=4u && shadow.clear_tag(value)==pointer && used==2u);

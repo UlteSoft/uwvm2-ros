@@ -421,32 +421,28 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::memtag
         auto const address{input & geometry.address_mask};
         constexpr bool needs_neighbors{Operation!=mt::opcode::activate && Operation!=mt::opcode::release};
         constexpr auto right{needs_neighbors ? mt::allocation_details::reach*mt::granule_size : 0u};
-        // The masked address and bounded short length leave room for the radius.
+        // The 48-bit address and bounded length cannot overflow. Prove the
+        // whole window once before deriving either the central or adjacent tags.
+        auto const end{address+length+right};
+        if constexpr(needs_neighbors) { if(address < right) { return false; } }
         auto bytes{minimum};
-        if(address+length+right>minimum)
+        if(end>minimum)
         {
             bytes=memory.memory_length_p->load(::std::memory_order_acquire);
-            if(bytes>memory.memtag_shadow.prepared_memory_bytes()) { return false; }
+            if(end>bytes || bytes>memory.memtag_shadow.prepared_memory_bytes()) { return false; }
         }
-        auto const prefix{::std::span{static_cast<::std::uint8_t*>(memory.memtag_shadow.tag_data()),bytes/static_cast<::std::size_t>(mt::granule_size)}};
-        // Both the allocation and its neighbors lie in the same committed
-        // shadow span. The lifecycle kernel still reads and writes their tags
-        // and validates the issued extents in this owner's directory.
-        struct committed_view : view_type
-        {
-            ::std::span<::std::uint8_t> prefix;
-            [[nodiscard]] tags_type short_software_allocation(::std::uint64_t pointer,::std::uint64_t size) const noexcept
-            { return tags_type::in_committed_prefix(prefix,canonical_address(pointer),size); }
-            [[nodiscard]] ::std::span<::std::uint8_t const> private_tag_window(::std::uint64_t lo,::std::uint64_t hi) const noexcept
-            {
-                if(lo>hi || hi>=prefix.size()) { return {}; }
-                return prefix.subspan(static_cast<::std::size_t>(lo),static_cast<::std::size_t>(hi-lo+1u));
-            }
-        };
-        auto const view{committed_view{view_type{prefix.data(),prefix.size(),bytes,nullptr,nullptr,geometry.address_mask,geometry.start_bit},prefix}};
+        auto* const shadow{static_cast<::std::uint8_t*>(memory.memtag_shadow.tag_data())};
+        if(!shadow) { return false; }
+        auto* const center{shadow+static_cast<::std::size_t>(address/mt::granule_size)};
+        auto const count{static_cast<::std::size_t>(length/mt::granule_size)};
+        auto const tags{tags_type::from_committed_slice({center,count})};
+        ::std::span<::std::uint8_t const> neighbors{};
+        if constexpr(needs_neighbors)
+        { neighbors={center-mt::allocation_details::reach,count+2u*mt::allocation_details::reach}; }
+        auto const view{view_type{shadow,bytes/mt::granule_size,bytes,nullptr,nullptr,geometry.address_mask,geometry.start_bit}};
         auto buffered_entropy{[] [[gnu::always_inline]] (auto&& accept) noexcept { return try_buffered_allocation_entropy_if(accept); }};
-        return mt::allocation_details::try_short_private_transition<Operation>(memory.memtag_shadow.allocation_directory(),
-            input,length,::std::span<::std::byte>{memory.memory_begin,bytes},view,buffered_entropy,value);
+        return mt::allocation_details::transition_in_short_window<Operation>(memory.memtag_shadow.allocation_directory(),
+            input,length,::std::span<::std::byte>{memory.memory_begin,bytes},view,address,tags,neighbors,buffered_entropy,value);
     }
 
     // Compiled private lifecycle instructions carry a fixed opcode and two
