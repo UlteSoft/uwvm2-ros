@@ -115,7 +115,7 @@
         // native access or already-authenticated publication carries the prior
         // scope. Reader entry/release can change only the gate, and a scalar
         // MOV can change only guest bytes. The shared stop is live on both
-        // paths. The PHI lets LLVM thread the proved edge before codegen.
+        // paths. i686 benefits from testing both conditions in one branch.
         static void continue_scalar_poll(::llvm::CallInst& poll,::llvm::BasicBlock* fast,
             ::llvm::BasicBlock* bridge,::llvm::Value* stop)
         {
@@ -127,13 +127,21 @@
             auto* proved=b.CreatePHI(b.getInt1Ty(),2u);
             proved->addIncoming(b.getTrue(),fast);
             proved->addIncoming(b.getFalse(),bridge);
-            auto* acquire=::llvm::BasicBlock::Create(poll.getContext(),"tagged.poll.acquire",poll.getFunction(),checked);
             auto* likely=::llvm::MDBuilder{poll.getContext()}.createBranchWeights(2000u,1u);
             b.SetInsertPoint(join);
-            b.CreateCondBr(proved,acquire,checked,likely);
-            b.SetInsertPoint(acquire);
-            b.CreateCondBr(b.CreateNot(scalar_stop_requested(b,stop)),next,checked,likely);
-            for(auto& phi:next->phis())phi.addIncoming(phi.getIncomingValueForBlock(checked),acquire);
+            if constexpr(native_object_arch==::llvm::Triple::x86)
+            {
+                auto* ready=b.CreateAnd(proved,b.CreateNot(scalar_stop_requested(b,stop)));
+                b.CreateCondBr(ready,next,checked,likely);
+            }
+            else
+            {
+                auto* acquire=::llvm::BasicBlock::Create(poll.getContext(),"tagged.poll.acquire",poll.getFunction(),checked);
+                b.CreateCondBr(proved,acquire,checked,likely);
+                b.SetInsertPoint(acquire);
+                b.CreateCondBr(b.CreateNot(scalar_stop_requested(b,stop)),next,checked,likely);
+            }
+            for(auto& phi:next->phis())phi.addIncoming(phi.getIncomingValueForBlock(checked),b.GetInsertBlock());
         }
 
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
@@ -457,7 +465,8 @@
                             }
                 }
                 if(sites.empty())continue;
-                constexpr bool cache_committed_prefix=native_object_arch==::llvm::Triple::aarch64;
+                constexpr bool cache_committed_prefix=native_object_arch==::llvm::Triple::aarch64 ||
+                    native_object_arch==::llvm::Triple::x86;
                 auto const prefix_instructions=cache_committed_prefix ? sites.size()*2u+3u : 0u;
                 auto const instructions=sites.size()*(sizeof(void*)==4u ? 58u : 50u)+simd_instructions+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u+prefix_instructions;
                 auto const blocks=sites.size()*6u+checkpoints.size()*2u+publications.size()*2u+proved_polls*2u;

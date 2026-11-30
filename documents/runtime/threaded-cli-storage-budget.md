@@ -121,7 +121,7 @@ after relocation and executable byte admission.
 
 ### LLVM object reuse across pthreads
 
-Native Linux x86-64 CLI AOT groups can retain one relocatable ELF for their
+Native Linux x86-64 and AArch64 CLI AOT groups can retain one relocatable ELF for their
 named root module when its memories are untagged or its sole memory is a
 qualified shared wasm64 ADM16 import with synchronous software tagging.
 Both memory-check settings qualify. Debug observation, replay journals, the
@@ -135,9 +135,9 @@ acquires its permissions and stack, constructs its instance, translates Wasm
 to LLVM and binds that instance's host objects. An exact match on compiler
 input, source admission, target and policy skips optimization and machine-code
 generation. The loader rechecks ELF and stack limits and relocates into a fresh
-native arena for each worker. The CLI reserves up to one quarter of the
-per-child storage grant, capped at 16 MiB, as separate group storage for the
-input, object and stack evidence. The group releases this cache at retirement.
+native arena for each worker. The CLI charges the cache to the group once,
+up to the per-child storage grant and at most 16 MiB. The cache holds the exact
+input, object and stack evidence. The group releases it at retirement.
 
 `--log-verbose` reports `WASI Threads LLVM group object hit` or `miss` with
 the module index and serialized compiler-input size in bytes. `fallback status=N`
