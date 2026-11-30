@@ -61,8 +61,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         // sixteen-bit constant and widening the result on each visit.
         unsigned available_{0xfffeu};
 
-        // Two independent four-bit colors per entry. All five lookups for
-        // an interior allocation can execute without a serial bit-set chain.
+        // Two independent four-bit colors per entry.
         static constexpr auto pair_exclusions_ = []() constexpr noexcept
         {
             ::std::array<::std::uint16_t,256> masks{};
@@ -73,6 +72,19 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
 
         [[nodiscard]] static constexpr unsigned pair_exclusions(unsigned a, unsigned b) noexcept
         { return pair_exclusions_[(a & 15u) | ((b & 15u) << 4u)]; }
+
+        [[nodiscard]] static constexpr ::std::uint32_t first_four(::std::span<::std::uint8_t const,5> side) noexcept
+        {
+            return ::std::bit_cast<::std::uint32_t>(::std::array{side[0],side[1],side[2],side[3]});
+        }
+
+        [[nodiscard]] static constexpr unsigned four_exclusions(::std::uint32_t bytes) noexcept
+        {
+            // Pack adjacent tag nibbles into two table indices. Reversing byte
+            // order only permutes the same four colors.
+            auto const pairs{(bytes & 0x000f000fu) | ((bytes >> 4u) & 0x00f000f0u)};
+            return pair_exclusions_[pairs & 255u] | pair_exclusions_[pairs >> 16u];
+        }
 
         // Each entry holds eight three-bit positions and a population in its top byte.
         static constexpr auto byte_entries_ = []() constexpr noexcept
@@ -137,8 +149,10 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             unsigned excluded{};
             if constexpr(Left == 5u && Right == 5u)
             {
-                excluded=pair_exclusions(left[0],left[1]) | pair_exclusions(left[2],left[3]) |
-                    pair_exclusions(right[0],right[1]) | pair_exclusions(right[2],right[3]) |
+                auto const a{first_four(left)}, b{first_four(right)};
+                // Zero is already forbidden. When one side is clear the OR
+                // contains every color from both sides without further lookups.
+                excluded=(a && b ? four_exclusions(a) | four_exclusions(b) : four_exclusions(a|b)) |
                     pair_exclusions(left[4],right[4]);
             }
             else
