@@ -70,8 +70,37 @@ template<typename A>void exercise(llvm::ExecutionEngine& engine,unsigned bytes,b
  }
  data.fill(0x3c);CHECK(fn(nullptr,data.data(),V::insert(256u,1u))==0xffffu);++cases;for(auto v:data)CHECK(v==0x3cu);
 }
+static void adjacent_claim_proof()
+{
+ llvm::LLVMContext ctx;
+ llvm::Module module{"adjacent-claim",ctx};
+ llvm::IRBuilder<> b(ctx);
+ auto* type=llvm::FunctionType::get(b.getVoidTy(),{b.getInt64Ty()},false);
+ auto* function=llvm::Function::Create(type,llvm::Function::ExternalLinkage,"guest",module);
+ b.SetInsertPoint(llvm::BasicBlock::Create(ctx,"entry",function));
+ auto* slot=b.CreateAlloca(b.getInt64Ty());
+ auto* value=b.CreateOr(function->getArg(0),b.getInt64(16));
+ jit::mark_private_claim_span(value,1,16,b);
+ b.CreateStore(value,slot);
+ CHECK(jit::within_adjacent_private_claim(b,value,1,0,8));
+ CHECK(jit::within_adjacent_private_claim(b,value,1,8,8));
+ CHECK(!jit::within_adjacent_private_claim(b,value,1,9,8));
+ CHECK(!jit::within_adjacent_private_claim(b,value,1,UINT64_MAX,1));
+ CHECK(!jit::within_adjacent_private_claim(b,value,0,0,8));
+ CHECK(!jit::within_adjacent_private_claim(b,b.CreateLoad(b.getInt64Ty(),slot),1,0,8));
+ auto other=module.getOrInsertFunction("other",b.getVoidTy());
+ b.CreateCall(other);
+ CHECK(!jit::within_adjacent_private_claim(b,value,1,0,8));
+ auto* next=llvm::BasicBlock::Create(ctx,"next",function);
+ b.CreateBr(next);
+ b.SetInsertPoint(next);
+ CHECK(!jit::within_adjacent_private_claim(b,value,1,0,8));
+ b.CreateRetVoid();
+ CHECK(!llvm::verifyModule(module,&llvm::errs()));
+}
 int main()
 {
+ adjacent_claim_proof();
  CHECK(!llvm::InitializeNativeTarget()&&!llvm::InitializeNativeTargetAsmPrinter());
  llvm::LLVMContext c;auto m=std::make_unique<llvm::Module>("memtag-scalar-proof",c);std::unique_ptr<llvm::TargetMachine> target{llvm::EngineBuilder{}.selectTarget()};CHECK(target);m->setDataLayout(target->createDataLayout());
  if(sizeof(void*)==8u) for(unsigned bits : {32u,64u}) for(unsigned depth : {4u,8u,11u})

@@ -664,7 +664,11 @@ template<typename MaskedAddress>
                 committed_base_limit=minimum-static_offset-access_size+1u;
         }
     }
-    auto pointer{emit_llvm_jit_adm_raw_prefix(b, base, raw_address, static_offset, raw_prefix, [&] {
+    bool const claimed{shadow.enabled() && shadow.ignored_bits()==16u &&
+        within_adjacent_private_claim(b,raw_address,state.current_memory_index,static_offset,access_size)};
+    auto pointer{claimed ? b.CreateGEP(b.getInt8Ty(),base,
+        b.CreateZExtOrTrunc(b.CreateAdd(address,b.getInt64(static_offset)),b.getIntNTy(sizeof(::std::uintptr_t)*CHAR_BIT))) :
+        emit_llvm_jit_adm_raw_prefix(b, base, raw_address, static_offset, raw_prefix, [&] {
         return emit_llvm_jit_memory_address(b, base, address, static_offset, access_size, protection, partial_limit,
             [&]() noexcept { return emit_llvm_jit_memory_length(state, true); }, state.current_memory_index,
             info.declared_minimum_byte_length, committed_base_limit);
@@ -680,7 +684,7 @@ template<typename MaskedAddress>
 #if defined(__linux__) && defined(__aarch64__)
         if(shadow.hardware_selected()) { comparison_mask=0u; }
 #endif
-        if(comparison_mask && protection == llvm_jit_memory_protection::full_adm_guard &&
+        if(!claimed && comparison_mask && protection == llvm_jit_memory_protection::full_adm_guard &&
            !llvm_jit_memory_span_within_declared_minimum(info,address,static_offset,access_size))
         {
             // A grow-only committed prefix contains the whole interval iff it
@@ -743,7 +747,7 @@ template<typename MaskedAddress>
         }
 #endif
     }
-    if(pointer != nullptr && is_store && protection != llvm_jit_memory_protection::software &&
+    if(pointer != nullptr && is_store && !claimed && protection != llvm_jit_memory_protection::software &&
        protection != llvm_jit_memory_protection::masked_length &&
        !(protection == llvm_jit_memory_protection::full_adm_guard && checked && !shadow.hardware_selected()))
     {

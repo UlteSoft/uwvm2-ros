@@ -13,6 +13,51 @@
 #endif
 UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details
 {
+    // A successful private claim validated the complete byte range against the
+    // live mapping. This witness is used only during translation of this block.
+    inline void mark_private_claim_span(::llvm::Value* value, ::std::uint64_t memory_index,
+        ::std::uint64_t length, ::llvm::IRBuilder<>& b) noexcept
+    {
+        if(auto* result=::llvm::dyn_cast_or_null<::llvm::Instruction>(value);
+           result && result->getParent()==b.GetInsertBlock() && length)
+        {
+            result->setMetadata("uwvm.private.claim.span",::llvm::MDNode::get(b.getContext(),{
+                ::llvm::ConstantAsMetadata::get(b.getInt64(memory_index)),
+                ::llvm::ConstantAsMetadata::get(b.getInt64(length))}));
+        }
+    }
+
+    // local.tee leaves the exact result on the Wasm operand stack. Permit its
+    // simple store to a native local. Calls, writes elsewhere, a new block or
+    // a reloaded value all require the ordinary bounds proof.
+    [[nodiscard]] inline bool within_adjacent_private_claim(::llvm::IRBuilder<>& b, ::llvm::Value* address,
+        ::std::uint64_t memory_index, ::std::uint64_t offset, ::std::size_t bytes) noexcept
+    {
+        auto* block=b.GetInsertBlock();
+        auto* definition=::llvm::dyn_cast_or_null<::llvm::Instruction>(address);
+        if(!block || !bytes || !definition || definition->getParent()!=block) { return false; }
+        auto const* proof=definition->getMetadata("uwvm.private.claim.span");
+        if(!proof) { return false; }
+        auto it=b.GetInsertPoint();
+        for(unsigned remaining{12u}; remaining && it!=block->begin(); --remaining)
+        {
+            auto& inst=*--it;
+            if(&inst==definition)
+            {
+                auto const* index=::llvm::mdconst::extract<::llvm::ConstantInt>(proof->getOperand(0));
+                auto const extent=::llvm::mdconst::extract<::llvm::ConstantInt>(proof->getOperand(1))->getZExtValue();
+                return index->equalsInt(memory_index) && offset<=extent && bytes<=extent-offset;
+            }
+            if(auto* store=::llvm::dyn_cast<::llvm::StoreInst>(&inst))
+            {
+                if(!store->isSimple() || !::llvm::isa<::llvm::AllocaInst>(store->getPointerOperand())) { return false; }
+            }
+            else if(::llvm::isa<::llvm::CallBase>(inst) || inst.mayHaveSideEffects() || inst.isTerminator())
+            { return false; }
+        }
+        return false;
+    }
+
     // The caller proves ordinary bounds and supplies a canonical, untagged
     // native mapping. A true witness is native allocator metadata, never a
     // Guest alignment hint or pointer value. Integer addition is deliberately

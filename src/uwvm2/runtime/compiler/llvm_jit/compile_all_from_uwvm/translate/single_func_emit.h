@@ -14999,6 +14999,14 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                     return {true,ir_builder.CreateZExtOrTrunc(effect,address_type)};
                 },shadow.geometry(),shadow.hardware_selected() ? mt::runtime_status::arm_mte : mt::runtime_status::software_full)};
             if(!lowered.valid) { return false; }
+            if((descriptor->operation==mt::opcode::claim || descriptor->operation==mt::opcode::claimz) &&
+               address_type->isIntegerTy(64u) && shadow.ignored_bits()==16u &&
+               shadow.stable_address() && !shadow.shared() && !shadow.hardware_selected() &&
+               !state.debug_activation_enabled && !state.emit_debug_safe_points && !threaded_host_emission_scope::selected())
+            {
+                if(auto const* length=::llvm::dyn_cast<::llvm::ConstantInt>(arguments[1]))
+                { mark_private_claim_span(lowered.value,state.current_memory_index,length->getZExtValue(),ir_builder); }
+            }
             if(descriptor->result_count!=0u) { push_operand(address_kind,lowered.value); }
             return true;
         }
