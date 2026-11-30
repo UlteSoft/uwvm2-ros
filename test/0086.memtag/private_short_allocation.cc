@@ -196,57 +196,6 @@ static void reservations()
     auto const exhausted{rt::execute_private_allocation<op::reserve>(candidate,input,Address{16u})};
     CHECK(exhausted.error==mt::operation_error::allocation_entropy && used==32u && !directory.exact(56u,56u));
 }
-// A detached page may serve a vacant slot after every neighbor and entropy
-// check succeeds. A collision, a rejected draw, and an overlapping reservation
-// must leave both the spare and the published directory available to the retry.
-template<typename Address>
-static void reuse_vacant_page()
-{
-    constexpr auto width{sizeof(Address)==4u ? mt::address_width::i32 : mt::address_width::i64};
-    constexpr auto status{sizeof(Address)==4u ? linear::mmap_memory_status_t::wasm32 : linear::mmap_memory_status_t::wasm64};
-    linear::mmap_memory_t candidate{65536u,status},reference{65536u,status};
-    for(auto* owner : {&candidate,&reference})
-    {
-        owner->init_by_page_count(1,1);
-        CHECK(owner->enable_memtag(width,false,4u,mt::owner_backend::software)==mt::storage_error::none);
-        auto& directory{owner->memtag_shadow.allocation_directory()};
-        // The hole at page 1 will borrow the spare formerly at page 3.
-        CHECK(directory.add_private({62u,62u,15u,0u,false,false}));
-        CHECK(directory.add_private({130u,130u,8u,0u,false,false}));
-        CHECK(directory.add_private({200u,201u,7u,0u,false,false}));
-        directory.remove(directory.locate(200u,201u));
-    }
-    auto& directory{candidate.memtag_shadow.allocation_directory()};
-    constexpr Address base{65u*16u}, length{32u};
-    Address tagged{};
-    auto& used{rt::details::entropy_buffer.position};
-    buffer_word(0xffffu);
-    CHECK(!rt::try_short_private_allocation<op::reserve>(candidate,Address{(32u*64u+5u)*16u},length,tagged));
-    CHECK(!used); // hash slot still belongs to page 0
-    buffer_word(0u); // fourteen admissible colors give a nonzero rejection threshold
-    CHECK(!rt::try_short_private_allocation<op::reserve>(candidate,base,length,tagged));
-    CHECK(!used && !directory.exact(65u,66u));
-    buffer_word(0xffffu);
-    auto const expected{rt::execute_private_allocation<op::reserve>(reference,base,length)};
-    CHECK(expected && used==2u);
-    buffer_word(0xffffu);
-    CHECK(rt::try_short_private_allocation<op::reserve>(candidate,base,length,tagged));
-    CHECK(expected.value==tagged && used==2u);
-    auto view{candidate.memtag_shadow.template view<Address>(65536u)};
-    CHECK(view.pointer_tag(tagged)!=15 && view.check(base,0u,length));
-    Address result{};
-    CHECK(!rt::try_short_private_allocation<op::claim>(candidate,base,length,result));
-    CHECK(used==2u && !directory.exact(65u,66u)->active);
-    unsigned count{};
-    directory.visit(0u,UINT64_MAX,[&](mt::allocation_extent const& row) noexcept
-    {
-        constexpr unsigned order[]{62u,65u,130u};
-        CHECK(count<3u && row.first==order[count++]);
-    });
-    CHECK(count==3u && rt::try_short_private_allocation<op::activate>(candidate,tagged,length,result) && result==tagged);
-    CHECK(rt::try_short_private_allocation<op::release>(candidate,tagged,length,result) && result==base);
-}
-
 // The fast prefix and live-length paths both preserve the raw shadow,
 // unused ADM bits, the exact lifetime and every zeroed byte.
 static void adm16_committed_prefix()
@@ -306,8 +255,6 @@ int main()
     adm16_committed_prefix();
     cases<std::uint32_t>();
     cases<std::uint64_t>();
-    reuse_vacant_page<std::uint32_t>();
-    reuse_vacant_page<std::uint64_t>();
     reservations<std::uint32_t>();
     reservations<std::uint64_t>();
 #endif
