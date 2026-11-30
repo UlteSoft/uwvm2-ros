@@ -46,7 +46,7 @@ def main():
  for name,raw,count,status in cases():
   wasm=a.out/(name+'.wasm');wasm.write_bytes(raw)
   for engine in a.engines.split(','):
-   base=shlex.split(a.runner)+[a.vm,'-R'+engine,'--runtime-compile-threads','0','--wasm-policy-global', 'parser.memory64', 'on','--wasm-policy-global', 'parser.multi-memory', 'on','--wasm-policy-global', 'parser.threads', 'on','--wasm-policy-global', 'parser.gc', 'on','--wasm-policy-global', 'parser.function-references', 'on','--wasm-policy-global', 'parser.reference-types', 'on']
+   base=shlex.split(a.runner)+[a.vm,'--runtime-'+engine,'--debug-fault-action','exit','--runtime-compile-threads','0','--wasm-policy-global', 'parser.memory64', 'on','--wasm-policy-global', 'parser.multi-memory', 'on','--wasm-policy-global', 'parser.threads', 'on','--wasm-policy-global', 'parser.gc', 'on','--wasm-policy-global', 'parser.function-references', 'on','--wasm-policy-global', 'parser.reference-types', 'on']
    if engine=='aot':base+=['--runtime-llvm-jit-cache-path','disable']
    for mode in a.modes.split(','):
     for output in ('out','err','file'):
