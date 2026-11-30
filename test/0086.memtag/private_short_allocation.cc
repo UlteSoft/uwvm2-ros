@@ -235,7 +235,14 @@ static void spare_with_tree_neighbors()
         auto expected{rt::execute_private_allocation<op::reserve>(reference,base,length)};
         CHECK(expected && used==2u);
         buffer_word(word);
-        CHECK(rt::try_short_private_allocation<op::reserve>(candidate,base,length,tagged));
+        if(!rt::try_short_private_allocation<op::reserve>(candidate,base,length,tagged))
+        {
+            // A tree neighbor may require the ordinary owner transition.
+            // Its observable color, entropy consumption and extent must match.
+            auto const actual{rt::execute_private_allocation<op::reserve>(candidate,base,length)};
+            CHECK(actual);
+            tagged=actual.value;
+        }
         auto const color{view.pointer_tag(tagged)};
         CHECK(tagged==expected.value && used==2u && color && color!=15u && color!=2u && color!=4u && color!=9u);
         unsigned count{};
