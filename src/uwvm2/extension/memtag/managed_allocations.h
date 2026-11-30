@@ -44,7 +44,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         struct index;
         struct page
         {
-            ::std::uint64_t number{}, starts{}, occupied{};
+            ::std::uint64_t number{}, starts{};
             page* next{};
             index* table{};
             record_slot records[page_granules];
@@ -144,19 +144,16 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         }
         // Pick every intersecting extent, including one that starts before
         // the window. Disjointness makes the predecessor the only such start.
-        [[nodiscard]] static constexpr ::std::uint64_t coverage(::std::uint64_t first, ::std::uint64_t last) noexcept
+        [[gnu::always_inline]] static ::std::uint64_t starts_in_page(page const& entry, ::std::uint64_t first,
+                                                                    unsigned start, unsigned end) noexcept
         {
-            return (UINT64_MAX << (first % page_granules)) &
-                   (UINT64_MAX >> (page_granules-1u-last % page_granules));
-        }
-        [[gnu::always_inline]] static ::std::uint64_t starts_in_page(page const& entry, unsigned start, unsigned end) noexcept
-        {
-            auto const first_bit{::std::uint64_t{1} << start};
-            auto starts{entry.starts & coverage(start,end)};
-            if(entry.occupied & ~entry.starts & first_bit)
+            auto const before{(::std::uint64_t{1} << start)-1u};
+            auto const through{UINT64_MAX >> (page_granules-1u-end)};
+            auto starts{entry.starts & through & ~before};
+            if(auto prior=entry.starts & before)
             {
-                // Only an interior granule can belong to a preceding start.
-                starts |= ::std::bit_floor(entry.starts & (first_bit-1u));
+                auto const bit{static_cast<unsigned>(::std::bit_width(prior)-1u)};
+                if(entry.records[bit].value.last >= first) { starts |= ::std::uint64_t{1} << bit; }
             }
             return starts;
         }
@@ -164,7 +161,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         {
             auto const start=entry.number == first/page_granules ? static_cast<unsigned>(first % page_granules) : 0u;
             auto const end=entry.number == last/page_granules ? static_cast<unsigned>(last % page_granules) : page_granules-1u;
-            return starts_in_page(entry,start,end);
+            return starts_in_page(entry,first,start,end);
         }
         static unsigned height(node const* item) noexcept { return item == nullptr ? 0u : item->height; }
         static void update(node* item) noexcept
@@ -290,11 +287,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
 
     private:
         template<typename Visitor>
-        [[gnu::always_inline]] static void visit_page_slice(page const* entry, unsigned start, unsigned end, Visitor& visitor) noexcept
+        [[gnu::always_inline]] static void visit_page_slice(page const* entry, ::std::uint64_t first,
+                                                            unsigned start, unsigned end, Visitor& visitor) noexcept
         {
             if(entry)
             {
-                for(auto mask{starts_in_page(*entry,start,end)};mask;mask &= mask-1u)
+                for(auto mask{starts_in_page(*entry,first,start,end)};mask;mask &= mask-1u)
                 { visitor(entry->records[::std::countr_zero(mask)].value); }
             }
         }
@@ -313,24 +311,22 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         // either adjacent page. A tree interval can contain cross-page objects
         // or permanent globals, so it disqualifies the whole expanded window.
         template<unsigned Neighbors = 0u, typename Visitor>
-        [[gnu::always_inline]] insertion_page visit_free_indexed_window(::std::uint64_t first, ::std::uint64_t last, Visitor&& visitor) const noexcept
+        [[gnu::always_inline]] insertion_page visit_indexed_window(::std::uint64_t first, ::std::uint64_t last, Visitor&& visitor) const noexcept
         {
             static_assert(Neighbors < page_granules);
             auto const number{first/page_granules};
             auto const lo{first-Neighbors}, hi{last+Neighbors};
             if(number != last/page_granules || lo > first || hi < last || tree_may_intersect(lo,hi)) { return insertion_page{nullptr}; }
             auto* entry{lookup_page(number)};
-            // Includes every granule of active and reserved records even when
-            // the corresponding backing shadow is zero or has another color.
-            if(!entry || (entry->occupied & coverage(first,last))) { return insertion_page{nullptr}; }
+            if(!entry) { return insertion_page{nullptr}; }
             auto const start=static_cast<unsigned>(lo % page_granules);
             auto const end=static_cast<unsigned>(hi % page_granules);
             bool const left=lo/page_granules != number, right=hi/page_granules != number;
             if(left)
-            { visit_page_slice(lookup_page(lo/page_granules),start,page_granules-1u,visitor); }
-            visit_page_slice(entry,left ? 0u : start,right ? page_granules-1u : end,visitor);
+            { visit_page_slice(lookup_page(lo/page_granules),lo,start,page_granules-1u,visitor); }
+            visit_page_slice(entry,lo,left ? 0u : start,right ? page_granules-1u : end,visitor);
             if(right)
-            { visit_page_slice(lookup_page(hi/page_granules),0u,end,visitor); }
+            { visit_page_slice(lookup_page(hi/page_granules),lo,0u,end,visitor); }
             return insertion_page{entry};
         }
         template<typename Visitor>
@@ -342,8 +338,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto* entry{lookup_page(lo)};
             auto const start=static_cast<unsigned>(first % page_granules);
             auto const end=static_cast<unsigned>(last % page_granules);
-            visit_page_slice(entry,start,lo == hi ? end : page_granules-1u,visitor);
-            if(lo != hi) { visit_page_slice(lookup_page(hi),0u,end,visitor); }
+            visit_page_slice(entry,first,start,lo == hi ? end : page_granules-1u,visitor);
+            if(lo != hi) { visit_page_slice(lookup_page(hi),first,0u,end,visitor); }
             visit_tree(first,last,visitor);
             return insertion_page{lo == hi ? entry : nullptr};
         }
@@ -406,7 +402,6 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto* entry{target.entry_};
             auto const bit{static_cast<unsigned>(value.first % page_granules)};
             ::new(static_cast<void*>(&entry->records[bit].value)) extent(value);
-            entry->occupied |= coverage(value.first,value.last);
             entry->starts |= ::std::uint64_t{1} << bit;
             recent_page_=entry;
         }
@@ -448,7 +443,6 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto const first{found.item_->first};
             if(auto* entry=found.page_)
             {
-                entry->occupied &= ~coverage(first,found.item_->last);
                 entry->starts &= ~(::std::uint64_t{1} << (first % page_granules));
                 if(!entry->starts) { close_page(entry); }
                 return;
