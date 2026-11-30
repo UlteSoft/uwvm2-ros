@@ -64,6 +64,9 @@
 # include <type_traits>
 # include <utility>
 # include <vector>
+# if defined(__GLIBC__)
+#  include <malloc.h>
+# endif
 // macro
 # include <uwvm2/utils/macro/push_macros.h>
 # include <uwvm2/uwvm/utils/ansies/uwvm_color_push_macro.h>
@@ -1281,6 +1284,15 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
                     ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_RST_ALL));
                 ::fast_io::fast_terminate();
             }
+#if defined(__GLIBC__) && defined(UWVM_RUNTIME_LLVM_JIT)
+            if(::uwvm2::uwvm::runtime::runtime_mode::global_runtime_compiler ==
+               ::uwvm2::uwvm::runtime::runtime_mode::runtime_compiler_t::llvm_jit_only)
+            {
+                // The CLI has finished compiling the graph. Return unused
+                // compiler heap pages once, before any guest entry runs.
+                static_cast<void>(::malloc_trim(0u));
+            }
+#endif
         }
         using start_section_t = ::uwvm2::parser::wasm::standard::wasm1::features::start_section_storage_t;
         // Preloaded Wasm modules are instances too: run each actual start section once, in preload order.
