@@ -10292,7 +10292,11 @@ namespace uwvm2::runtime::lib
             // entries. Checkpoint builds on constrained hosts also retire IR
             // before the live world and a restored world must fit together.
             bool const retire_serial_ir{
+#if defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
                 (!g_runtime.debug_pause_control && !rec.llvm_jit_full_publication->plan)
+#else
+                !rec.llvm_jit_full_publication->plan
+#endif
 #if defined(__linux__) && (defined(__arm__) || defined(__i386__))
                 || static_cast<bool>(rec.llvm_jit_full_publication->checkpoint_profile)
 #endif
