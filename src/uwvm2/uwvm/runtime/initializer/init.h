@@ -3742,9 +3742,10 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
             return locate_linked_function_type_in_context(world, pointer, owner);
         }
 
-        template <initialization_purpose Purpose>
-        inline bool wasm1_function_type_equal_in_context(initialization_context<Purpose>& world, ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* expected,
-                                             ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* actual) noexcept
+        inline bool wasm1_function_type_equal_at_locations(
+            ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* expected,
+            ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* actual,
+            linked_function_type_location expected_owner, linked_function_type_location actual_owner) noexcept
         {
             if(expected == actual) { return true; }
             if(expected == nullptr || actual == nullptr) { return false; }
@@ -3769,8 +3770,6 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
 
             using owned = ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_owned_signature_t;
             using view = ::uwvm2::validation::standard::wasm3::core3_signature_view<owned>;
-            auto const expected_owner{locate_linked_function_type_in_context(world, expected)};
-            auto const actual_owner{locate_linked_function_type_in_context(world, actual)};
             auto const rich_view{[](linked_function_type_location location) noexcept -> view
             {
                 if(location.module == nullptr) { return {}; }
@@ -3827,6 +3826,17 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
             return true;
         }
 
+        template <initialization_purpose Purpose>
+        inline bool wasm1_function_type_equal_in_context(initialization_context<Purpose>& world,
+            ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* expected,
+            ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* actual) noexcept
+        {
+            if(expected == actual) { return true; }
+            return wasm1_function_type_equal_at_locations(expected, actual,
+                locate_linked_function_type_in_context(world, expected),
+                locate_linked_function_type_in_context(world, actual));
+        }
+
         inline bool wasm1_function_type_equal(::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* expected,
                                              ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* actual) noexcept
         {
@@ -3837,18 +3847,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
         // Function import admission uses actual <= expected (Core 3 defined-type
         // matching), independently of the exact ABI identity used by tags and
         // replacement. Do not reduce a recursive declaration to carrier bytes.
-        template <initialization_purpose Purpose>
-        [[nodiscard]] inline bool wasm1_function_type_matches_in_context(initialization_context<Purpose>& world,
+        [[nodiscard]] inline bool wasm1_function_type_matches_at_locations(
             ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* expected,
-            ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* actual) noexcept
+            ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* actual,
+            linked_function_type_location expected_location, linked_function_type_location actual_location) noexcept
         {
             if(expected == nullptr || actual == nullptr) { return false; }
-            // [retained module type arrays] respective one-past bounds
-            // [safe                       ] unsafe (one-past)
-            // ^^ expected/actual: borrowed signatures. Location recovery checks
-            // exact element identity without subtracting unrelated pointers.
-            auto const expected_location{locate_linked_function_type_in_context(world, expected)};
-            auto const actual_location{locate_linked_function_type_in_context(world, actual)};
             auto const has_recursive_declaration{[](linked_function_type_location location) noexcept
             {
                 return location.module != nullptr &&
@@ -3920,7 +3924,17 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                 // outer identity cannot become equivalent through projection.
                 if(!lossless_legacy_declaration) { return false; }
             }
-            return wasm1_function_type_equal_in_context(world, expected, actual);
+            return wasm1_function_type_equal_at_locations(expected, actual, expected_location, actual_location);
+        }
+
+        template <initialization_purpose Purpose>
+        [[nodiscard]] inline bool wasm1_function_type_matches_in_context(initialization_context<Purpose>& world,
+            ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* expected,
+            ::uwvm2::uwvm::runtime::storage::wasm_binfmt1_final_function_type_t const* actual) noexcept
+        {
+            return wasm1_function_type_matches_at_locations(expected, actual,
+                locate_linked_function_type_in_context(world, expected),
+                locate_linked_function_type_in_context(world, actual));
         }
 
         [[nodiscard]] inline bool wasm1_function_type_matches(

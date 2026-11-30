@@ -140,12 +140,12 @@ namespace uwvm2::runtime::compiler::uwvm_int::threaded
             auto const* e=world_->module(expected_module);auto const* a=world_->module(actual.module);
             if(!e||!a)return false;
             auto const ei=type_index(*e,expected),ai=type_index(*a,actual.type);
-            if(ei>UINT32_MAX||ai>UINT32_MAX)return false;
-            // Heap identity and declared function subtyping matter even when
-            // the flattened ABI happens to be equal. Never compare just the
-            // reference carrier bytes or module-local type indices.
-            return storage::gc_object_store::canonical_function_type_matches(
-                a->gc_store.get(),static_cast<::std::uint32_t>(ai),e->gc_store.get(),static_cast<::std::uint32_t>(ei));
+            if(ei==SIZE_MAX||ai==SIZE_MAX)return false;
+            // GC-off modules may have only structural function signatures.
+            // Reuse the linker's matching rules, including rich heap identity
+            // when either module declares recursive types.
+            return ::uwvm2::uwvm::runtime::initializer::details::wasm1_function_type_matches_at_locations(
+                expected,actual.type,{e,ei},{a,ai});
         }
         [[nodiscard]] bool reference_target(storage::gc_reference const& reference,target& out) const noexcept
         {
@@ -657,6 +657,7 @@ namespace uwvm2::runtime::compiler::uwvm_int::threaded
                 case status::trap_allocation:category=crash::category::memtag;reason="managed memory allocation rejected";break;
                 case status::trap_memtag:category=crash::category::memtag;reason="memory tag mismatch";break;
                 case status::trap_memory:reason="memory access out of bounds";break;
+                case status::trap_signature:reason="function type mismatch";break;
                 case status::trap_divide_by_zero:reason="integer divide by zero";break;
                 case status::trap_integer_overflow:reason="integer overflow";break;
                 case status::trap_invalid_conversion:reason="invalid conversion to integer";break;
