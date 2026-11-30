@@ -125,14 +125,17 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         }
 
 #if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
-        [[nodiscard,gnu::target("bmi2,popcnt")]] static tag_selection select_bmi2(
-            ::std::uint16_t mask, ::std::uint16_t entropy, ::std::uint8_t& out) noexcept
+        // Pass the selected nibble across the target-feature boundary in a
+        // register. The two other results lie outside the issued range 1..15.
+        static constexpr unsigned retry_draw{16u}, no_color{17u};
+        [[nodiscard,gnu::target("bmi2,popcnt")]] static unsigned select_bmi2(
+            unsigned mask, ::std::uint16_t entropy) noexcept
         {
             unsigned rank{};
             auto const status{choose_rank(entropy,::std::popcount(mask),rank)};
-            if(status == tag_selection::selected)
-            { out = static_cast<::std::uint8_t>(::std::countr_zero(_pdep_u32(1u << rank,mask))); }
-            return status;
+            if(status != tag_selection::selected)
+            { return status == tag_selection::retry_entropy ? retry_draw : no_color; }
+            return static_cast<unsigned>(::std::countr_zero(_pdep_u32(1u << rank,mask)));
         }
 #endif
 
@@ -195,7 +198,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             if !consteval
             {
                 if(software_x86::host_features.bmi2_popcnt)
-                { return select_bmi2(static_cast<::std::uint16_t>(available_),entropy,out); }
+                {
+                    auto const result{select_bmi2(available_,entropy)};
+                    if(result >= retry_draw)
+                    { return result == retry_draw ? tag_selection::retry_entropy : tag_selection::no_color; }
+                    out = static_cast<::std::uint8_t>(result);
+                    return tag_selection::selected;
+                }
             }
 #endif
             auto const low{byte_entries_[static_cast<::std::uint8_t>(available_)]};
