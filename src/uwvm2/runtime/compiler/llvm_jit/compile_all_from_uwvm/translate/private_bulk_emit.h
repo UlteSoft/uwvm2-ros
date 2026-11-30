@@ -1,6 +1,6 @@
-// Unchecked private ADM bulk operations use the same stable owner and active
-// byte length as scalar accesses. Keep the complete diagnostic bridge on the
-// slow edge and for checked, shared, provider or debugger-managed accesses.
+// Private ADM bulk operations use the same stable owner and active byte
+// length as scalar accesses. Keep the diagnostic bridge for failed proofs
+// and for shared, hardware-tagged, provider or debugger-managed accesses.
 
 [[nodiscard]] inline bool can_emit_llvm_jit_private_bulk(runtime_local_func_llvm_jit_emit_state_t const& state) noexcept
 {
@@ -11,9 +11,13 @@
 
     namespace mt = ::uwvm2::extension::memtag;
     auto const& shadow{info.memory_p->memtag_shadow};
-    return shadow.ignored_bits() != 0u && !shadow.shared() && !shadow.hardware_selected() &&
-        (!shadow.enabled() || !state.execute_memtag) && !mt::asynchronous_requested() &&
-        !mt::hardware_checked_access_requested();
+    if(shadow.ignored_bits() == 0u || shadow.shared() || shadow.hardware_selected() ||
+       mt::asynchronous_requested() || mt::hardware_checked_access_requested()) { return false; }
+    if(!shadow.enabled() || !state.execute_memtag) { return true; }
+    auto const maximum{shadow.maximum_memory_bytes()};
+    auto const extent{maximum / 16u + (maximum % 16u != 0u)};
+    return !mt::logging_requested() && shadow.stable_address() && shadow.tag_data() != nullptr &&
+        extent != 0u && extent <= SIZE_MAX;
 }
 
 inline void llvm_jit_private_bulk_move(::std::byte* destination, ::std::byte const* source, ::std::size_t bytes) noexcept
@@ -26,12 +30,75 @@ inline void llvm_jit_private_bulk_fill(::std::byte* destination, ::std::uint32_t
     if(bytes != 0uz) { ::std::memset(destination, static_cast<unsigned char>(value), bytes); }
 }
 
+// Both endpoints have passed the full-width data bounds check. The owner
+// commits this private shadow before publishing the acquired data length.
+[[nodiscard]] inline bool llvm_jit_private_bulk_tags_match(::std::uint8_t const* tags, ::std::size_t offset,
+    ::std::size_t bytes, ::std::uint8_t expected) noexcept
+{
+    auto const first{offset >> 4u};
+    auto const last{(offset + bytes - 1u) >> 4u};
+    return ::uwvm2::extension::memtag::shadow_view<::std::uint64_t>::matches_committed_private_tags(
+        {tags + first, last - first + 1u}, expected);
+}
+
+[[nodiscard]] inline ::std::uint32_t llvm_jit_private_bulk_checked_move(::std::byte* base, ::std::uint8_t const* tags,
+    ::std::size_t destination, ::std::size_t source, ::std::size_t bytes, ::std::uint32_t colors) noexcept
+{
+    if(bytes == 0uz) { return 1u; }
+    if(!llvm_jit_private_bulk_tags_match(tags, destination, bytes, static_cast<::std::uint8_t>(colors & 15u)) ||
+       !llvm_jit_private_bulk_tags_match(tags, source, bytes, static_cast<::std::uint8_t>(colors >> 4u))) { return 0u; }
+    ::std::memmove(base + destination, base + source, bytes);
+    return 1u;
+}
+
+[[nodiscard]] inline ::std::uint32_t llvm_jit_private_bulk_checked_fill(::std::byte* base, ::std::uint8_t const* tags,
+    ::std::size_t destination, ::std::uint32_t value, ::std::size_t bytes, ::std::uint32_t color) noexcept
+{
+    if(bytes == 0uz) { return 1u; }
+    if(!llvm_jit_private_bulk_tags_match(tags, destination, bytes, static_cast<::std::uint8_t>(color))) { return 0u; }
+    ::std::memset(base + destination, static_cast<unsigned char>(value), bytes);
+    return 1u;
+}
+
+// A short span touches at most five granules. Compare the guaranteed
+// granules a word at a time and the possible final granule at its exact
+// index. The shadow symbol spans the reservation, so volatile loads keep
+// uncommitted shadow reads below the acquired data bounds proof.
+[[nodiscard]] inline ::llvm::Value* emit_llvm_jit_private_bulk_tag_mismatch(::llvm::IRBuilder<>& b,
+    ::llvm::Value* tags, ::llvm::Value* offset, ::llvm::Value* expected, unsigned bytes) noexcept
+{
+    auto* const first{b.CreateLShr(offset, 4u)};
+    auto const check_word{[&](::llvm::Value* index, unsigned count) noexcept
+    {
+        auto* const type{b.getIntNTy(count * 8u)};
+        auto* const address{b.CreateGEP(b.getInt8Ty(), tags, index)};
+        auto* const stored{b.CreateAlignedLoad(type, address, ::llvm::Align{1u}, true)};
+        auto const multiplier{UINT32_C(0x01010101) >> ((4u - count) * 8u)};
+        auto* const repeated{b.CreateMul(b.CreateZExtOrTrunc(expected, type), ::llvm::ConstantInt::get(type, multiplier))};
+        return b.CreateICmpNE(stored, repeated);
+    }};
+    auto const guaranteed{1u + (bytes - 1u) / 16u};
+    auto* mismatch{check_word(first, guaranteed == 3u ? 2u : guaranteed)};
+    if(guaranteed == 3u)
+    {
+        auto* const third{b.CreateAdd(first, ::llvm::ConstantInt::get(first->getType(), 2u))};
+        mismatch = b.CreateOr(mismatch, check_word(third, 1u));
+    }
+    if((bytes - 1u) % 16u != 0u)
+    {
+        auto* const end{b.CreateLShr(b.CreateAdd(offset, ::llvm::ConstantInt::get(offset->getType(), bytes - 1u)), 4u)};
+        mismatch = b.CreateOr(mismatch, check_word(end, 1u));
+    }
+    return mismatch;
+}
+
 template<bool Copy>
 [[nodiscard]] inline bool emit_llvm_jit_private_bulk(runtime_local_func_llvm_jit_emit_state_t& state,
     ::llvm::Value* destination, ::llvm::Value* source_or_fill, ::llvm::Value* length, ::llvm::function_ref<bool()> emit_slow) noexcept
 {
     auto& b{*state.ir_builder};
     auto const& info{state.selected_memory_access_info};
+    auto const& shadow{info.memory_p->memtag_shadow};
     auto const module{state.local_func_storage_ptr->runtime_module_ptr};
     auto const name{::uwvm2::utils::container::u8concat_uwvm(get_llvm_runtime_module_symbol_prefix(*module), u8"_memory",
         state.current_memory_index, u8"_begin")};
@@ -40,7 +107,7 @@ template<bool Copy>
     auto* const live_length{emit_llvm_jit_memory_length(state, true)};
     if(base == nullptr || live_length == nullptr) { return false; }
 
-    auto* const mask{b.getInt64(info.memory_p->memtag_shadow.address_mask())};
+    auto* const mask{b.getInt64(shadow.address_mask())};
     auto const offset{[&](::llvm::Value* operand) noexcept
     {
         return b.CreateAnd(b.CreateZExtOrTrunc(operand, b.getInt64Ty()), mask, "memory.bulk.offset");
@@ -70,30 +137,81 @@ template<bool Copy>
     {
         b.SetInsertPoint(access);
         auto* const native{live_length->getType()};
-        auto const pointer{[&](::llvm::Value* canonical) noexcept
+        auto* const native_destination{b.CreateZExtOrTrunc(destination_offset, native)};
+        auto* const native_source{Copy ? b.CreateZExtOrTrunc(source_offset, native) : source_or_fill};
+        bool const checked{shadow.enabled() && state.execute_memtag};
+        unsigned const max_inline_bytes{checked ? 64u : 32u};
+        bool const short_transfer{constant != nullptr && constant->getZExtValue() <= max_inline_bytes};
+        if(checked)
         {
-            return b.CreateGEP(b.getInt8Ty(), base, b.CreateZExtOrTrunc(canonical, native));
-        }};
-        auto* const target{pointer(destination_offset)};
-        ::llvm::Value* input{source_or_fill};
-        if constexpr(Copy) { input = pointer(source_offset); }
+            auto const maximum{shadow.maximum_memory_bytes()};
+            auto* const tags{get_llvm_jit_memtag_shadow_pointer(state, *module, shadow, maximum / 16u + (maximum % 16u != 0u))};
+            if(tags == nullptr) { return false; }
+            auto const color{[&](::llvm::Value* raw) noexcept
+            {
+                return b.CreateAnd(b.CreateZExtOrTrunc(b.CreateLShr(raw, shadow.tag_start_bit()), b.getInt32Ty()),
+                    b.getInt32(15u), "memory.bulk.color");
+            }};
+            auto* const destination_color{color(destination)};
+            auto* const source_color{Copy ? color(source_or_fill) : nullptr};
+            auto* const weights{::llvm::MDBuilder{b.getContext()}.createBranchWeights(1u, 2000u)};
+            if(short_transfer)
+            {
+                auto const count{static_cast<unsigned>(constant->getZExtValue())};
+                auto* mismatch{emit_llvm_jit_private_bulk_tag_mismatch(b, tags, native_destination, destination_color, count)};
+                if constexpr(Copy)
+                {
+                    mismatch = b.CreateOr(mismatch,
+                        emit_llvm_jit_private_bulk_tag_mismatch(b, tags, native_source, source_color, count));
+                }
+                auto* const transfer{::llvm::BasicBlock::Create(b.getContext(), "memory.bulk.checked", function)};
+                b.CreateCondBr(mismatch, slow, transfer, weights);
+                b.SetInsertPoint(transfer);
+            }
+            else
+            {
+                constexpr auto transfer{[]() noexcept
+                {
+                    if constexpr(Copy) { return &llvm_jit_private_bulk_checked_move; }
+                    else { return &llvm_jit_private_bulk_checked_fill; }
+                }()};
+                auto* const colors{Copy ? b.CreateOr(destination_color, b.CreateShl(source_color, 4u)) : destination_color};
+                auto* const signature{::llvm::FunctionType::get(b.getInt32Ty(),
+                    {b.getPtrTy(), b.getPtrTy(), native, native_source->getType(), native, b.getInt32Ty()}, false)};
+                auto* const helper{get_llvm_runtime_bridge_function_symbol_value<transfer>(b, signature)};
+                if(helper == nullptr) { return false; }
+                auto* const transferred{apply_llvm_jit_host_calling_conv(b.CreateCall(signature, helper,
+                    {base, tags, native_destination, native_source, b.CreateZExtOrTrunc(bytes, native), colors}))};
+                b.CreateCondBr(b.CreateICmpEQ(transferred, b.getInt32(0u)), slow, done, weights);
+                b.SetInsertPoint(done);
+                return true;
+            }
+        }
 
-        constexpr unsigned max_inline_bytes{32u};
-        if(constant != nullptr && constant->getZExtValue() <= max_inline_bytes)
+        auto* const target{b.CreateGEP(b.getInt8Ty(), base, native_destination)};
+        auto* const input{Copy ? b.CreateGEP(b.getInt8Ty(), base, native_source) : native_source};
+        auto* const native_bytes{b.CreateZExtOrTrunc(bytes, native)};
+
+        if(short_transfer)
         {
-            auto const count{static_cast<unsigned>(constant->getZExtValue())};
-            auto* const vector{::llvm::FixedVectorType::get(b.getInt8Ty(), count)};
-            ::llvm::Value* value{};
+            // Let the native target select the register width and instruction
+            // sequence. Keep the access below the bounds and shadow proofs.
+            auto const align{::llvm::Align{1u}};
             if constexpr(Copy)
             {
-                // Fetch the entire span first, including when the two ranges
-                // overlap. Keep the load on the proven side of the bounds check.
-                auto* const load{b.CreateAlignedLoad(vector, input, ::llvm::Align{1u}, "memory.bulk.bytes")};
-                load->setVolatile(true);
-                value = load;
+                auto const* dst{::llvm::dyn_cast<::llvm::ConstantInt>(destination_offset)};
+                auto const* src{::llvm::dyn_cast<::llvm::ConstantInt>(source_offset)};
+                bool disjoint{};
+                if(dst != nullptr && src != nullptr)
+                {
+                    auto const d{dst->getZExtValue()};
+                    auto const s{src->getZExtValue()};
+                    disjoint = ((::std::max)(d,s) - (::std::min)(d,s)) >= constant->getZExtValue();
+                }
+                if(disjoint) { b.CreateMemCpyInline(target, align, input, align, native_bytes, true); }
+                else { b.CreateMemMove(target, align, input, align, native_bytes, true); }
             }
-            else { value = b.CreateVectorSplat(count, b.CreateTrunc(input, b.getInt8Ty())); }
-            static_cast<void>(finalize_llvm_jit_direct_memory_store(b.CreateStore(value, target), ::llvm::Align{1u}));
+            else { b.CreateMemSet(target, b.CreateTrunc(input, b.getInt8Ty()), native_bytes, align, true); }
         }
         else
         {
@@ -105,8 +223,7 @@ template<bool Copy>
             auto* const signature{::llvm::FunctionType::get(b.getVoidTy(), {b.getPtrTy(), input->getType(), native}, false)};
             auto* const helper{get_llvm_runtime_bridge_function_symbol_value<transfer>(b, signature)};
             if(helper == nullptr) { return false; }
-            apply_llvm_jit_host_calling_conv(b.CreateCall(signature, helper,
-                {target, input, b.CreateZExtOrTrunc(bytes, native)}));
+            apply_llvm_jit_host_calling_conv(b.CreateCall(signature, helper, {target, input, native_bytes}));
         }
         b.CreateBr(done);
     }
