@@ -124,10 +124,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             return tag_selection::selected;
         }
 
+        static constexpr unsigned retry_draw{16u}, no_color{17u};
+
 #if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
         // Pass the selected nibble across the target-feature boundary in a
         // register. The two other results lie outside the issued range 1..15.
-        static constexpr unsigned retry_draw{16u}, no_color{17u};
         [[nodiscard,gnu::target("bmi2,popcnt")]] static unsigned select_bmi2(
             unsigned mask, ::std::uint16_t entropy) noexcept
         {
@@ -192,30 +193,36 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             return true;
         }
 
-        [[nodiscard]] constexpr tag_selection select(::std::uint16_t entropy, ::std::uint8_t& out) const noexcept
+    private:
+        // Keep the palette and the selected value in scalar arguments and
+        // returns across both the CPU dispatch and the target-specific leaf.
+        [[nodiscard]] static constexpr unsigned draw(unsigned mask, ::std::uint16_t entropy) noexcept
         {
 #if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
             if !consteval
             {
-                if(software_x86::host_features.bmi2_popcnt)
-                {
-                    auto const result{select_bmi2(available_,entropy)};
-                    if(result >= retry_draw)
-                    { return result == retry_draw ? tag_selection::retry_entropy : tag_selection::no_color; }
-                    out = static_cast<::std::uint8_t>(result);
-                    return tag_selection::selected;
-                }
+                if(software_x86::host_features.bmi2_popcnt) { return select_bmi2(mask,entropy); }
             }
 #endif
-            auto const low{byte_entries_[static_cast<::std::uint8_t>(available_)]};
-            auto const high{byte_entries_[static_cast<::std::uint8_t>(available_ >> 8u)]};
+            auto const low{byte_entries_[static_cast<::std::uint8_t>(mask)]};
+            auto const high{byte_entries_[static_cast<::std::uint8_t>(mask >> 8u)]};
             unsigned const lower_count{low >> 24u};
             unsigned rank{};
             auto const status{choose_rank(entropy, lower_count + (high >> 24u), rank)};
-            if(status != tag_selection::selected) { return status; }
+            if(status != tag_selection::selected)
+            { return status == tag_selection::retry_entropy ? retry_draw : no_color; }
             bool const upper{rank >= lower_count};
             if(upper) { rank -= lower_count; }
-            out = static_cast<::std::uint8_t>((upper ? 8u : 0u) + byte_position(upper ? high : low, rank));
+            return (upper ? 8u : 0u) + byte_position(upper ? high : low, rank);
+        }
+
+    public:
+        [[nodiscard,gnu::always_inline]] constexpr tag_selection select(::std::uint16_t entropy, ::std::uint8_t& out) const noexcept
+        {
+            auto const result{draw(available_,entropy)};
+            if(result >= retry_draw)
+            { return result == retry_draw ? tag_selection::retry_entropy : tag_selection::no_color; }
+            out=static_cast<::std::uint8_t>(result);
             return tag_selection::selected;
         }
     };
