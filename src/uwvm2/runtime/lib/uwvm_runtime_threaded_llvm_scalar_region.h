@@ -51,6 +51,7 @@
         struct scalar_region_ir
         {
             ::llvm::Value *state{},*child{},*owner{},*slot{},*gate{},*held{},*stop{},*base{},*length{},*tags{};
+            ::llvm::AllocaInst* committed_prefix{};
             ::llvm::Function *enter{},*leave{};
             unsigned tag_start{};
         };
@@ -76,6 +77,14 @@
             auto* load=b.CreateAlignedLoad(b.getInt8Ty(),stop,::llvm::Align{1u},true);
             load->setAtomic(::llvm::AtomicOrdering::Acquire);
             return b.CreateIsNotNull(load);
+        }
+
+        static ::llvm::LoadInst* acquire_scalar_length(::llvm::IRBuilder<>& b,::llvm::Value* length)
+        {
+            auto* word=b.getIntNTy(sizeof(::std::uintptr_t)*CHAR_BIT);
+            auto* load=b.CreateAlignedLoad(word,length,::llvm::Align{alignof(::std::atomic_size_t)});
+            load->setAtomic(::llvm::AtomicOrdering::Acquire);
+            return load;
         }
 
         // The success edge of an exact cancellation poll has committed its
@@ -249,15 +258,19 @@
             auto* raw=call.getArgOperand(2u);
             auto* offset=b.CreateAdd(b.CreateAnd(raw,b.getInt64(layout.mask)),call.getArgOperand(1u));
             auto* end=b.CreateAdd(offset,b.getInt64(shape.bytes));
-            // The group cannot shrink this reservation. Every successful grow
-            // prepares all shadow/data pages before publishing this length.
-            auto* live=b.CreateAlignedLoad(word,r.length,::llvm::Align{alignof(::std::atomic_size_t)});
-            live->setAtomic(::llvm::AtomicOrdering::Acquire);
+            auto* live=r.committed_prefix ? b.CreateLoad(word,r.committed_prefix) : acquire_scalar_length(b,r.length);
             auto* stop=b.CreateAlignedLoad(byte,r.stop,::llvm::Align{1u},true);
             stop->setAtomic(::llvm::AtomicOrdering::Acquire);
             auto* ready=b.CreateAnd(b.CreateIsNull(stop),b.CreateICmpULE(end,b.CreateZExtOrTrunc(live,b.getInt64Ty())));
             ready=b.CreateAnd(ready,b.CreateNot(scalar_writer_requested(b,r.gate)));
             b.CreateCondBr(ready,lease,slow,likely);
+            if(r.committed_prefix)
+            {
+                // A miss, including the first use of newly grown memory, still
+                // runs the complete bridge. Refresh only on its return.
+                b.SetInsertPoint(slow->getTerminator());
+                b.CreateStore(acquire_scalar_length(b,r.length),r.committed_prefix);
+            }
             b.SetInsertPoint(lease);
             b.CreateCondBr(b.CreateICmpEQ(b.CreateLoad(b.getPtrTy(),r.held,true),r.gate),tags,claim,likely);
             b.SetInsertPoint(claim);
@@ -444,7 +457,9 @@
                             }
                 }
                 if(sites.empty())continue;
-                auto const instructions=sites.size()*(sizeof(void*)==4u ? 58u : 50u)+simd_instructions+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u;
+                constexpr bool cache_committed_prefix=native_object_arch==::llvm::Triple::aarch64;
+                auto const prefix_instructions=cache_committed_prefix ? sites.size()*2u+3u : 0u;
+                auto const instructions=sites.size()*(sizeof(void*)==4u ? 58u : 50u)+simd_instructions+boundaries.size()+checkpoints.size()*8u+publications.size()*24u+proved_polls*6u+16u+prefix_instructions;
                 auto const blocks=sites.size()*6u+checkpoints.size()*2u+publications.size()*2u+proved_polls*2u;
                 if(instructions>room.instructions || blocks>room.blocks)continue;
                 room.instructions-=instructions;room.blocks-=blocks;
@@ -479,6 +494,15 @@
                 auto const layout=sites.front().layout;
                 r.gate=b.CreateLoad(ptr,field(r.owner,layout.gate));
                 r.length=b.CreateLoad(ptr,field(r.owner,layout.length));
+                if constexpr(cache_committed_prefix)
+                {
+                    // The group pins this shared definition until the worker
+                    // retires. Grow publishes data and shadow before the new
+                    // extent. An acquired prefix remains committed for this
+                    // invocation, independently of its reader leases.
+                    r.committed_prefix=b.CreateAlloca(word,nullptr,"tagged.committed.prefix");
+                    b.CreateStore(acquire_scalar_length(b,r.length),r.committed_prefix);
+                }
                 r.base=b.CreateLoad(ptr,field(r.owner,layout.base));
                 if(module_->memory_policy.check_tags)
                 {
