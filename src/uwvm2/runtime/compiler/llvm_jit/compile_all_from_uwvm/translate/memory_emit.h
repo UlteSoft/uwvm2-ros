@@ -776,13 +776,16 @@ template<typename MaskedAddress>
     return pointer;
 }
 
-// Expand one ordinary scalar/SIMD effect on a stable shared owner. The bridge
+enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag };
+
+// Expand one scalar/SIMD effect or a tag read on a stable shared owner. The bridge
 // remains the authority for contention, faults, and unsupported mappings.
-// Success holds the owner's fair reader count across the complete byte effect.
+// Success holds the owner's fair reader count across the complete effect.
 [[nodiscard]] UWVM_NOINLINE inline ::llvm::Value* emit_llvm_jit_shared_memtag_access(
     runtime_local_func_llvm_jit_emit_state_t& state, ::llvm::CallInst* bridge,
     ::llvm::Value* raw, ::std::uint64_t displacement, ::std::size_t bytes,
-    ::llvm::function_ref<::llvm::Value*(::llvm::Value*)> emit_effect) noexcept
+    ::llvm::function_ref<::llvm::Value*(::llvm::Value*)> emit_effect,
+    llvm_jit_shared_memtag_effect effect_kind = llvm_jit_shared_memtag_effect::data_access) noexcept
 {
 #if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
     namespace locks = ::uwvm2::utils::mutex;
@@ -796,10 +799,12 @@ template<typename MaskedAddress>
     if(!info.memory_p || !info.stable_memory_begin || !info.stable_memory_length_p || !info.stable_memory_reserved_span_bytes)
     { return bridge; }
     auto const& shadow{info.memory_p->memtag_shadow};
+    bool const load_tag{effect_kind == llvm_jit_shared_memtag_effect::load_tag};
+    bool const compare_tags{state.execute_memtag && !load_tag};
     auto const gate_word{shadow.shared_tag_lease_word()};
     auto const mask{shadow.address_mask()};
     if(!shadow.enabled() || !shadow.shared() || !shadow.stable_address() || !gate_word ||
-       !shadow.ignored_bits() || !bytes || bytes>16u ||
+       !shadow.ignored_bits() || !bytes || bytes>16u || (!load_tag && !emit_effect) ||
        !raw->getType()->isIntegerTy(static_cast<unsigned>(shadow.width())) ||
        !::uwvm2::extension::adm::masked_access_fits(mask,displacement,bytes,UINT64_MAX))
     { return bridge; }
@@ -821,13 +826,13 @@ template<typename MaskedAddress>
     };
     b.SetInsertPoint(bridge);
     auto* const gate{symbol(reinterpret_cast<::std::uintptr_t>(gate_word),sizeof(*gate_word),u8"_memtag_gate")};
-    auto* const base{symbol(reinterpret_cast<::std::uintptr_t>(info.stable_memory_begin),
+    auto* const base{load_tag ? nullptr : symbol(reinterpret_cast<::std::uintptr_t>(info.stable_memory_begin),
         info.stable_memory_reserved_span_bytes,u8"_begin")};
     auto* const length{emit_llvm_jit_memory_length(state,true)};
     auto const tag_extent{shadow.maximum_memory_bytes()/16u + (shadow.maximum_memory_bytes()%16u != 0u)};
-    auto* const tags{state.execute_memtag ? get_llvm_jit_memtag_shadow_pointer(state,module,shadow,tag_extent) : nullptr};
+    auto* const tags{load_tag || compare_tags ? get_llvm_jit_memtag_shadow_pointer(state,module,shadow,tag_extent) : nullptr};
     b.SetInsertPoint(origin);
-    if(!gate || !base || !length || (state.execute_memtag && !tags)) { return bridge; }
+    if(!gate || !length || (!load_tag && !base) || ((load_tag || compare_tags) && !tags)) { return bridge; }
 
     // A retained lease has a single stable owner. A multi-memory function
     // takes a bounded one-operation lease, avoiding nested owner acquisition.
@@ -852,8 +857,8 @@ template<typename MaskedAddress>
     auto* const effect{block("memtag.shared.effect")};
     auto* const slow{block("memtag.shared.bridge")};
     auto* const done{block("memtag.shared.done")};
-    auto* const acquired{tags ? block("memtag.shared.check") : effect};
-    auto* const miss{tags && !reader ? block("memtag.shared.release") : slow};
+    auto* const acquired{compare_tags ? block("memtag.shared.check") : effect};
+    auto* const miss{compare_tags && !reader ? block("memtag.shared.release") : slow};
     auto* const likely{::llvm::MDBuilder{b.getContext()}.createBranchWeights(2000u,1u)};
     auto* const proof{reader ? ::llvm::MDNode::get(b.getContext(),{}) : nullptr};
     auto const gate_alignment{::llvm::Align{alignof(::std::atomic_uint)}};
@@ -894,19 +899,21 @@ template<typename MaskedAddress>
         ::llvm::AtomicOrdering::Acquire,::llvm::AtomicOrdering::Monotonic)};
     mark(b.CreateCondBr(b.CreateExtractValue(exchanged,1u),acquired,slow,likely));
 
-    b.SetInsertPoint(acquired);
-    if(reader) { b.CreateStore(b.getTrue(),reader); }
-    if(tags)
+    auto stored_tag = [&](::llvm::Value* at) noexcept
     {
         static_assert(sizeof(::std::atomic<::std::uint8_t>)==1u);
+        auto* const cell{b.CreateGEP(b.getInt8Ty(),tags,b.CreateLShr(at,4u))};
+        auto* const tag{b.CreateAlignedLoad(b.getInt8Ty(),cell,::llvm::Align{1u})};
+        tag->setAtomic(::llvm::AtomicOrdering::Monotonic);
+        return tag;
+    };
+    b.SetInsertPoint(acquired);
+    if(reader) { b.CreateStore(b.getTrue(),reader); }
+    if(compare_tags)
+    {
         auto* const expected{b.CreateAnd(b.CreateTrunc(b.CreateLShr(raw,shadow.tag_start_bit()),b.getInt8Ty()),b.getInt8(15u))};
         auto matches = [&](::llvm::Value* at) noexcept
-        {
-            auto* const cell{b.CreateGEP(b.getInt8Ty(),tags,b.CreateLShr(at,4u))};
-            auto* const tag{b.CreateAlignedLoad(b.getInt8Ty(),cell,::llvm::Align{1u})};
-            tag->setAtomic(::llvm::AtomicOrdering::Monotonic);
-            return b.CreateICmpEQ(tag,expected);
-        };
+        { return b.CreateICmpEQ(stored_tag(at),expected); };
         auto* matched{matches(offset)};
         constexpr auto granule{::uwvm2::extension::memtag::granule_size};
         auto* const fixed_offset{::llvm::dyn_cast<::llvm::ConstantInt>(offset)};
@@ -923,7 +930,18 @@ template<typename MaskedAddress>
     }
 
     b.SetInsertPoint(effect);
-    auto* const value{emit_effect(b.CreateGEP(b.getInt8Ty(),base,offset))};
+    ::llvm::Value* value{};
+    if(load_tag)
+    {
+        // This instruction returns the current allocation tag independently
+        // of runtime access checking. Keep the other ADM bits of the pointer.
+        auto const geometry{shadow.geometry()};
+        auto* const color{b.CreateAnd(stored_tag(offset),b.getInt8(15u))};
+        auto* const cleared{b.CreateAnd(raw,::llvm::ConstantInt::get(raw->getType(),~geometry.pointer_tag_mask))};
+        auto* const tagged{b.CreateOr(cleared,b.CreateShl(b.CreateZExt(color,raw->getType()),geometry.start_bit))};
+        value = b.CreateZExtOrTrunc(tagged,bridge->getType());
+    }
+    else { value = emit_effect(b.CreateGEP(b.getInt8Ty(),base,offset)); }
     if(!value) { return nullptr; }
     if(!reader) { release(); }
     mark(b.CreateBr(done));
@@ -939,6 +957,7 @@ template<typename MaskedAddress>
     static_cast<void>(displacement);
     static_cast<void>(bytes);
     static_cast<void>(emit_effect);
+    static_cast<void>(effect_kind);
     return bridge;
 #endif
 }

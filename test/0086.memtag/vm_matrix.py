@@ -191,6 +191,21 @@ def shared_reader_retag(wide):
     return module(program.code, wide, shared=True)
 
 
+def shared_tag_load(wide, outside=False):
+    program = Program(wide)
+    ignored = 1 << (48 if wide else 25)
+    if outside:
+        program.add(program.tagged(65536 | ignored, 9) + op(0x27) + b'\x1a')
+    else:
+        program.add(program.tags(16, 16, 5))
+        source = program.tagged(17 | ignored, 9)
+        expected = (5 << (program.bits - 4)) | ignored | 17
+        program.eq(source + op(0x27), expected, program.bits)
+        program.eq(program.n(1) + b'\x40\0', 1, program.bits)
+        program.eq(program.tagged(65536 | ignored, 9) + op(0x27), 65536 | ignored, program.bits)
+    return module(program.code, wide, shared=True, memory32_adm=7)
+
+
 def private_shadow_boundary(wide):
     program = Program(wide)
     page = 65536
@@ -225,6 +240,8 @@ def main():
    cases.append((f'shared-simd-{suffix}', simds(wide, shared=True), enabled, 'success'))
    cases.append((f'shared-growth-{suffix}', shared_growth(wide), enabled, 'success'))
    cases.append((f'shared-reader-retag-{suffix}', shared_reader_retag(wide), enabled, 'success'))
+   cases.append((f'shared-tag-load-{suffix}', shared_tag_load(wide), enabled, 'success'))
+   cases.append((f'shared-tag-load-bounds-{suffix}', shared_tag_load(wide, outside=True), enabled, 'bounds'))
    for kind in ('scalar', 'simd', 'bounds'):
     expected = 'bounds' if kind == 'bounds' else 'memtag' if enabled else 'success'
     cases.append((f'shared-deny-{kind}-{suffix}', denial(wide, kind, shared=True), enabled, expected))

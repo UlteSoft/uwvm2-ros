@@ -15074,7 +15074,18 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                             (shadow.shared() ? choose.template operator()<::std::uint64_t,true>() : choose.template operator()<::std::uint64_t,false>()) :
                             (shadow.shared() ? choose.template operator()<::std::uint32_t,true>() : choose.template operator()<::std::uint32_t,false>())};
                         if(target==nullptr) { return nullptr; }
-                        return apply_llvm_jit_host_calling_conv(ir_builder.CreateCall(signature,target,call_arguments));
+                        auto* const call{ir_builder.CreateCall(signature,target,call_arguments)};
+                        if constexpr(Operation == mt::opcode::load)
+                        {
+                            if(shadow.shared() && !state.debug_activation_enabled)
+                            {
+                                auto* const value{emit_llvm_jit_shared_memtag_access(state,call,operands[0],0u,1u,
+                                    nullptr,llvm_jit_shared_memtag_effect::load_tag)};
+                                apply_llvm_jit_host_calling_conv(call);
+                                return value;
+                            }
+                        }
+                        return apply_llvm_jit_host_calling_conv(call);
                     }};
                     ::llvm::Value* effect{};
                     switch(operation)
