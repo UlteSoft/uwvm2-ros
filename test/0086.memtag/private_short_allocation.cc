@@ -367,6 +367,15 @@ static void indexed_collisions()
     // Neither a distant permanent allocation nor the fallback extent at the
     // far end of the tree intersects the indexed allocation's neighborhood.
     CHECK(directory.add_permanent(2u,3u,4u));
+    CHECK(directory.add_private({first-3u,first-1u,5u,0u,false,false}));
+    unsigned covered{};
+    CHECK(directory.visit_indexed_window<5u>(first+4u,first+4u,[&](mt::allocation_extent const& value) noexcept
+    {
+        CHECK(value.first == (covered++ == 0u ? first-3u : first));
+    }));
+    CHECK(covered==2u);
+    directory.remove(directory.locate(first-3u,first-1u));
+    CHECK(directory.add_private({first-3u,first-3u,5u,0u,false,false}));
     unsigned neighbors{};
     CHECK(directory.visit_indexed_window<5u>(first+4u,first+4u,[&](mt::allocation_extent const& value) noexcept
     {

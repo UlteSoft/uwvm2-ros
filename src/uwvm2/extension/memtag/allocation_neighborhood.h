@@ -148,8 +148,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         { available_ &= ~(1u << (tag & 15u)); }
 
         template<::std::size_t Left, ::std::size_t Right=0>
-        constexpr void forbid_tags(::std::span<::std::uint8_t const,Left> left,
-                                   ::std::span<::std::uint8_t const,Right> right={}) noexcept
+        [[gnu::always_inline]] constexpr void forbid_tags(::std::span<::std::uint8_t const,Left> left,
+                                                         ::std::span<::std::uint8_t const,Right> right={}) noexcept
         {
             unsigned excluded{};
             if constexpr(Left == 5u && Right == 5u)

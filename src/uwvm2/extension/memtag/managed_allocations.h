@@ -45,7 +45,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         struct index;
         struct page
         {
-            ::std::uint64_t number{}, starts{};
+            ::std::uint64_t number{}, starts{}, range_starts{};
             page* next{};
             page* bucket_next{};
             index* table{};
@@ -75,7 +75,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         }
         static constexpr unsigned slot(::std::uint64_t number) noexcept
         { return static_cast<unsigned>(number % page_slots); }
-        [[nodiscard]] page* lookup_page(::std::uint64_t number) const noexcept
+        [[nodiscard,gnu::always_inline]] page* lookup_page(::std::uint64_t number) const noexcept
         {
             auto* entry{recent_page_};
             if(!entry || entry->number == number) { return entry; }
@@ -158,15 +158,16 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             else { destroy(recent_page_); }
             recent_page_=nullptr;
         }
-        // Pick every intersecting extent, including one that starts before
-        // the window. Disjointness makes the predecessor the only such start.
+        // Only a multiple-granule extent can start before the window and
+        // still intersect it. Select its nearest possible start without
+        // loading a record for an unrelated single-granule allocation.
         [[gnu::always_inline]] static ::std::uint64_t starts_in_page(page const& entry, ::std::uint64_t first,
                                                                     unsigned start, unsigned end) noexcept
         {
             auto const before{(::std::uint64_t{1} << start)-1u};
             auto const through{UINT64_MAX >> (page_granules-1u-end)};
             auto starts{entry.starts & through & ~before};
-            if(auto prior=entry.starts & before)
+            if(auto prior=entry.range_starts & before)
             {
                 auto const bit{static_cast<unsigned>(::std::bit_width(prior)-1u)};
                 if(entry.records[bit].value.last >= first) { starts |= ::std::uint64_t{1} << bit; }
@@ -444,7 +445,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto* entry{target.entry_};
             auto const bit{static_cast<unsigned>(value.first % page_granules)};
             ::new(static_cast<void*>(&entry->records[bit].value)) extent(value);
-            entry->starts |= ::std::uint64_t{1} << bit;
+            auto const start{::std::uint64_t{1} << bit};
+            entry->starts |= start;
+            if(value.first != value.last) { entry->range_starts |= start; }
             recent_page_=entry;
         }
         [[nodiscard,gnu::always_inline]] bool add_private(extent value, insertion_page hint=insertion_page{nullptr}) noexcept
@@ -485,7 +488,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto const first{found.item_->first};
             if(auto* entry=found.page_)
             {
-                entry->starts &= ~(::std::uint64_t{1} << (first % page_granules));
+                auto const remaining{~(::std::uint64_t{1} << (first % page_granules))};
+                entry->starts &= remaining;
+                if(first != found.item_->last) { entry->range_starts &= remaining; }
                 if(!entry->starts) { close_page(entry); }
                 return;
             }
