@@ -9215,7 +9215,7 @@ namespace uwvm2::runtime::lib
             ::uwvm2::utils::container::u8string_view module_name,
             ::std::size_t partition_index,
             bool verify_llvm_jit_ir,
-            ::uwvm2::utils::container::u8string& object_output,
+            ::std::unique_ptr<::llvm::MemoryBuffer>& object_output,
             runtime_llvm_jit_parallel_object_emit_failure_state& failure_state,
             ::uwvm2::runtime::llvm_jit_cache::cache_context const& cache_context,
             ::uwvm2::runtime::llvm_jit_cache::cache_policy const& cache_policy) noexcept
@@ -9360,8 +9360,7 @@ namespace uwvm2::runtime::lib
                 ::uwvm2::runtime::llvm_jit_cache::llvm_jit_object_cache object_cache{::std::move(partition_context), cache_policy};
                 if(auto cached{object_cache.getObject(module.get())})
                 {
-                    object_output = ::uwvm2::utils::container::u8string{
-                        llvm_jit_translate_details::get_uwvm_u8string_view(cached->getBuffer())};
+                    object_output = ::std::move(cached);
                     co_return;
                 }
 
@@ -9377,8 +9376,10 @@ namespace uwvm2::runtime::lib
                 pass_manager.run(*module);
                 object_cache.notifyObjectCompiled(module.get(), ::llvm::MemoryBufferRef{
                     ::llvm::StringRef{object_buffer.data(), object_buffer.size()}, module->getModuleIdentifier()});
-                object_output = ::uwvm2::utils::container::u8string{
-                    llvm_jit_translate_details::get_uwvm_u8string_view(::llvm::StringRef{object_buffer.data(), object_buffer.size()})};
+                object_output = ::llvm::MemoryBuffer::getMemBufferCopy(
+                    ::llvm::StringRef{object_buffer.data(), object_buffer.size()}, "uwvm2-llvm-jit-object");
+                if(object_output == nullptr)
+                { failure_state.failed.store(true, ::std::memory_order_release); }
             }
 # ifdef UWVM_CPP_EXCEPTIONS
             catch(...)
@@ -9400,7 +9401,7 @@ namespace uwvm2::runtime::lib
                                                    ::uwvm2::utils::container::u8string_view module_name,
                                                    bool verify_llvm_jit_ir,
                                                    ::std::size_t extra_compile_threads,
-                                                   ::uwvm2::utils::container::vector<::uwvm2::utils::container::u8string>& object_outputs,
+                                                   ::uwvm2::utils::container::vector<::std::unique_ptr<::llvm::MemoryBuffer>>& object_outputs,
                                                    ::std::size_t& defined_function_count,
                                                    ::uwvm2::runtime::llvm_jit_cache::cache_context const& cache_context,
                                                    ::uwvm2::runtime::llvm_jit_cache::cache_policy const& cache_policy) noexcept
@@ -10036,7 +10037,7 @@ namespace uwvm2::runtime::lib
             }
 #endif
 
-            ::uwvm2::utils::container::vector<::uwvm2::utils::container::u8string> parallel_object_outputs{};
+            ::uwvm2::utils::container::vector<::std::unique_ptr<::llvm::MemoryBuffer>> parallel_object_outputs{};
             ::std::size_t parallel_object_defined_function_count{};
             bool use_parallel_objects{};
             // Compile-time-only specialization. Each private native alias is
@@ -10182,7 +10183,7 @@ namespace uwvm2::runtime::lib
                 {
                     use_parallel_objects = true;
                     ::std::size_t object_bytes{};
-                    for(auto const& object_output: parallel_object_outputs) { object_bytes += object_output.size(); }
+                    for(auto const& object_output: parallel_object_outputs) { object_bytes += object_output->getBufferSize(); }
                     llvm_jit_materialize_runtime_log_line(u8"object-emit-end module=\"",
                                                           rec.module_name,
                                                           u8"\" functions=",
@@ -10305,8 +10306,12 @@ namespace uwvm2::runtime::lib
             ::llvm::ExecutionEngine* raw_engine{};
             if(use_parallel_objects)
             {
-                // When objects were emitted externally, create an empty engine module that only hosts the MCJIT engine and object loader.
-                auto engine_module{::uwvm2::runtime::compiler::llvm_jit::fast_io_support::make_module(merged_module->getName(), *llvm_context_holder)};
+                // The engine owns only the loaded objects and its binding
+                // declarations. Release the compilation context and its
+                // interned IR data with the original module.
+                auto engine_context{::uwvm2::runtime::compiler::llvm_jit::fast_io_support::make_context()};
+                if(engine_context == nullptr) [[unlikely]] { return false; }
+                auto engine_module{::uwvm2::runtime::compiler::llvm_jit::fast_io_support::make_module(merged_module->getName(), *engine_context)};
                 if(engine_module == nullptr) [[unlikely]]
                 {
                     if(::uwvm2::uwvm::io::show_verbose) [[unlikely]]
@@ -10318,7 +10323,9 @@ namespace uwvm2::runtime::lib
                 set_llvm_module_target_triple_from_machine(*engine_module, *target_machine);
                 engine_module->setDataLayout(target_machine->createDataLayout());
                 if(!prepare_native_exception_imports(*engine_module)) [[unlikely]] { return false; }
+                llvm_jit_module_storage.native_exception_imports = {};
                 merged_module.reset();
+                llvm_context_holder = ::std::move(engine_context);
                 raw_engine = ::llvm::EngineBuilder(llvm_module_owner_t{engine_module.release()})
                                  .setEngineKind(::llvm::EngineKind::JIT)
                                  .setOptLevel(codegen_opt_level)
@@ -10431,15 +10438,12 @@ namespace uwvm2::runtime::lib
                 llvm_jit_materialize_runtime_log_line(u8"object-load-start module=\"", rec.module_name, u8"\" objects=", parallel_object_outputs.size());
                 for(::std::size_t object_index{}; object_index != parallel_object_outputs.size(); ++object_index)
                 {
-                    auto const& object_output{parallel_object_outputs.index_unchecked(object_index)};
-                    auto object_buffer{::llvm::MemoryBuffer::getMemBufferCopy(
-                        ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details::get_llvm_string_ref(object_output),
-                        ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details::get_llvm_string_ref(u8"uwvm2-llvm-jit-object"))};
+                    auto object_buffer{::std::move(parallel_object_outputs.index_unchecked(object_index))};
                     if(object_buffer == nullptr) [[unlikely]]
                     {
                         if(::uwvm2::uwvm::io::show_verbose) [[unlikely]]
                         {
-                            llvm_jit_materialize_error(u8"LLVM JIT object buffer creation failed for module=\"", rec.module_name, u8"\".");
+                            llvm_jit_materialize_error(u8"LLVM JIT object buffer missing for module=\"", rec.module_name, u8"\".");
                         }
                         return false;
                     }
