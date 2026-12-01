@@ -2584,46 +2584,28 @@ namespace uwvm2::runtime::lib
 
         inline constexpr void refresh_llvm_jit_unwind_entry_bounds() noexcept;
 
-        inline constexpr void
-            record_llvm_jit_unwind_entry(::std::size_t module_id, ::std::size_t function_index, ::std::uintptr_t address, bool raw_entry,
-                                        bool wrapper_entry = false) noexcept
+        inline constexpr void append_llvm_jit_unwind_entry(
+            ::uwvm2::utils::container::vector<llvm_jit_unwind_entry>& entries, ::std::size_t module_id,
+            ::std::size_t function_index, ::std::uintptr_t address, bool raw_entry, bool wrapper_entry = false) noexcept
         {
             // The loader publishes callable pointers; unwind PCs refer to executable
             // bytes. ELFv1 descriptors must not become entries in the PC range map.
             address = ::uwvm2::runtime::lib::details::native_function_code_address(address);
-            // Re-materialization can publish the same address again. Update in place so the sorted table remains unique by address.
             if(address == 0u) [[unlikely]] { return; }
-
-            auto& entries{g_runtime.llvm_jit_unwind_entries};
-            for(auto& entry: entries)
-            {
-                if(entry.address != address) { continue; }
-                entry.module_id = module_id;
-                entry.function_index = function_index;
-                entry.raw_entry = raw_entry;
-                entry.wrapper_entry = wrapper_entry;
-                refresh_llvm_jit_unwind_entry_bounds();
-                return;
-            }
-
             entries.push_back(llvm_jit_unwind_entry{address, 0u, module_id, function_index, raw_entry, wrapper_entry});
-            ::std::sort(entries.begin(), entries.end(), [](auto const& lhs, auto const& rhs) constexpr noexcept { return lhs.address < rhs.address; });
-            refresh_llvm_jit_unwind_entry_bounds();
         }
 
-        inline constexpr void record_llvm_jit_code_range(::std::uintptr_t begin, ::std::uintptr_t size) noexcept
+        inline constexpr void append_llvm_jit_range(
+            ::uwvm2::utils::container::vector<llvm_jit_code_range>& ranges, ::std::uintptr_t begin, ::std::uintptr_t size) noexcept
         {
-            // Keep ranges merged. Trap reporting first tests whether an IP belongs to generated code before resolving its
-            // concrete native Wasm function.
-            if(begin == 0u || size == 0u) [[unlikely]] { return; }
+            if(begin == 0u || size == 0u || size > UINTPTR_MAX - begin) [[unlikely]] { return; }
+            ranges.push_back({begin, begin + size});
+        }
 
-            auto const end{begin + size};
-            if(end <= begin) [[unlikely]] { return; }
-
-            auto& ranges{g_runtime.llvm_jit_code_ranges};
-            ranges.push_back(llvm_jit_code_range{begin, end});
+        inline constexpr void merge_llvm_jit_code_ranges(::uwvm2::utils::container::vector<llvm_jit_code_range>& ranges) noexcept
+        {
+            // Trap reporting first tests whether an IP belongs to generated code.
             ::std::sort(ranges.begin(), ranges.end(), [](auto const& lhs, auto const& rhs) constexpr noexcept { return lhs.begin < rhs.begin; });
-
             ::std::size_t write_index{};
             for(::std::size_t read_index{}; read_index != ranges.size(); ++read_index)
             {
@@ -2638,7 +2620,23 @@ namespace uwvm2::runtime::lib
                 if(range.end > previous.end) { previous.end = range.end; }
             }
             ranges.resize(write_index);
+        }
+
+        inline constexpr void record_llvm_jit_code_range(::std::uintptr_t begin, ::std::uintptr_t size) noexcept
+        {
+            auto& ranges{g_runtime.llvm_jit_code_ranges};
+            append_llvm_jit_range(ranges, begin, size);
+            merge_llvm_jit_code_ranges(ranges);
             refresh_llvm_jit_unwind_entry_bounds();
+        }
+
+        inline constexpr void sort_llvm_jit_native_function_ranges(::uwvm2::utils::container::vector<llvm_jit_code_range>& ranges) noexcept
+        {
+            ::std::sort(ranges.begin(), ranges.end(), [](auto const& lhs, auto const& rhs) noexcept
+                { return lhs.begin < rhs.begin || (lhs.begin == rhs.begin && lhs.end < rhs.end); });
+            auto const last{::std::unique(ranges.begin(), ranges.end(), [](auto const& lhs, auto const& rhs) noexcept
+                { return lhs.begin == rhs.begin; })};
+            ranges.resize(static_cast<::std::size_t>(last - ranges.begin()));
         }
 
         inline constexpr void record_llvm_jit_native_function_range(::std::uintptr_t begin, ::std::uintptr_t size) noexcept
@@ -2675,21 +2673,40 @@ namespace uwvm2::runtime::lib
             return ip >= range.begin && ip < range.end;
         }
 
-        inline constexpr void refresh_llvm_jit_unwind_entry_bounds() noexcept
+        inline constexpr void set_llvm_jit_unwind_entry_bounds(::uwvm2::utils::container::vector<llvm_jit_unwind_entry>& entries,
+            ::uwvm2::utils::container::vector<llvm_jit_code_range> const& functions) noexcept
         {
             // A next-Wasm-entry bound can include a private host-tail adapter in
             // the same text section. Resolve only the actual loaded function body;
             // absent symbol metadata fails closed instead of inventing ownership.
-            auto& entries{g_runtime.llvm_jit_unwind_entries};
-            auto const& functions{g_runtime.llvm_jit_native_function_ranges};
+            auto function{functions.begin()};
             for(auto& entry: entries)
             {
-                auto const it{::std::lower_bound(functions.begin(), functions.end(), entry.address,
-                    [](auto const& range, auto address) constexpr noexcept { return range.begin < address; })};
-                // [functions.begin ... it ... end] check end before field access.
-                // [safe                         ] copy the integer extent under the writer lock.
-                entry.end = it != functions.end() && it->begin == entry.address ? it->end : entry.address;
+                while(function != functions.end() && function->begin < entry.address) { ++function; }
+                entry.end = function != functions.end() && function->begin == entry.address ? function->end : entry.address;
             }
+        }
+
+        inline constexpr void refresh_llvm_jit_unwind_entry_bounds() noexcept
+        {
+            set_llvm_jit_unwind_entry_bounds(g_runtime.llvm_jit_unwind_entries, g_runtime.llvm_jit_native_function_ranges);
+        }
+
+        inline void sort_llvm_jit_unwind_entries(::uwvm2::utils::container::vector<llvm_jit_unwind_entry>& entries,
+            ::uwvm2::utils::container::vector<llvm_jit_code_range> const& functions) noexcept
+        {
+            // A repeated address keeps the most recently materialized entry.
+            ::std::stable_sort(entries.begin(), entries.end(),
+                [](auto const& lhs, auto const& rhs) noexcept { return lhs.address < rhs.address; });
+            ::std::size_t unique{};
+            for(auto const& entry: entries)
+            {
+                if(unique == 0u || entries.index_unchecked(unique - 1u).address != entry.address)
+                { entries.index_unchecked(unique++) = entry; }
+                else { entries.index_unchecked(unique - 1u) = entry; }
+            }
+            entries.resize(unique);
+            set_llvm_jit_unwind_entry_bounds(entries, functions);
         }
 
         class uwvm_llvm_jit_code_range_listener final : public ::llvm::JITEventListener
@@ -10516,6 +10533,7 @@ namespace uwvm2::runtime::lib
                                                   u8"\" time=",
                                                   llvm_jit_materialize_runtime_log_now() - finalize_start_time);
 
+            auto const entry_resolve_start{llvm_jit_materialize_runtime_log_now()};
             auto const materialized_module_id{find_runtime_module_id_from_storage_ptr(runtime_module)};
             auto const import_func_count{runtime_module->imported_function_vec_storage.size()};
             rec.llvm_jit_local_entry_addresses.resize(local_func_count);
@@ -10611,6 +10629,8 @@ namespace uwvm2::runtime::lib
                     }
                 }
             }
+            llvm_jit_materialize_runtime_log_line(u8"entry-resolve-end module=\"", rec.module_name, u8"\" time=",
+                                                  llvm_jit_materialize_runtime_log_now() - entry_resolve_start);
             if(!rec.llvm_jit_debug_full_typed_entry_targets.empty())
             {
                 // No debug-full call may observe a missing typed implementation.
@@ -10702,15 +10722,22 @@ namespace uwvm2::runtime::lib
             // [record-owned complete engine/context] Every symbol resolved before
             // any diagnostic range/entry is committed. The listener's engine borrow
             // remains valid across this owner move and is detached by commit.
+            auto const entry_publish_start{llvm_jit_materialize_runtime_log_now()};
+            auto code_ranges{g_runtime.llvm_jit_code_ranges};
+            auto native_ranges{g_runtime.llvm_jit_native_function_ranges};
+            auto unwind_entries{g_runtime.llvm_jit_unwind_entries};
             pending_code_ranges.commit(
-                [](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { record_llvm_jit_code_range(begin, size); },
-                [](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { record_llvm_jit_native_function_range(begin, size); });
+                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { append_llvm_jit_range(code_ranges, begin, size); },
+                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { append_llvm_jit_range(native_ranges, begin, size); });
             // Owned integers/strings are moved only after actual engine adoption
             // and complete symbol resolution; no LLVM/ObjectFile borrow escapes.
             rec.llvm_jit_full_publication->native_provenance =
                 pending_code_ranges.take_debug_full_capture(current_runtime_generation());
             for(auto const& clone: gc_private_clones)
-            { record_llvm_jit_unwind_entry(materialized_module_id,clone.function_index,clone.loaded_address,false,clone.wrapper_entry); }
+            {
+                append_llvm_jit_unwind_entry(unwind_entries, materialized_module_id, clone.function_index,
+                                             clone.loaded_address, false, clone.wrapper_entry);
+            }
             if(materialized_module_id != ::std::numeric_limits<::std::size_t>::max())
             {
                 for(::std::size_t local_index{}; local_index != local_func_count; ++local_index)
@@ -10718,8 +10745,9 @@ namespace uwvm2::runtime::lib
                     auto const function_index{import_func_count + local_index};
                     auto const typed_address{rec.llvm_jit_local_entry_addresses.index_unchecked(local_index)};
                     auto const raw_address{rec.llvm_jit_local_raw_entry_addresses.index_unchecked(local_index)};
-                    if(typed_address != 0u) { record_llvm_jit_unwind_entry(materialized_module_id, function_index, typed_address, false); }
-                    record_llvm_jit_unwind_entry(materialized_module_id, function_index, raw_address, true, typed_address != 0u);
+                    if(typed_address != 0u)
+                    { append_llvm_jit_unwind_entry(unwind_entries, materialized_module_id, function_index, typed_address, false); }
+                    append_llvm_jit_unwind_entry(unwind_entries, materialized_module_id, function_index, raw_address, true, typed_address != 0u);
                 }
             }
 #if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1
@@ -10731,10 +10759,21 @@ namespace uwvm2::runtime::lib
                     // [safe] The code publication owns this engine/FDE and the
                     // listener committed its exact actual relocated function size.
                     auto const& clone{private_binding->loaded_[index]};
-                    record_llvm_jit_unwind_entry(private_binding->module_id_, import_func_count + clone.local_index, clone.begin, false);
+                    append_llvm_jit_unwind_entry(unwind_entries, private_binding->module_id_, import_func_count + clone.local_index,
+                                                 clone.begin, false);
                 }
-                private_binding->commit_original_retirement();
             }
+#endif
+            merge_llvm_jit_code_ranges(code_ranges);
+            sort_llvm_jit_native_function_ranges(native_ranges);
+            sort_llvm_jit_unwind_entries(unwind_entries, native_ranges);
+            g_runtime.llvm_jit_code_ranges = ::std::move(code_ranges);
+            g_runtime.llvm_jit_native_function_ranges = ::std::move(native_ranges);
+            g_runtime.llvm_jit_unwind_entries = ::std::move(unwind_entries);
+            llvm_jit_materialize_runtime_log_line(u8"entry-publish-end module=\"", rec.module_name, u8"\" time=",
+                                                  llvm_jit_materialize_runtime_log_now() - entry_publish_start);
+#if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1
+            if(private_binding != nullptr) { private_binding->commit_original_retirement(); }
 #endif
             for(::std::size_t local_index{}; local_index != rec.llvm_jit_debug_full_typed_entry_targets.size(); ++local_index)
             {
@@ -14549,43 +14588,14 @@ namespace uwvm2::runtime::lib
             auto& code_ranges{transaction.prepared_code_ranges};
             auto& native_ranges{transaction.prepared_native_function_ranges};
             transaction.pending_ranges->commit(
-                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept
-                {
-                    if(begin != 0u && size != 0u && size <= UINTPTR_MAX - begin)
-                    { code_ranges.push_back({begin, begin + size}); }
-                },
-                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept
-                {
-                    if(begin != 0u && size != 0u && size <= UINTPTR_MAX - begin)
-                    { native_ranges.push_back({begin, begin + size}); }
-                });
+                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { append_llvm_jit_range(code_ranges, begin, size); },
+                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { append_llvm_jit_range(native_ranges, begin, size); });
             // This table stays private with its replacement engine until the
             // stopped-set commit publishes that exact same-ABI generation.
             transaction.native_provenance = transaction.pending_ranges->take_debug_full_capture(
                 transaction.expected_runtime_epoch);
-            ::std::sort(code_ranges.begin(), code_ranges.end(),
-                [](auto const& lhs, auto const& rhs) noexcept { return lhs.begin < rhs.begin; });
-            ::std::size_t merged{};
-            for(::std::size_t index{}; index != code_ranges.size(); ++index)
-            {
-                auto const range{code_ranges.index_unchecked(index)};
-                if(merged == 0u || range.begin > code_ranges.index_unchecked(merged - 1u).end)
-                { code_ranges.index_unchecked(merged++) = range; }
-                else if(range.end > code_ranges.index_unchecked(merged - 1u).end)
-                { code_ranges.index_unchecked(merged - 1u).end = range.end; }
-            }
-            code_ranges.resize(merged);
-            ::std::sort(native_ranges.begin(), native_ranges.end(),
-                [](auto const& lhs, auto const& rhs) noexcept
-                { return lhs.begin < rhs.begin || (lhs.begin == rhs.begin && lhs.end < rhs.end); });
-            ::std::size_t unique{};
-            for(::std::size_t index{}; index != native_ranges.size(); ++index)
-            {
-                auto const range{native_ranges.index_unchecked(index)};
-                if(unique == 0u || range.begin != native_ranges.index_unchecked(unique - 1u).begin)
-                { native_ranges.index_unchecked(unique++) = range; }
-            }
-            native_ranges.resize(unique);
+            merge_llvm_jit_code_ranges(code_ranges);
+            sort_llvm_jit_native_function_ranges(native_ranges);
 
             auto& entries{transaction.prepared_unwind_entries};
             auto const append_entry{[&](::std::uintptr_t entry, bool raw, bool wrapper) noexcept
@@ -14610,15 +14620,7 @@ namespace uwvm2::runtime::lib
             append_entry(transaction.native_entry_code_addresses[1u], true, true);
             append_entry(transaction.native_entry_code_addresses[2u], false, false);
             append_entry(transaction.native_entry_code_addresses[3u], true, true);
-            ::std::sort(entries.begin(), entries.end(),
-                [](auto const& lhs, auto const& rhs) noexcept { return lhs.address < rhs.address; });
-            for(auto& entry: entries)
-            {
-                auto const found{::std::lower_bound(native_ranges.begin(), native_ranges.end(), entry.address,
-                    [](auto const& range, auto address) noexcept { return range.begin < address; })};
-                entry.end = found != native_ranges.end() && found->begin == entry.address
-                    ? found->end : entry.address;
-            }
+            sort_llvm_jit_unwind_entries(entries, native_ranges);
             transaction.metadata_ready = true;
         }
 

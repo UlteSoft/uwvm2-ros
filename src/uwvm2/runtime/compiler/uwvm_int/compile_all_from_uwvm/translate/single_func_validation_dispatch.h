@@ -721,16 +721,8 @@ auto const check_ref_func_index{[&](::std::byte const* op_begin, wasm_u32 func_i
                                         ::uwvm2::parser::wasm::base::throw_wasm_parse_code(::fast_io::parse_code::invalid);
                                     }
 
-                                    bool declared{};
-                                    for(auto const declared_index: curr_module.declared_ref_funcidx_vec_storage)
-                                    {
-                                        if(declared_index == func_index)
-                                        {
-                                            declared = true;
-                                            break;
-                                        }
-                                    }
-                                    if(!declared) [[unlikely]]
+                                    auto const& declared{curr_module.declared_ref_funcidx_vec_storage};
+                                    if(!::std::binary_search(declared.begin(), declared.end(), func_index)) [[unlikely]]
                                     {
                                         // [caller-saved opcode/prefix] immediate bytes ... | code_end
                                         // [dispatch-proven byte, where present       ] | one-past is not dereferenced
