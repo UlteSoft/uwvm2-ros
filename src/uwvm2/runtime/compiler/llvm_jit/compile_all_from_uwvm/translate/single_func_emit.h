@@ -7345,6 +7345,7 @@ struct runtime_local_func_llvm_jit_emit_state_t
     bool execute_memtag{true};
 #if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
     ::llvm::AllocaInst* shared_memtag_reader{};
+    ::llvm::AllocaInst* shared_memtag_length{};
     ::llvm::Value* shared_memtag_gate{};
 #endif
 

@@ -845,6 +845,7 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
             auto& entry{origin->getParent()->getEntryBlock()};
             ::llvm::IRBuilder<> prologue{&entry,entry.getFirstInsertionPt()};
             state.shared_memtag_reader = prologue.CreateAlloca(b.getInt1Ty(),nullptr,"memtag.reader");
+            state.shared_memtag_length = prologue.CreateAlloca(length->getType(),nullptr,"memtag.reader.length");
             prologue.CreateStore(b.getFalse(),state.shared_memtag_reader);
             state.shared_memtag_gate = gate;
         }
@@ -853,11 +854,13 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
 
     auto block = [&](char const* name) noexcept
     { return ::llvm::BasicBlock::Create(b.getContext(),name,origin->getParent()); };
+    auto* const admission{block("memtag.shared.admit")};
     auto* const claim{block("memtag.shared.claim")};
     auto* const effect{block("memtag.shared.effect")};
     auto* const slow{block("memtag.shared.bridge")};
     auto* const done{block("memtag.shared.done")};
     auto* const acquired{compare_tags ? block("memtag.shared.check") : effect};
+    auto* const acquire_now{reader ? block("memtag.shared.acquired") : acquired};
     auto* const miss{compare_tags && !reader ? block("memtag.shared.release") : slow};
     auto* const likely{::llvm::MDBuilder{b.getContext()}.createBranchWeights(2000u,1u)};
     auto* const proof{reader ? ::llvm::MDNode::get(b.getContext(),{}) : nullptr};
@@ -877,27 +880,41 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
     b.SetInsertPoint(origin);
     auto* const offset{b.CreateAdd(b.CreateAnd(b.CreateZExtOrTrunc(raw,b.getInt64Ty()),b.getInt64(mask)),b.getInt64(displacement))};
     auto* const end{b.CreateAdd(offset,b.getInt64(bytes))};
+    if(reader)
+    {
+        auto* const lease{block("memtag.shared.lease")};
+        b.CreateCondBr(b.CreateLoad(b.getInt1Ty(),reader),lease,admission,likely);
+        b.SetInsertPoint(lease);
+        // A registered reader excludes tag writers already. Back-edge
+        // polls and releases at calls/exits give waiting writers progress.
+        // Its earlier acquire of the grow-only length proves a lower bound.
+        // For addresses outside that prefix, release and repeat the live
+        // check on the original bridge, which can see newly grown pages.
+        auto* const committed{b.CreateLoad(length->getType(),state.shared_memtag_length)};
+        mark(b.CreateCondBr(b.CreateICmpULE(end,committed),acquired,slow,likely));
+        ::llvm::cast<::llvm::Instruction>(length)->moveBefore(*admission,admission->end());
+    }
+    else { b.CreateBr(admission); }
+
+    b.SetInsertPoint(admission);
+    auto* const fits{b.CreateICmpULE(end,length)};
     auto* const old{load_llvm_jit_shared_memtag_gate(b,gate)};
     auto const writer_mask{locks::rwlock_writer_mask()|locks::rwlock_pending_mask()};
     auto* const available{b.CreateIsNull(b.CreateAnd(old,writer_mask))};
     auto* const room{b.CreateICmpULE(old,b.getInt32(UINT_MAX-reader_increment))};
-    auto* const fits{b.CreateICmpULE(end,length)};
-    auto* const ready{b.CreateAnd(b.CreateAnd(fits,available),room)};
-    mark(::llvm::cast<::llvm::Instruction>(length));
-    mark(old);
-    if(reader)
-    {
-        auto* const lease{block("memtag.shared.lease")};
-        b.CreateCondBr(ready,lease,slow,likely);
-        b.SetInsertPoint(lease);
-        mark(b.CreateCondBr(b.CreateLoad(b.getInt1Ty(),reader),acquired,claim,likely));
-    }
-    else { b.CreateCondBr(ready,claim,slow,likely); }
+    mark(b.CreateCondBr(b.CreateAnd(fits,b.CreateAnd(available,room)),claim,slow,likely));
 
     b.SetInsertPoint(claim);
     auto* const exchanged{b.CreateAtomicCmpXchg(gate,old,b.CreateAdd(old,readers),gate_alignment,
         ::llvm::AtomicOrdering::Acquire,::llvm::AtomicOrdering::Monotonic)};
-    mark(b.CreateCondBr(b.CreateExtractValue(exchanged,1u),acquired,slow,likely));
+    mark(b.CreateCondBr(b.CreateExtractValue(exchanged,1u),acquire_now,slow,likely));
+    if(reader)
+    {
+        b.SetInsertPoint(acquire_now);
+        b.CreateStore(length,state.shared_memtag_length);
+        b.CreateStore(b.getTrue(),reader);
+        mark(b.CreateBr(acquired));
+    }
 
     auto stored_tag = [&](::llvm::Value* at) noexcept
     {
@@ -908,7 +925,6 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
         return tag;
     };
     b.SetInsertPoint(acquired);
-    if(reader) { b.CreateStore(b.getTrue(),reader); }
     if(compare_tags)
     {
         auto* const expected{b.CreateAnd(b.CreateTrunc(b.CreateLShr(raw,shadow.tag_start_bit()),b.getInt8Ty()),b.getInt8(15u))};
