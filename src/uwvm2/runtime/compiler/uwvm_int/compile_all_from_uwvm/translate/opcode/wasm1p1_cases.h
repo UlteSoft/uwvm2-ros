@@ -2895,6 +2895,34 @@ case static_cast<wasm_byte>(::uwvm2::extension::memtag::opcode_prefix):
 #ifdef UWVM_ENABLE_UWVM_INT_COMBINE_OPS
         flush_conbine_pending();
 #endif
+        // An owner without tags only needs the data effects of zeroing and
+        // ADM subtraction. The other instructions are ordinary stack edits.
+        if(!maintain_tags && !is_polymorphic && !descriptor->zeroes_memory && descriptor->operation != mt::opcode::sub)
+        {
+            bool const constant_result{!descriptor->operand_count || descriptor->operation == mt::opcode::extract};
+            auto const drops{descriptor->operand_count - (constant_result ? 0u : descriptor->result_count)};
+            for(unsigned i{}; i != drops; ++i) { emit_drop_typed_to_no_fill(bytecode, type); }
+            if(constant_result)
+            {
+                namespace translate = mtopt::translate;
+                auto const value{descriptor->operation == mt::opcode::startbit ? (current_memory_address64 ? 64u : 32u) : 0u};
+                if constexpr(stacktop_enabled) { stacktop_prepare_push1_if_reachable(bytecode, type); }
+                if(current_memory_address64)
+                {
+                    emit_opfunc_to(bytecode, translate::get_uwvmint_i64_const_fptr_from_tuple<CompileOption>(curr_stacktop, interpreter_tuple));
+                    emit_imm_to(bytecode, static_cast<wasm_i64>(value));
+                }
+                else
+                {
+                    emit_opfunc_to(bytecode, translate::get_uwvmint_i32_const_fptr_from_tuple<CompileOption>(curr_stacktop, interpreter_tuple));
+                    emit_imm_to(bytecode, static_cast<wasm_i32>(value));
+                }
+                if constexpr(stacktop_enabled) { stacktop_commit_push1_typed_if_reachable(type); }
+            }
+            if constexpr(stacktop_enabled)
+            { if(drops || constant_result) { stacktop_fill_to_canonical(bytecode); } }
+            break;
+        }
         stacktop_flush_all_to_operand_stack(bytecode);
         emit_opfunc_to(bytecode,mtopt::translate::get_uwvmint_memtag_dispatch_from_tuple<CompileOption>(interpreter_tuple,options.execute_memtag));
         emit_imm_to(bytecode,resolved_memory.memory_p);
