@@ -98,12 +98,42 @@ namespace
             "sidearm:\n"+(callback?"call void @boundary()\n":"")+"br label %back\nback:\n br label %loop\n"
             "fail:\n ret "+type+" -1\nstopped:\n ret "+type+" %i\nsuccess:\n ret "+type+" %count\n}\n";
     }
+
+    void verify_cycle_placement(llvm::LLVMContext& context)
+    {
+        llvm::SMDiagnostic error;
+        auto module=llvm::parseAssemblyString(R"IR(
+define void @cycle_placement(i1 %take, i1 %again) {
+entry:
+  br i1 %take, label %left, label %right
+left:
+  br i1 %again, label %right, label %done
+right:
+  br i1 %again, label %left, label %done
+done:
+  ret void
+disconnected:
+  br label %disconnected
+}
+)IR",error,context);
+        require(bool(module) && !llvm::verifyModule(*module),"invalid cancellation CFG fixture");
+        auto& function=*module->getFunction("cycle_placement");
+        auto const checks=emitter::cancellation_cycle_blocks(function);
+        require(checks.size()==2,"irreducible and unreachable cycles lost a cancellation check");
+        for(auto const& block:function)
+        {
+            auto const name=block.getName();
+            if(name=="entry" || name=="done")require(!checks.contains(&block),"acyclic block retained a redundant poll");
+            if(name=="disconnected")require(checks.contains(&block),"unreachable cycle retained no check");
+        }
+    }
 }
 
 int main()
 {
     require(!llvm::InitializeNativeTarget() && !llvm::InitializeNativeTargetAsmPrinter(),"native target unavailable");
     llvm::LLVMContext context;
+    verify_cycle_placement(context);
     llvm::SMDiagnostic error;
     auto const type="i"+std::to_string(sizeof(word)*CHAR_BIT);
     std::string ir="declare "+type+" @uwvm.threaded.poll.ros.v1("+type+","+type+")\ndeclare void @boundary()\n";

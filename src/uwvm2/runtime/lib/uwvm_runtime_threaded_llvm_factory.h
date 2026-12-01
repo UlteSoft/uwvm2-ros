@@ -146,7 +146,7 @@
                 data->memories_.reserve(memory_count);
                 ::uwvm2::utils::container::std_vector<emit::threaded_forbidden_memory_span> forbidden_memtag_spans(memory_count*2u);
                 ::std::size_t forbidden_memtag_count{};
-                bool requires_shared_memtag_lease{},has_tagged_memory{};
+                bool requires_shared_memtag_lease{},has_tagged_memory{},has_masked_memory{};
                 auto forbid_memtag_span=[&](::std::uintptr_t begin,::std::size_t bytes,::std::uintptr_t serial_owner=0u) noexcept
                 {
                     if(bytes==0u)return true;
@@ -162,6 +162,7 @@
                     data->memories_.push_back(info.memory_p);
                     auto const& tags=info.memory_p->memtag_shadow;
                     has_tagged_memory|=tags.enabled();
+                    has_masked_memory|=tags.ignored_bits()!=0u;
                     if(tags.enabled()&&tags.shared())
                     {
                         if(tags.shared()&&!tags.shared_tag_lease_ready())return {{},status::unsupported_shape};
@@ -412,7 +413,7 @@
                         // Bound the original translation before promoting private
                         // locals and instrumenting its block and call boundaries.
                         if(!ir_fits("before control"))return {{},status::budget};
-                        if(!data->add_control(llvm_module))
+                        if(!data->add_control(llvm_module,!has_tagged_memory&&!has_masked_memory))
                         {
                             if(diagnose)::fast_io::perrln("uwvm: [error] WASI Threads LLVM control insertion rejected in module ",module_index);
                             return {{},status::native_failure};

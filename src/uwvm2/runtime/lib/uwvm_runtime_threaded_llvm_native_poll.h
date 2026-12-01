@@ -1,6 +1,27 @@
 // Private ThreadedLlvmChild members, after fixed_call_target.
         using native_poll_witnesses=::llvm::DenseMap<::llvm::LoadInst const*,::llvm::CallInst const*>;
 
+        // Every reachable cycle has an edge that does not advance in reverse
+        // postorder. Check its destination and keep the old checks in blocks
+        // outside that traversal. Placement is computed before splitting any
+        // blocks. The final native cycle proof still checks the optimized CFG.
+        [[nodiscard]] static ::llvm::DenseMap<::llvm::BasicBlock const*,bool> cancellation_cycle_blocks(::llvm::Function& function)
+        {
+            ::llvm::DenseMap<::llvm::BasicBlock const*,bool> checks;
+            ::llvm::ReversePostOrderTraversal<::llvm::Function*> visited{&function};
+            ::llvm::DenseMap<::llvm::BasicBlock const*,::std::size_t> rank;
+            for(auto* block:visited)rank.try_emplace(block,rank.size());
+            for(auto const& block:function)
+            {
+                auto const position=rank.find(&block);
+                if(position==rank.end() || ::std::any_of(::llvm::pred_begin(&block),::llvm::pred_end(&block),[&](auto const* from){
+                    auto const predecessor=rank.find(from);
+                    return predecessor==rank.end() || predecessor->second>=position->second;
+                })) checks.try_emplace(&block,true);
+            }
+            return checks;
+        }
+
         // A fast success may bypass only the original zero-result edge. No
         // guest effect, instruction using the result, or intermediate computation
         // may sit between the checked call and its branch.

@@ -383,7 +383,7 @@
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
         static constexpr char ros_poll_name[]{"uwvm.threaded.poll.ros.v1"},ros_enter_name[]{"uwvm.threaded.enter.ros.v1"};
 #endif
-        [[nodiscard]] bool add_control(::llvm::Module& module)
+        [[nodiscard]] bool add_control(::llvm::Module& module,bool plain_memory)
         {
             namespace emit=::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
             for(auto const& global:module.globals())if(global.isThreadLocal())return false;
@@ -405,6 +405,11 @@
             auto const& admission{world_->admission()};
             bool const debug_function_boundaries{
                 admission.debug_observation() != ::uwvm2::runtime::wasm_threads::threaded_debug_observation::none &&
+                !admission.instruction_control()};
+            // ADM and tagged owners have separate region lowering. Keep
+            // their existing control placement while optimizing plain memory.
+            bool const place_cycle_checks{plain_memory &&
+                admission.debug_observation() == ::uwvm2::runtime::wasm_threads::threaded_debug_observation::none &&
                 !admission.instruction_control()};
             auto* poll_fn=declare(poll_name,poll_type,debug_function_boundaries?address(&poll):address(&cancellation_poll));
             auto* enter_fn=declare(enter_name,poll_type,debug_function_boundaries?address(&enter):address(&cancellation_enter));
@@ -556,6 +561,14 @@
                     // sole continuing case; every other value takes stop_exit.
                     b.CreateSwitch(observed,stop_exit,1u)->addCase(::llvm::ConstantInt::get(word,0u),continued);
                 };
+                auto const cycle_blocks=place_cycle_checks ? cancellation_cycle_blocks(f) : decltype(cancellation_cycle_blocks(f)){};
+                // Some generated blocks already prohibit a stop point inside
+                // one Wasm operation. Retain existing placement if a chosen
+                // cycle entry falls in one of those blocks.
+                bool const check_cycles_only=place_cycle_checks && ::std::none_of(cycle_blocks.begin(),cycle_blocks.end(),[](auto const& site){
+                    auto const* end=site.first->getTerminator();
+                    return end->getMetadata("uwvm.threaded.scalar.bounds") || end->getMetadata("uwvm.gc.scalar.local.region");
+                });
                 for(auto* block:blocks)
                 {
                     if(block->getTerminator()->getMetadata("uwvm.threaded.scalar.bounds"))
@@ -591,6 +604,7 @@
                         continue;
                     }
                     bool const entry_block=block==::std::addressof(f.getEntryBlock());
+                    if(check_cycles_only && !entry_block && !cycle_blocks.contains(block))continue;
                     auto first=entry_block?body_begin->getIterator():block->getFirstInsertionPt();
                     if(first==block->end())return false;
                     probe(::std::addressof(*first),entry_block?entry_control:poll_control);
