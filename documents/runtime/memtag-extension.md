@@ -102,6 +102,14 @@ owner's exclusive gate. Relocation pins precede tag leases, and operations
 involving two owners acquire them in canonical owner order. Imported aliases
 refer to the same gate.
 
+On Linux x86-64, ordinary LLVM AOT can retain a reader through multiple
+scalar or SIMD accesses to one stable shared memory. Generated code checks for
+a waiting writer at each access and on loop back edges. It releases the reader
+before calls, potentially faulting operations outside the proved access, and
+function exits. A failed fast-path proof publishes the caller's ROS
+provenance immediately before entering the original bridge. The inline byte
+operation can retain the lease without calling that publisher.
+
 The x86-64 threaded compiler can retain one reader count between ordinary
 scalar operations on a pinned, single ADM16 software owner. An acquire on
 entry observes the preceding writer's release. The reader's release publishes

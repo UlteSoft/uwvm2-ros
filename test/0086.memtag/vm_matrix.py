@@ -161,13 +161,33 @@ def denial(wide,kind,*,memory32_adm=4,shared=False):
 def shared_growth(wide):
     program = Program(wide)
     page = 65536
+    program.add(program.tags(0, 16))
+    program.bytes(0, [73])
     # Grow on this owner, then exercise the last tag of the old prefix and the
     # first tag of the newly published page in one unaligned vector access.
     program.eq(program.n(1) + b'\x40\x00', 1, program.bits)
+    program.check_bytes(0, [73])
     program.add(program.tags(page - 16, 32))
     data = bytes(range(16))
     program.add(program.tagged(page - 8) + b'\xfd\x0c' + data + simd(11))
     program.check_bytes(page - 8, data)
+    return module(program.code, wide, shared=True)
+
+
+def shared_reader_retag(wide):
+    program = Program(wide)
+    program.add(program.tags(0, 16))
+    program.bytes(0, [4])
+    # Use a shared native load to obtain the trip count. The back edge
+    # repeatedly carries a reader before a write lease on the same owner.
+    extend = b'\xad' if wide else b''
+    decrement = b'\x7d' if wide else b'\x6b'
+    is_zero = b'\x50' if wide else b'\x45'
+    program.add(program.tagged(0) + mem(0x2d) + extend + b'\x21\x00\x03\x40')
+    program.check_bytes(0, [4])
+    program.add(b'\x20\x00' + program.n(1) + decrement + b'\x22\x00' + is_zero + b'\x45\x0d\x00\x0b')
+    program.add(program.tags(0, 16, 5))
+    program.eq(program.tagged(0, 5) + mem(0x2d), 4)
     return module(program.code, wide, shared=True)
 
 
@@ -204,6 +224,7 @@ def main():
    cases.append((f'shared-scalars-{suffix}', scalars(wide, shared=True), enabled, 'success'))
    cases.append((f'shared-simd-{suffix}', simds(wide, shared=True), enabled, 'success'))
    cases.append((f'shared-growth-{suffix}', shared_growth(wide), enabled, 'success'))
+   cases.append((f'shared-reader-retag-{suffix}', shared_reader_retag(wide), enabled, 'success'))
    for kind in ('scalar', 'simd', 'bounds'):
     expected = 'bounds' if kind == 'bounds' else 'memtag' if enabled else 'success'
     cases.append((f'shared-deny-{kind}-{suffix}', denial(wide, kind, shared=True), enabled, expected))

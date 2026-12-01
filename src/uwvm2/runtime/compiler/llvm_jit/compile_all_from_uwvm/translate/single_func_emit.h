@@ -7343,6 +7343,10 @@ struct runtime_local_func_llvm_jit_emit_state_t
     // Enables expensive LLVM verifier checks on generated functions/modules.
     bool verify_llvm_jit_ir{default_verify_llvm_jit_ir};
     bool execute_memtag{true};
+#if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
+    ::llvm::AllocaInst* shared_memtag_reader{};
+    ::llvm::Value* shared_memtag_gate{};
+#endif
 
     // Forces Wasm calls through the runtime raw bridge instead of direct typed declarations.
     bool route_wasm_calls_through_runtime_bridge{};
@@ -8882,6 +8886,8 @@ namespace sealed_compact_codegen {
     return true;
 }
 
+#include "shared_memtag_lease.h"
+
 // Complete the current function after all instructions have been emitted.  This seals the return block, generates any
 // raw wrappers, verifies generated functions when requested, and leaves the module ready for optimization/JIT use.
 [[nodiscard]] inline constexpr bool finalize_runtime_local_func_llvm_jit_emit_state(runtime_local_func_llvm_jit_emit_state_t& state,
@@ -9175,6 +9181,9 @@ namespace sealed_compact_codegen {
     if(!finalize_runtime_llvm_jit_gc_root_frame(state.gc_root_frame, true)) { return false; }
     if(!state.emit_debug_safe_points && state.debug_native_provenance == nullptr && !state.emit_call_stack_frames)
     { coalesce_runtime_llvm_jit_generic_trap_blocks(*state.llvm_function); }
+#if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
+    if(state.shared_memtag_reader != nullptr) { finish_llvm_jit_shared_memtag_lease(state); }
+#endif
     if(!verify_llvm_jit_function(*state.llvm_function, state.verify_llvm_jit_ir)) [[unlikely]] { return false; }
     if(state.debug_native_provenance != nullptr)
     {
@@ -12297,7 +12306,7 @@ template <llvm_jit_simd_code Op,
                     auto const target{get_llvm_memtag_access_symbol<llvm_jit_memtag_simd_bridge<Op,Address,Shared>,
                         llvm_jit_memtag_simd_bridge<Op,Address,Shared,true>>(ir_builder,signature,discriminator,state.execute_memtag)};
                     if(target==nullptr) { return nullptr; }
-                    return apply_llvm_jit_host_calling_conv(ir_builder.CreateCall(signature,target,arguments));
+                    return ir_builder.CreateCall(signature,target,arguments);
                 }};
                 if(address64) { call=shared ? typed.template operator()<::std::uint64_t,true>() : typed.template operator()<::std::uint64_t,false>(); }
                 else { call=shared ? typed.template operator()<::std::uint32_t,true>() : typed.template operator()<::std::uint32_t,false>(); }
@@ -12341,6 +12350,9 @@ template <llvm_jit_simd_code Op,
                         }
                         return call;
                     })) { return false; }
+                // Inline accesses never enter a host bridge. Publish the
+                // caller token before the actual call, on the fallback edge.
+                apply_llvm_jit_host_calling_conv(call);
                 if constexpr(Kind==simd_kind::memory_load) { return push_v128_result(result_buffer); }
                 else { return true; }
             }
@@ -12592,11 +12604,13 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
 
     auto const emit_memtag_bridge_call{[&]<auto Ordinary,auto Managed>(
         ::llvm::FunctionType* type,::llvm::ArrayRef<::llvm::Value*> arguments,
-        ::uwvm2::utils::container::u8string_view discriminator) noexcept -> ::llvm::CallInst*
+        ::uwvm2::utils::container::u8string_view discriminator,bool defer_host_publication = false) noexcept -> ::llvm::CallInst*
     {
         auto const target{get_llvm_memtag_access_symbol<Ordinary,Managed>(ir_builder,type,discriminator,state.execute_memtag)};
         if(target==nullptr) { return nullptr; }
-        return apply_llvm_jit_host_calling_conv(ir_builder.CreateCall(type,target,arguments));
+        auto* const call{ir_builder.CreateCall(type,target,arguments)};
+        if(defer_host_publication) { return apply_llvm_jit_calling_conv(call,get_llvm_jit_host_calling_conv()); }
+        return apply_llvm_jit_host_calling_conv(call);
     }};
 
     // Select one of four scalar bridge functions based on the Wasm value type.  This keeps bridge signatures exact for
@@ -13786,12 +13800,12 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
         {
             auto const call{emit_memtag_bridge_call.template operator()<
                 llvm_jit_memtag_scalar_bridge<Address,Shared,ValueBits,Bytes,Signed,Store>,
-                llvm_jit_memtag_scalar_bridge<Address,Shared,ValueBits,Bytes,Signed,Store,true>>(signature,arguments,discriminator)};
+                llvm_jit_memtag_scalar_bridge<Address,Shared,ValueBits,Bytes,Signed,Store,true>>(signature,arguments,discriminator,Shared)};
             if constexpr(Shared)
             {
                 if(call==nullptr||!mark_memtag_shared_lease_call(*call,memtag_shared_access_family::scalar,
                     sizeof(::std::uintptr_t)*CHAR_BIT,get_llvm_jit_host_calling_conv()))return nullptr;
-                return emit_llvm_jit_shared_memtag_access(state,call,address,offset,Bytes,
+                auto* const access{emit_llvm_jit_shared_memtag_access(state,call,address,offset,Bytes,
                     [&](::llvm::Value* data) noexcept -> ::llvm::Value*
                     {
                         auto* const bits{ir_builder.getIntNTy(Bytes*8u)};
@@ -13802,7 +13816,11 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                         }
                         auto* const value{emit_llvm_jit_shared_memtag_move(ir_builder,data,bits)};
                         return value ? ir_builder.CreateZExtOrTrunc(ir_builder.CreateIntCast(value,bits_type,Signed),wide) : nullptr;
-                    });
+                    })};
+                // The token belongs to the surviving bridge call. Leaving its
+                // publisher in the fast path would split every reader lease.
+                apply_llvm_jit_host_calling_conv(call);
+                return access;
             }
             return call;
         }};
