@@ -1920,6 +1920,15 @@ Bind a Wasm module name to one policy group. Membership is independent of WASI.
 
 Select the tag backend for one local memory definition of its owner module.
 
+## `--wasm-policy-memory`
+
+```text
+[--wasm-policy-memory] <module> <local-definition-index> runtime.memtag <on|no>
+```
+
+Override tag storage for one local WasmMTE definition. All imports and
+re-exports use the defining owner's policy.
+
 ## `--wasm-policy-single`
 
 ```text

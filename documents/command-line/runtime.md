@@ -240,12 +240,14 @@ The report descriptor is not inserted into a guest FD table or granted as a
 WASI/ROS capability. Crash mode opens no report stream.
 
 Use `--wasm-policy-global parser.memtag off` to reject WasmMTE during validation.
-`--wasm-policy-global runtime.memtag no` disables tag storage, selection and
-comparisons. It keeps ADM address masking, bounds checks and the data effects
-of zeroing instructions. This mode takes effect across the process. Group and single-module tag
-mode settings are incompatible with it. The default is
-`runtime.memtag checked`. Explicit hardware selection requires a real checked
-mapping. Select software or auto for precise, continuing silent-log reports.
+`--wasm-policy-memory MODULE INDEX runtime.memtag no` disables tag storage for
+one local memory definition. ADM addressing, bounds checks and zeroing still
+apply. Global, group and single-module `on` or `no` settings supply defaults
+for the selected modules' local definitions. The initializer rejects an
+explicit `checked` or `unchecked` access policy that reaches a disabled owner.
+Implicit access checks apply on owners that store tags. Explicit hardware
+selection requires a checked mapping. Select software or auto for precise,
+continuing silent-log reports.
 
 Old `silent`/`log` values, misspellings, mixed backend/timing values, worker
 controls and dedicated report-output switches are rejected. There are no

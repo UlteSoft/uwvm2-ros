@@ -59,7 +59,7 @@ DEV 函数替换、签名更新和检查点恢复按每个模块最终生效的�
 | `init.element-expressions` | 一个模块所有元素段中的表达式项总数。进程默认上限为 1,048,576；索引形式使用解析器已持有的存储。 |
 | `init.allocation-bytes` | 每个本地定义的内存或表允许申请的初始字节数，受进程 `initializer allocation-bytes` 上限约束。定义模块的策略也适用于恢复时重建的长度。 |
 | `runtime.memory-pages` | `MIN` 或 `MIN:MAX`，单位为该内存定义的 Wasm 页。页数为宿主 `size_t` 可表示的非负十进制整数，且 `MAX >= MIN`。 |
-| `runtime.memtag` | `checked`（默认）维护并检查标签。`unchecked` 维护标签，跳过本模块的访存标签比较。`no` 全进程停用标签操作和存储，保留 ADM、边界检查和清零。`no` 只能通过全局策略设置，同一进程禁止另设组或模块标签策略。 |
+| `runtime.memtag` | `checked`、`unchecked` 设置模块访存检查。`on`、`no` 设置模块所定义的 WasmMTE 内存的标签存储默认值。默认启用存储，并对启用存储的内存执行隐式检查。 |
 | `runtime.memtag-backend` | `auto`（默认）、`software`、`arm-mte`、`x86-mtt`，用于该模块定义的带标签内存。 |
 | `runtime.interpreter.loop-unwind`、`runtime.interpreter.delay-local`、`runtime.interpreter.instruction-reorder` | 用 `on` 或 `off` 控制已编入解释器的对应优化。 |
 | `runtime.interpreter.loop-unwind-max-size` | 允许展开的循环体最大 Wasm 字节数，非负十进制整数。 |
@@ -82,6 +82,10 @@ uwvm2-ros \
 ```
 
 上例要求 `camera` 在本地定义索引零处声明 MTE 内存。索引排除所有导入内存。单内存后端优先于所有者模块默认值，所有导入别名共用该所有者的后端、标签位域与分配状态。`camera` 跳过普通访问的标签比较，仍执行地址掩码、边界检查、显式标签操作和清零。其他模块访问同一内存时可以开启比较。
+
+`--wasm-policy-memory camera 0 runtime.memtag no` 关闭这一内存定义的标签存储。用 `on` 可以覆盖继承的 `no`。全局、组和单模块设置的存储默认值仅应用于匹配模块的本地定义，单内存设置优先。导入与重导出沿用最终定义者的存储策略。
+
+每个作用域可以同时指定一项存储策略和一项访问策略。初始化器解析导入后，遇到显式 `checked` 或 `unchecked` 指向最终为 `no` 的内存会拒绝启动。隐式检查只作用于启用标签存储的内存。其他内存可以在同一进程内使用显式访问策略。
 
 WasmMTE 至少需要四位 ADM。新建软件内存的标签占指针最高四位。完整快照记录客体标签位置，恢复时，软件和 Arm 硬件均保留 ADM 忽略区内原有的连续四位。例如，memory64 忽略 16 位时，保存的标签起点可以是第 48 至 60 位。
 

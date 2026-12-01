@@ -105,7 +105,7 @@ def fixtures(wide):
         yield static_fixture('manifest-raw-overwrite',num(16)+num(16)+op(0x2b),122)
 
 
-def threaded_fixture(reject, full_off=False):
+def threaded_fixture(reject, full_off=False, mixed_private=False):
     """A preloaded memory owner is shared by the main VM thread and its Wasm child."""
     # The child reserves/claims a distinct interval, publishes a pointer using a
     # seq-cst atomic, and exits. Completion is finite, including a failed spawn.
@@ -115,6 +115,8 @@ def threaded_fixture(reject, full_off=False):
                  + b'\x16wasi_snapshot_preview1\x09proc_exit\x00\x02'
                  + b'\x04wasi\x0cthread-spawn\x00\x03')
     guest += sec(3,b'\x02\x00\x01')
+    if mixed_private:
+        guest += sec(5, u(2) + memory_limits() * 2)
     guest += sec(7,b'\x03\x06_start\x00\x02\x11wasi_thread_start\x00\x03\x06memory\x02\x00')
     main = Program()
     main.add(c(0)+c(16)+op(0x40)+b'\x21\x00')
@@ -138,6 +140,14 @@ def threaded_fixture(reject, full_off=False):
         child.add(c(0)+op(0x27)+c(32)+op(0x44)+b'\x1a')
     else:
         child.add(c(4112)+c(16)+c(16)+op(0x42)+c(16)+op(0x43)+b'\xfe\x17\x02\x00')
+    if mixed_private:
+        child.eq(op(0x20, 1), 0)
+        child.eq(op(0x20, 2), 2)
+        child.eq(c(32) + op(0x27, 1) + op(0x21, 1), 0)
+        child.add(c(32) + op(0x27, 2) + op(0x21, 2) + b'\x45\x04\x40\x00\x0b')
+        manifest_name = b"uwvm.memtag.linear.globals"
+        manifest = u(2) + u(2) + u(1) + u(32) + u(16) + u(2) + u(32) + u(16)
+        guest += sec(0, u(len(manifest_name)) + manifest_name + manifest)
     child.add(c(4096)+c(1)+b'\xfe\x17\x02\x00'+c(4096)+c(1)+b'\xfe\x00\x02\x00\x1a')
     bodies=[b'\x01\x02\x7f'+main.code+b'\x0b',b'\x00'+child.code+b'\x0b']
     return guest+sec(10,u(2)+b''.join(u(len(body))+body for body in bodies))
@@ -182,14 +192,17 @@ def main():
                 print(name,engine,result.returncode,ok,flush=True)
     owner = out/'thread-owner.wasm'
     owner.write_bytes(b'\0asm\x01\0\0\0'+sec(5,u(1)+memory_limits(shared=True))+sec(7,b'\x01\x06memory\x02\x00'))
-    for suffix,reject,full_off in (('shared-owner',False,False),('reject-release',True,False),('off',False,True)):
+    for suffix,reject,full_off in (('shared-owner',False,False),('reject-release',True,False),('off',False,True),
+                                   ('mixed-private',False,False)):
         name = 'threaded-child-' + suffix
-        guest = threaded_fixture(reject,full_off)
+        mixed_private = suffix == 'mixed-private'
+        guest = threaded_fixture(reject,full_off,mixed_private)
         path = out/(name+'.wasm')
         path.write_bytes(guest)
         for engine in ('int','aot'):
+            memory_budget = '1048576' if mixed_private else '131072'
             command = [str(vm),'--debug-fault-action','exit','--runtime-'+engine,'--runtime-compile-threads','0',
-                       '--wasm-policy-global', 'parser.threads', 'on','--wasi-threads','3','3','1048576','16777216','67108864','131072',
+                       '--wasm-policy-global', 'parser.threads', 'on','--wasi-threads','3','3','1048576','16777216','67108864',memory_budget,
                        '--wasm-set-main-module-name','main','--wasip1-single-create','main','--wasip1-single-enable','main',
                        '--wasip1-single-interface','main','proc_exit','allow','--wasip1-single-grant','main','proc-exit',
                        '--wasm-preload-library',str(owner),'env','--wasithread-single-create','main','--wasithread-single-enable','main',
@@ -198,6 +211,10 @@ def main():
                 command += ['--runtime-llvm-jit-cache-path','disable','--wasm-policy-global', 'runtime.llvm.policy','debug']
             if full_off:
                 command += ['--wasm-policy-global', 'runtime.memtag', 'no']
+            if mixed_private:
+                command += ['--wasm-policy-global', 'parser.multi-memory', 'on',
+                            '--wasm-policy-global', 'runtime.memtag-backend', 'software',
+                            '--wasm-policy-memory', 'main', '0', 'runtime.memtag', 'no']
             command += ['--run',str(path)]
             result = subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=40)
             output = result.stdout.decode(errors='replace')
