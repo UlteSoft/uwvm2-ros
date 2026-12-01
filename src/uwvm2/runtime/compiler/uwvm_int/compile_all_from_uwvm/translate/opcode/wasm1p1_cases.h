@@ -2888,7 +2888,9 @@ case static_cast<wasm_byte>(::uwvm2::extension::memtag::opcode_prefix):
         if(descriptor->operation==mt::opcode::add)
         { fail_invalid_immediate(op_begin,u8"memtag.add has no defined extension semantics"); }
         resolve_memory_storage();
-        if(!resolved_memory.memory_p->memtag_shadow.enabled())
+        auto const& shadow{resolved_memory.memory_p->memtag_shadow};
+        bool const maintain_tags{shadow.enabled()};
+        if(!maintain_tags && options.execute_memtag)
         { fail_invalid_immediate(op_begin,u8"memtag execution requires configured memory-owner shadow"); }
 #ifdef UWVM_ENABLE_UWVM_INT_COMBINE_OPS
         flush_conbine_pending();
@@ -2898,9 +2900,11 @@ case static_cast<wasm_byte>(::uwvm2::extension::memtag::opcode_prefix):
         emit_imm_to(bytecode,resolved_memory.memory_p);
         auto select{[&]<typename Address>() constexpr
         {
-            if(resolved_memory.memory_p->memtag_shadow.shared())
-            { return static_cast<mtopt::memtag_details::action_t>(mtopt::memtag_details::instruction<true,Address,true>); }
-            return static_cast<mtopt::memtag_details::action_t>(mtopt::memtag_details::instruction<true,Address,false>);
+            using mtopt::memtag_details::instruction;
+            using action = mtopt::memtag_details::action_t;
+            if(shadow.shared())
+            { return maintain_tags ? action{instruction<true,Address,true>} : action{instruction<false,Address,true,true>}; }
+            return maintain_tags ? action{instruction<true,Address,false>} : action{instruction<false,Address,false,true>};
         }};
         auto const action{current_memory_address64 ? select.template operator()<::std::uint64_t>() :
                                                     select.template operator()<::std::uint32_t>()};

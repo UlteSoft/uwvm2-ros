@@ -33,6 +33,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
     using baseline = wasm1p1::wasm_feature_cli_mode;
     using init_limits = ::uwvm2::uwvm::wasm::type::module_initializer_limits;
     using backend = ::uwvm2::extension::memtag::owner_backend;
+    using memtag_mode = ::uwvm2::extension::memtag::runtime_tag_mode;
     template<typename T>
     using named_map = ::uwvm2::utils::container::unordered_flat_map<owned_name, T,
         ::uwvm2::utils::container::pred::u8string_view_hash, ::uwvm2::utils::container::pred::u8string_view_equal>;
@@ -169,7 +170,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
         ::std::optional<baseline> preset{};
         ::std::optional<::uwvm2::uwvm::wasm::type::module_memory_limit_t> memory_pages{};
         runtime_mode::module_translation_policy translation{};
-        ::std::optional<bool> check_tags{};
+        ::std::optional<memtag_mode> memtag{};
         ::std::optional<backend> default_backend{};
     };
 
@@ -296,6 +297,18 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
             target.default_backend = parse_backend(value);
             return target.default_backend.has_value();
         }
+        if(key == u8"runtime.memtag")
+        {
+            if(value == u8"no")
+            {
+                if(::std::addressof(target) != ::std::addressof(global)) { return false; }
+                for(auto const& entry : groups) { if(entry.second.settings.memtag) { return false; } }
+                for(auto const& entry : singles) { if(entry.second.memtag) { return false; } }
+            }
+            else if(global.memtag == memtag_mode::disabled) { return false; }
+            return set_enum(target.memtag, value, {{u8"checked", memtag_mode::checked},
+                {u8"unchecked", memtag_mode::unchecked}, {u8"no", memtag_mode::disabled}});
+        }
         if(value != u8"on" && value != u8"off") { return false; }
         auto const enabled{value == u8"on"};
         auto flag = [enabled](::std::optional<bool>& field) noexcept
@@ -304,7 +317,6 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
             field = enabled;
             return true;
         };
-        if(key == u8"runtime.memtag-checks") { return flag(target.check_tags); }
 #if defined(UWVM_RUNTIME_UWVM_INTERPRETER) && defined(UWVM_ENABLE_UWVM_INT_LOOP_UNWIND)
         if(key == u8"runtime.interpreter.loop-unwind") { return flag(target.translation.loop_unwind); }
 #endif
@@ -360,7 +372,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
         if(from.translation.llvm_full_policy) { to.translation.llvm_full_policy = from.translation.llvm_full_policy; }
 #endif
         if(from.memory_pages) { to.memory_pages = from.memory_pages; }
-        if(from.check_tags) { to.memory_policy.check_tags = *from.check_tags; }
+        if(from.memtag) { to.memory_policy.mode = *from.memtag; }
         if(from.default_backend) { to.memory_policy.backend = *from.default_backend; }
     }
 

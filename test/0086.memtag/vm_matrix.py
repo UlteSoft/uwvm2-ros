@@ -257,7 +257,7 @@ def main():
   for engine in args.engines.split(','):
    command=[str(args.vm),f'--runtime-{engine}','--debug-fault-action','exit','--wasm-policy-global', 'parser.memory64', 'on','--wasm-policy-global', 'parser.table64', 'on', "--wasm-policy-global", "runtime.memtag-backend", "software",'--wasm-policy-global', 'parser.threads', 'on','--wasm-set-main-module-name','main','--wasip1-single-create','main','--wasip1-single-enable','main','--wasm-set-start-func','0']
    if engine=='aot':command+=['--runtime-llvm-jit-cache-path','disable','--runtime-compile-threads','0']
-   if not case['enabled']:command+=['--wasm-policy-global', 'runtime.memtag-checks', 'off']
+   if not case['enabled']:command+=['--wasm-policy-global', 'runtime.memtag', 'unchecked']
    command+=['--',case['file']]
    completed=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90)
    output=completed.stdout.decode('utf8','replace');(args.out/(case['name']+'-'+engine+'.log')).write_text(output)

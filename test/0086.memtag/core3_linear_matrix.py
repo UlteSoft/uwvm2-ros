@@ -352,7 +352,7 @@ def main():
             for preload in entry["preloads"]:
                 command += ["--wasm-preload-library", preload["file"], preload["name"]]
             if case.disabled:
-                command += ["--wasm-policy-global", "runtime.memtag-checks", "off"]
+                command += ["--wasm-policy-global", "runtime.memtag", "unchecked"]
             if case.extension_disabled:
                 command += ["--wasm-policy-global", "parser.memtag", "off"]
             command += ["--run", entry["file"]]

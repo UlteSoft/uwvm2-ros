@@ -60,7 +60,7 @@ def main():
   for engine in ["int","aot"]:
    cmd=[str(a.vm),"--runtime-"+engine,"--debug-fault-action","exit","--runtime-compile-threads","0","--wasm-policy-global", "parser.multi-memory", "on", "--wasm-policy-global", "runtime.memtag-backend", "software"]
    if preload:cmd+=["--wasm-preload-library",str(a.out/"owner.wasm"),"owner","--wasm-preload-library",str(a.out/"alias.wasm"),"alias"]
-   if disabled:cmd+=["--wasm-policy-global", "runtime.memtag-checks", "off"]
+   if disabled:cmd+=["--wasm-policy-global", "runtime.memtag", "unchecked"]
    cmd+=["--run",str(wasm)]
    run=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=120)
    log=a.out/(name+"-"+engine+".log");log.write_bytes(run.stdout)

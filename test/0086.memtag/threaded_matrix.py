@@ -252,9 +252,9 @@ def main():
    if engine=='aot':command+=['--runtime-llvm-jit-cache-path','disable','--wasm-policy-global', 'runtime.llvm.policy','balanced' if case.get('balanced') else 'debug']
    if case['name'].startswith('spawn-'):
     command+=['--wasithread-single-create','main','--wasithread-single-enable','main','--wasithread-single-interface','main','thread-spawn','allow']
-   if not case['enabled']:command+=['--wasm-policy-global', 'runtime.memtag-checks', 'off']
+   if not case['enabled']:command+=['--wasm-policy-global', 'runtime.memtag', 'unchecked']
    if 'peer' in case:command+=['--wasm-preload-library',case['peer'],'peer']
-   if 'checked_peer' in case:command+=['--wasm-policy-single','peer','runtime.memtag-checks','on' if case['checked_peer'] else 'off']
+   if 'checked_peer' in case:command+=['--wasm-policy-single','peer','runtime.memtag','checked' if case['checked_peer'] else 'unchecked']
    command+=['--run',case['file']]
    completed=subprocess.run(command,capture_output=True,timeout=90)
    output=(completed.stdout+completed.stderr).decode('utf8','replace')

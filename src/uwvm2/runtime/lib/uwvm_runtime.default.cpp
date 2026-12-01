@@ -5480,7 +5480,7 @@ namespace uwvm2::runtime::lib
         {
             if(module_id >= g_runtime.modules.size()) { return true; }
             auto const* caller{g_runtime.modules.index_unchecked(module_id).runtime_module};
-            return caller == nullptr || caller->memory_policy.check_tags;
+            return caller == nullptr || caller->memory_policy.check_tags();
         }
 
 #if !defined(UWVM_DISABLE_LOCAL_IMPORTED_WASIP1) && defined(UWVM_IMPORT_WASI_WASIP1)
@@ -8113,8 +8113,8 @@ namespace uwvm2::runtime::lib
 
             details::runtime_state_signature signature{};
             signature.kind = details::runtime_state_kind::full;
-            signature.memtag_execution_disabled = !::uwvm2::uwvm::wasm::storage::module_policy::global.check_tags.value_or(
-                ::uwvm2::uwvm::wasm::storage::wasm_parameter.memory_policy.check_tags);
+            signature.memtag_execution_mode = static_cast<::std::uint_least8_t>(::uwvm2::uwvm::wasm::storage::module_policy::global.memtag.value_or(
+                ::uwvm2::uwvm::wasm::storage::wasm_parameter.memory_policy.mode));
             signature.runtime_compiler = static_cast<::std::uint_least32_t>(runtime_mode::global_runtime_compiler);
             signature.runtime_mode = static_cast<::std::uint_least32_t>(runtime_mode::global_runtime_mode);
 #if defined(UWVM_RUNTIME_LLVM_JIT) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
@@ -9946,7 +9946,7 @@ namespace uwvm2::runtime::lib
             // memory layouts as inline accesses. Aliases are resolved before hashing.
             auto cache_identity{::uwvm2::utils::container::u8string_ref_uwvm{::std::addressof(llvm_jit_cache_context.cache_key)}};
             ::fast_io::io::print(cache_identity, u8"|translation|", full_materialize_strategy.policy_name,
-                u8"|adm-mte-v1|", runtime_module->memory_policy.check_tags);
+                u8"|adm-mte-v2|", static_cast<unsigned>(runtime_module->memory_policy.mode));
             auto const memory_count{runtime_module->imported_memory_vec_storage.size()+runtime_module->local_defined_memory_vec_storage.size()};
             for(::std::size_t index{}; index != memory_count; ++index)
             {
@@ -11980,7 +11980,7 @@ namespace uwvm2::runtime::lib
 # if defined(UWVM_RUNTIME_UWVM_INTERPRETER)
                 ::uwvm2::runtime::compiler::uwvm_int::optable::compile_option opt{};
                 opt.curr_wasm_id = module_id;
-                opt.execute_memtag = rec.runtime_module->memory_policy.check_tags;
+                opt.execute_memtag = rec.runtime_module->memory_policy.check_tags();
 # endif
                 // Resolve split sizing through the selected backend. A combined binary must make the same scheduling decision as the
                 // corresponding pure-backend binary rather than selecting an adapter at preprocessing time.
@@ -12162,7 +12162,7 @@ namespace uwvm2::runtime::lib
                         }
                         ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::compile_option llvm_jit_opt{};
                         llvm_jit_opt.curr_wasm_id = module_id;
-                        llvm_jit_opt.execute_memtag = rec.runtime_module->memory_policy.check_tags;
+                        llvm_jit_opt.execute_memtag = rec.runtime_module->memory_policy.check_tags();
                         llvm_jit_opt.compilation_mode = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::llvm_jit_compilation_mode::full;
 # if defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
                         llvm_jit_opt.emit_debug_safe_points = static_cast<bool>(g_runtime.debug_pause_control);
@@ -14847,7 +14847,7 @@ namespace uwvm2::runtime::lib
 
             translator::compile_option option{};
             option.curr_wasm_id = transaction->module_id;
-            option.execute_memtag = runtime_module->memory_policy.check_tags;
+            option.execute_memtag = runtime_module->memory_policy.check_tags();
             option.compilation_mode = translator::llvm_jit_compilation_mode::full;
             option.emit_debug_safe_points = true;
             option.debug_compiled_function_generation = static_cast<::std::uint64_t>(generation + 1u);

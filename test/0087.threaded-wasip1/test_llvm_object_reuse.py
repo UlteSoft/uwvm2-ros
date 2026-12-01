@@ -49,7 +49,7 @@ def main():
             for grant in ("args", "monotonic-clock", "stdio.metadata", "stdout.write", "proc-exit"):
                 command += ["--wasip1-single-grant", "main", grant]
         else:
-            command += ["--wasm-policy-global", "runtime.memtag-checks", "off"]
+            command += ["--wasm-policy-global", "runtime.memtag", "unchecked"]
         result = subprocess.run(command + ["--log-verbose", "--run", guest], capture_output=True, timeout=120)
         guest.with_suffix(".stderr").write_bytes(result.stderr)
         guest.with_suffix(".stdout").write_bytes(result.stdout)

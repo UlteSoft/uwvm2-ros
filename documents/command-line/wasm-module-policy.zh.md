@@ -59,7 +59,7 @@ DEV 函数替换、签名更新和检查点恢复按每个模块最终生效的�
 | `init.element-expressions` | 一个模块所有元素段中的表达式项总数。进程默认上限为 1,048,576；索引形式使用解析器已持有的存储。 |
 | `init.allocation-bytes` | 每个本地定义的内存或表允许申请的初始字节数，受进程 `initializer allocation-bytes` 上限约束。定义模块的策略也适用于恢复时重建的长度。 |
 | `runtime.memory-pages` | `MIN` 或 `MIN:MAX`，单位为该内存定义的 Wasm 页。页数为宿主 `size_t` 可表示的非负十进制整数，且 `MAX >= MIN`。 |
-| `runtime.memtag-checks` | `on`（默认）或 `off`。由发起访问的模块决定是否比较指针和分配标签，导入内存也遵循调用方策略。 |
+| `runtime.memtag` | `checked`（默认）维护并检查标签。`unchecked` 维护标签，跳过本模块的访存标签比较。`no` 全进程停用标签操作和存储，保留 ADM、边界检查和清零。`no` 只能通过全局策略设置，同一进程禁止另设组或模块标签策略。 |
 | `runtime.memtag-backend` | `auto`（默认）、`software`、`arm-mte`、`x86-mtt`，用于该模块定义的带标签内存。 |
 | `runtime.interpreter.loop-unwind`、`runtime.interpreter.delay-local`、`runtime.interpreter.instruction-reorder` | 用 `on` 或 `off` 控制已编入解释器的对应优化。 |
 | `runtime.interpreter.loop-unwind-max-size` | 允许展开的循环体最大 Wasm 字节数，非负十进制整数。 |
@@ -75,7 +75,7 @@ uwvm2-ros \
   --wasm-policy-group sensors parser.custom-page-sizes on \
   --wasm-policy-group sensors init.local-defined-memories 2 \
   --wasm-policy-group-add-module sensors camera \
-  --wasm-policy-single camera runtime.memtag-checks off \
+  --wasm-policy-single camera runtime.memtag unchecked \
   --wasm-policy-memory-backend camera 0 software \
   --wasm-preload-library camera.wasm camera \
   --run app.wasm
@@ -114,7 +114,7 @@ uwvm2-ros \
 
 一次带标签的读写会从原始指针取得两个值。WasmADM 用掩码清除忽略的高位，得到动态地址偏移。WasmMTE 从原始指针中所有者指定的四位提取逻辑标签，与访问覆盖的每个 16 字节粒度的分配标签比较。在同步检查和默认崩溃处置下，标签为零的指针访问分配标签为 `0xA` 的粒度，会在读写数据之前触发故障。
 
-未插桩的模块也可以把带标签的指针传给共享同一内存的另一个模块。接口须传递包含标签的完整 `i32` 或 `i64` 值。给转发模块设置 `runtime.memtag-checks off` 会保留该指针 ABI。接收模块解引用时仍使用自己的访问策略。
+未插桩的模块也可以把带标签的指针传给共享同一内存的另一个模块。接口须传递包含标签的完整 `i32` 或 `i64` 值。给转发模块设置 `runtime.memtag unchecked` 会保留该指针 ABI。接收模块解引用时仍使用自己的访问策略。
 
 在普通 4 GiB memory32 中，`0xA0001234` 表示字节偏移 `0xA0001234`。在忽略高四位的带标签 memory32 中，同一个值的标签是 `0xA`，动态偏移是 `0x1234`，动态地址域为 256 MiB。在这两种布局之间传递偏移时，接口需要明确约定它的含义。
 

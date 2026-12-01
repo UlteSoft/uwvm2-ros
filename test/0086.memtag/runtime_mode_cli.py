@@ -8,6 +8,7 @@ import shlex
 import subprocess
 
 import vm_matrix as m
+import initialization_matrix as linking
 
 
 def main():
@@ -45,9 +46,11 @@ def main():
         ("invalid-action",["--runtime-memtag-action","log"],126),
         ("missing-action",["--runtime-memtag-action"],126),
         ("obsolete-disable-checks", ["--runtime-disable-memtag"], 126),
+        ("obsolete-module-checks-key", ["--wasm-policy-global", "runtime.memtag-checks", "off"], 126),
         ("obsolete-global-backend", ["--runtime-memtag-backend", "software"], 126),
         ("obsolete-feature", ["--wasm-feature-disable-memtag-extension"], 126),
         ("invalid-backend",["--wasm-policy-global", "runtime.memtag-backend","unknown"],126),
+        ("invalid-tag-execution",["--wasm-policy-global", "runtime.memtag","unknown"],126),
         ("missing-backend",["--wasm-policy-global", "runtime.memtag-backend"],126),
         ("invalid-mode",["--runtime-memtag-mode","unknown"],126),
         ("missing-mode",["--runtime-memtag-mode"],126),
@@ -57,9 +60,9 @@ def main():
         ("removed-workers",["--runtime-memtag-workers","4"],126),
         ("removed-report",["--runtime-memtag-report","log"],126),
         ("removed-report-output",["--runtime-memtag-report-output","err"],126),
-        ("disabled-async",["--runtime-memtag-mode","async","--wasm-policy-global", "runtime.memtag-checks", "off"],0),
-        ("disabled-async-reordered",["--wasm-policy-global", "runtime.memtag-checks", "off","--runtime-memtag-mode","async"],0),
-        ("disabled-hardware",["--wasm-policy-global", "runtime.memtag-checks", "off","--wasm-policy-global", "runtime.memtag-backend","arm-mte"],127),
+        ("disabled-async",["--runtime-memtag-mode","async","--wasm-policy-global", "runtime.memtag", "unchecked"],0),
+        ("disabled-async-reordered",["--wasm-policy-global", "runtime.memtag", "unchecked","--runtime-memtag-mode","async"],0),
+        ("disabled-hardware",["--wasm-policy-global", "runtime.memtag", "unchecked","--wasm-policy-global", "runtime.memtag-backend","arm-mte"],127),
         ("offline-hardware-validation",["--mode","validation","--wasm-policy-global", "runtime.memtag-backend","arm-mte"],0),
         ("invalid-log-path",["--log-output","file",str(args.out/"absent"/"report.jsonl")],126),
     ]
@@ -69,6 +72,28 @@ def main():
             cases.append(("hardware-"+mode+"-"+action,["--wasm-policy-global", "runtime.memtag-backend","arm-mte","--runtime-memtag-mode",mode,"--runtime-memtag-action",action]+(["err"] if action=="silent-log" else []),expected))
             cases.append(("hardware-order-"+mode+"-"+action,["--runtime-memtag-action",action]+(["err"] if action=="silent-log" else [])+["--runtime-memtag-mode",mode,"--wasm-policy-global", "runtime.memtag-backend","arm-mte"],expected))
     launches = [(name, flags, expected, fixture) for name, flags, expected in cases]
+    no_tags = ["--wasm-policy-global", "runtime.memtag", "no"]
+    owner = args.out / "owner.wasm"
+    owner.write_bytes(linking.owner())
+    alias = args.out / "alias.wasm"
+    alias.write_bytes(linking.alias())
+    peer = args.out / "consumer.wasm"
+    peer.write_bytes(linking.consumer(through_alias=True, bad=True, callee=True))
+    unchecked_peer = args.out / "unchecked-consumer.wasm"
+    unchecked_peer.write_bytes(linking.consumer(through_alias=True, bad=True))
+    linked = ["--wasm-set-main-module-name", "main", "--wasm-preload-library", str(owner), "owner",
+              "--wasm-preload-library", str(alias), "alias"]
+    launches.extend([
+        ("linked-no-tags", linked + no_tags, 0, peer),
+        ("linked-no-tags-with-checked-owner", linked + no_tags + ["--wasm-policy-single", "owner", "runtime.memtag", "checked"], 126, peer),
+        ("linked-unchecked-caller-before-global-no", linked + ["--wasm-policy-single", "main", "runtime.memtag", "unchecked"] + no_tags, 126, peer),
+        ("no-is-global-only", linked + ["--wasm-policy-single", "main", "runtime.memtag", "no"], 126, peer),
+        ("no-cannot-be-a-group-setting", ["--wasm-policy-group", "guests", "runtime.memtag", "no"], 126, fixture),
+        ("one-module-cannot-join-two-groups", ["--wasm-policy-group-add-module", "one", "main",
+            "--wasm-policy-group-add-module", "two", "main"], 126, fixture),
+        ("linked-checked-owner-unchecked-importer", linked + ["--wasm-policy-group", "guests", "runtime.memtag", "checked",
+            "--wasm-policy-group-add-module", "guests", "main", "--wasm-policy-single", "main", "runtime.memtag", "unchecked"], 0, unchecked_peer),
+    ])
     for ignored in (4, 7, 8):
         for backend in ("default", "auto", "software", "arm-mte", "x86-mtt"):
             physical = args.hardware_supported and backend in ("default", "auto", "arm-mte")

@@ -65,7 +65,7 @@ def fixture(bits, generation=0, change=None):
 
 def profile(bits):
     settings = {'parser.baseline': 'wasm3', 'parser.memory64': 'on' if bits == 64 else 'off',
-                'parser.adm': 'on', 'parser.memtag': 'on', 'runtime.memtag-checks': 'on'}
+                'parser.adm': 'on', 'parser.memtag': 'on', 'runtime.memtag': 'checked'}
     return [word for key, value in settings.items() for word in ('--wasm-policy-global', key, value)]
 
 

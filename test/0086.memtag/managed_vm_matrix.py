@@ -25,8 +25,8 @@ def fixtures(wide):
         return pointer + num(length) + op(instruction)
     for shared in (False, True):
         scope = 'shared' if shared else 'private'
-        def fixture(name, code, expect=0, disabled=False):
-            return (scope + '-' + name, module(code,wide,shared=shared), expect, disabled)
+        def fixture(name, code, expect=0, tag_mode="on"):
+            return (scope + '-' + name, module(code,wide,shared=shared), expect, tag_mode)
         code = num(0) + c(91) + mem(0x36) + perform(claimz,num(0)) + save
         code += assertion(local + mem(0x28),0)
         code += local + op(0x21) + num(0) + eq + true
@@ -69,14 +69,31 @@ def fixtures(wide):
         code += local + op(0x21) + num(0) + eq + true
         code += assertion(num(0)+mem(0x28),0)
         code += assertion(perform(release,local),0,bits)
-        yield fixture('unchecked-claimz-release',code,disabled=True)
+        yield fixture('unchecked-claimz-release',code,tag_mode="unchecked")
+
+        # In off mode the high bits remain ADM metadata. No operation chooses
+        # a tag or creates an extent, and each zeroing operation still fills.
+        decorated = num((3 << (bits - (16 if wide else 4))) | 16)
+        code = assertion(op(0x20),0,bits) + assertion(op(0x23),0,bits) + assertion(op(0x24),bits,bits)
+        code += assertion(decorated+op(0x21),0,bits)
+        code += assertion(num(0)+decorated+op(0x26),-16,bits)
+        code += assertion(perform(reserve,decorated)+num(16)+op(activate), (3 << (bits - (16 if wide else 4))) | 16,bits)
+        code += perform(reserve,decorated)+drop+perform(release,decorated)+drop
+        for instruction in (0x2a,0x2c,0x2f,0x38,claimz):
+            code += decorated+c(91)+mem(0x36)
+            code += decorated+num(16)+(decorated+num(0) if instruction==0x38 else b"")+op(instruction)
+            if instruction != 0x2c:
+                code += drop
+            code += assertion(decorated+mem(0x28),0)
+        yield fixture('off-preserves-data-effects',code,tag_mode="no")
+        yield fixture('off-zero-out-of-bounds',perform(claimz,num(65520),32)+drop,121,tag_mode="no")
 
         # Two manifest globals and one managed extent share a canonical owner.
         custom_name = b'uwvm.memtag.linear.globals'
         payload = u(2) + u(2) + u(0)+u(16)+u(16) + u(0)+u(48)+u(16)
         manifest = sec(0,u(len(custom_name))+custom_name+payload)
         def static_fixture(name,code,expect):
-            return (scope+'-'+name,module(code,wide,shared=shared)+manifest,expect,False)
+            return (scope+'-'+name,module(code,wide,shared=shared)+manifest,expect,"on")
         color = lambda offset: num(offset)+op(0x27)+op(0x21)
         code = color(16) + color(48) + eq + true
         code += perform(claim,num(32)) + save
@@ -88,7 +105,7 @@ def fixtures(wide):
         yield static_fixture('manifest-raw-overwrite',num(16)+num(16)+op(0x2b),122)
 
 
-def threaded_fixture(reject):
+def threaded_fixture(reject, full_off=False):
     """A preloaded memory owner is shared by the main VM thread and its Wasm child."""
     # The child reserves/claims a distinct interval, publishes a pointer using a
     # seq-cst atomic, and exits. Completion is finite, including a failed spawn.
@@ -109,7 +126,11 @@ def threaded_fixture(reject):
     main.eq(c(4096)+b'\xfe\x10\x02\x00',1)
     # Compare independently obtained logical tags. Release must go through the
     # same directory the child used when accessing the imported memory.
-    main.add(b'\x20\x00'+op(0x21)+c(4112)+b'\xfe\x10\x02\x00'+op(0x21)+b'\x46\x04\x40\x00\x0b')
+    if full_off:
+        main.eq(b'\x20\x00'+op(0x21),0)
+        main.eq(c(4112)+b'\xfe\x10\x02\x00',16)
+    else:
+        main.add(b'\x20\x00'+op(0x21)+c(4112)+b'\xfe\x10\x02\x00'+op(0x21)+b'\x46\x04\x40\x00\x0b')
     main.eq(c(4112)+b'\xfe\x10\x02\x00'+c(16)+op(0x44),16)
     main.eq(b'\x20\x00'+c(16)+op(0x44),0)
     child = Program()
@@ -134,7 +155,7 @@ def main():
     with vm.open('rb') as f:
         report = {'vm_sha256':hashlib.file_digest(f,'sha256').hexdigest(),'rows':[]}
     for wide in (False,True):
-        for label,wasm,expected,disabled in fixtures(wide):
+        for label,wasm,expected,tag_mode in fixtures(wide):
             name = ('memory64-' if wide else 'memory32-') + label
             path = out / (name+'.wasm')
             path.write_bytes(wasm)
@@ -143,8 +164,8 @@ def main():
                            '--wasm-policy-global', 'parser.threads', 'on','--wasm-set-start-func','0']
                 if engine=='aot':
                     command += ['--runtime-llvm-jit-cache-path','disable','--runtime-compile-threads','0']
-                if disabled:
-                    command += ['--wasm-policy-global', 'runtime.memtag-checks', 'off']
+                if tag_mode != "on":
+                    command += ['--wasm-policy-global', 'runtime.memtag', tag_mode]
                 else:
                     command += ['--wasm-policy-global', 'runtime.memtag-backend','software','--runtime-memtag-mode','sync',
                                 '--runtime-memtag-action','crash']
@@ -152,17 +173,18 @@ def main():
                 result = subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90)
                 output = result.stdout.decode(errors='replace')
                 (out / (name+'-'+engine+'.log')).write_text(output)
-                ok = result.returncode==0 if expected==0 else fault_matches(result.returncode,output,expected,
-                    "memory tag mismatch" if label.endswith("-access") else "managed memory allocation rejected")
+                reason = ("out of bounds" if expected==121 else
+                          "memory tag mismatch" if label.endswith("-access") else "managed memory allocation rejected")
+                ok = result.returncode==0 if expected==0 else fault_matches(result.returncode,output,expected,reason)
                 report['rows'].append({'name':name,'engine':engine,'command':command,'expected_exit':expected,
                                        'actual_exit':result.returncode,'passed':ok,'guest_sha256':hashlib.sha256(wasm).hexdigest()})
                 (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
                 print(name,engine,result.returncode,ok,flush=True)
     owner = out/'thread-owner.wasm'
     owner.write_bytes(b'\0asm\x01\0\0\0'+sec(5,u(1)+memory_limits(shared=True))+sec(7,b'\x01\x06memory\x02\x00'))
-    for reject in (False,True):
-        name = 'threaded-child-' + ('reject-release' if reject else 'shared-owner')
-        guest = threaded_fixture(reject)
+    for suffix,reject,full_off in (('shared-owner',False,False),('reject-release',True,False),('off',False,True)):
+        name = 'threaded-child-' + suffix
+        guest = threaded_fixture(reject,full_off)
         path = out/(name+'.wasm')
         path.write_bytes(guest)
         for engine in ('int','aot'):
@@ -174,6 +196,8 @@ def main():
                        '--wasithread-single-interface','main','thread-spawn','allow']
             if engine=='aot':
                 command += ['--runtime-llvm-jit-cache-path','disable','--wasm-policy-global', 'runtime.llvm.policy','debug']
+            if full_off:
+                command += ['--wasm-policy-global', 'runtime.memtag', 'no']
             command += ['--run',str(path)]
             result = subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=40)
             output = result.stdout.decode(errors='replace')

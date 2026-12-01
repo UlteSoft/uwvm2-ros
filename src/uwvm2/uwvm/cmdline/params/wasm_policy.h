@@ -70,7 +70,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::cmdline::params
     }
 
     inline constexpr ::uwvm2::utils::cmdline::parameter wasm_policy_global{
-        .name{u8"--wasm-policy-global"}, .describe{u8"Set a default Wasm parser, initializer or runtime policy before loading any module."},
+        .name{u8"--wasm-policy-global"},
+        .describe{u8"Set a default Wasm module policy before loading modules. Set runtime.memtag to checked, unchecked or no. Only the global scope allows no."},
         .usage{u8"<key> <value>"}, .handle = &details::wasm_policy_callback<details::policy_action::global>,
         .cate = ::uwvm2::utils::cmdline::categorization::wasm};
     inline constexpr ::uwvm2::utils::cmdline::parameter wasm_policy_group{

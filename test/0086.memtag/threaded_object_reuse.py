@@ -66,7 +66,7 @@ def main():
                    '--debug-fault-action', 'exit', '--log-color', 'disable', '--log-verbose']
         for policy, value in [('parser.baseline', 'wasm3'), ('parser.threads', 'on'), ('parser.memory64', 'on'),
                               ('parser.adm', 'on'), ('parser.memtag', 'on'), ('runtime.llvm.policy', 'balanced'),
-                              ('runtime.memtag-backend', 'software'), ('runtime.memtag-checks', 'on' if checks else 'off')]:
+                              ('runtime.memtag-backend', 'software'), ('runtime.memtag', 'checked' if checks else 'unchecked')]:
             command += ['--wasm-policy-global', policy, value]
         command += ['--wasi-threads', '3', '4', '1048576', '16777216', '67108864', '131072',
                     '--wasm-set-main-module-name', 'main', '--wasip1-single-create', 'main', '--wasip1-single-enable', 'main',

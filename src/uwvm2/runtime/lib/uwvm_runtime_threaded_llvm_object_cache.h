@@ -125,7 +125,8 @@
             if(!record || !record->memory_type_ptr || &record->memory!=memory ||
                module_->imported_memory_vec_storage.index_unchecked(0u).target.defined_ptr!=record ||
                !memory64(*memory) || !::uwvm2::runtime::wasm_threads::is_shared(*memory) ||
-               mt::is_tagged_memory(*record->memory_type_ptr)!=shadow.enabled() || mt::is_tagged_memory(imported)!=shadow.enabled() ||
+               record->stores_memory_tags()!=shadow.enabled() ||
+               (mt::is_tagged_memory(imported) && module_->memory_policy.maintain_tags())!=shadow.enabled() ||
                adm::ignored_bits(*record->memory_type_ptr)!=16u || adm::ignored_bits(imported)!=16u)return false;
             auto const info=emit::resolve_runtime_memory_access_info(*module_,0u);
             if(!shadow.shared() || shadow.hardware_selected() || shadow.width()!=mt::address_width::i64 ||

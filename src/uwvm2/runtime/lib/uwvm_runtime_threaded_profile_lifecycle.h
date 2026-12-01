@@ -564,7 +564,11 @@
                     for(::std::size_t i{};i<memories;++i)
                     {
                         if(::uwvm2::extension::memtag::is_tagged_memory(st::runtime_memory_type(*parent,i)))
-                        { number(parent->memory_policy.check_tags);break; }
+                        {
+                            auto const policy{parent->memory_policy};
+                            number(policy.maintain_tags() ? static_cast<unsigned>(policy.check_tags()) : 2u);
+                            break;
+                        }
                     }
                     number(parent->local_defined_global_vec_storage.size());
                     for(auto const& value:parent->local_defined_global_vec_storage)

@@ -94,15 +94,15 @@ def main():
     for row, expected in region_cases(out):
         module, owner, peer = (row[key] for key in ('file', 'owner', 'peer'))
         label = row['name'].removeprefix('spawn-region-')
-        caller_checks = 'on' if row['enabled'] else 'off'
-        peer_checks = 'on' if row['checked_peer'] else 'off'
+        caller_checks = 'checked' if row['enabled'] else 'unchecked'
+        peer_checks = 'checked' if row['checked_peer'] else 'unchecked'
         cmd = [str(args.vm.resolve()), '-Raot', '-Rct', '0', '-Rllvm-cache-path', 'disable',
                '--log-verbose', '--log-color', 'disable', '--debug-fault-action', 'exit']
         for key, value in [('parser.baseline', 'wasm3'), ('parser.threads', 'on'), ('parser.memory64', 'on'),
                            ('parser.adm', 'on'), ('parser.memtag', 'on'), ('runtime.llvm.policy', 'balanced'),
-                           ('runtime.memtag-backend', 'software'), ('runtime.memtag-checks', caller_checks)]:
+                           ('runtime.memtag-backend', 'software'), ('runtime.memtag', caller_checks)]:
             cmd.extend(['--wasm-policy-global', key, value])
-        cmd += ['--wasm-policy-single', 'peer', 'runtime.memtag-checks', peer_checks,
+        cmd += ['--wasm-policy-single', 'peer', 'runtime.memtag', peer_checks,
                 '--wasi-threads', '3', '4', '1048576', '16777216', '67108864', '131072',
                 '--wasm-set-main-module-name', 'main', '--wasip1-single-create', 'main', '--wasip1-single-enable', 'main',
                 '--wasip1-single-interface', 'main', 'proc_exit', 'allow', '--wasip1-single-grant', 'main', 'proc-exit',

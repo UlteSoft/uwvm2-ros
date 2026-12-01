@@ -6930,6 +6930,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                     rec.memory_type_ptr = ::std::addressof(memory_type);
                     rec.memory.custom_page_size_log2 = ::uwvm2::extension::adm::page_shift(memory_type);
                     rec.effective_limits = effective_limits;
+                    rec.maintain_tags = out.memory_policy.maintain_tags();
                     rec.backend = ::uwvm2::uwvm::wasm::storage::module_policy::resolve_backend(
                         world.current_module(), memory_idx, out.memory_policy.backend);
 
@@ -6956,7 +6957,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                         {
                             initialize_native_memory(rec.memory, rec.effective_limits, out.imported_memory_vec_storage.size() + memory_idx,
                                                      wasm_memory_is_shared(memory_type), wasm_memory_is_address64(memory_type));
-                            if(!configure_owner_addressing(rec, world.current_module(), out.memory_policy.check_tags)) { exit_invalid_runtime_configuration(); }
+                            if(!configure_owner_addressing(rec, world.current_module(), out.memory_policy.check_tags())) { exit_invalid_runtime_configuration(); }
                             report_mmap_owner(rec.memory, memory_type.limits, world.current_module(), memory_idx);
                         }
                     }

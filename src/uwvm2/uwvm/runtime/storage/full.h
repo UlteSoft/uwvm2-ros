@@ -694,7 +694,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::full
             {
                 auto const member=bound_initialized_module_id(&module);
                 if(!actual_validated_file(member,epoch,&module) ||
-                   module.memory_policy.check_tags!=main_module_->memory_policy.check_tags)return false;
+                   module.memory_policy.mode!=main_module_->memory_policy.mode)return false;
                 for(auto const& local:module.local_defined_memory_vec_storage)
                 {
                     auto const& shadow=local.memory.memtag_shadow;

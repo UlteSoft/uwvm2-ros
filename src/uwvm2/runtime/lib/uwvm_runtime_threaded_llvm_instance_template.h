@@ -54,7 +54,7 @@
                 auto const* file=world_->file(i);auto const* peer=world_->module(i);
                 if(!original || !file || !peer || !world_->feature_parameter(i) || peer->module_name!=file->module_name)return false;
                 word(world_->source_module_id(i));word(address(original));word(address(file));word(address(world_->feature_parameter(i)));
-                word(world_->initialization_module_at(i));word(static_cast<unsigned>(peer->memory_policy.backend));word(peer->memory_policy.check_tags);
+                word(world_->initialization_module_at(i));word(static_cast<unsigned>(peer->memory_policy.backend));word(static_cast<unsigned>(peer->memory_policy.mode));
                 string(emit::get_llvm_string_ref(peer->module_name));
                 auto policy=[&](auto choice){word(choice?1u+static_cast<unsigned>(*choice):0u);};
                 policy(peer->translation.llvm_policy);policy(peer->translation.llvm_full_policy);

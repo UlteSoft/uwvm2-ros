@@ -46,11 +46,17 @@ the encoded page limits. The MTE flag `0x20` requests tag storage. Custom page
 sizes use flag `0x08` and append a u32 LEB page-size exponent after the limits.
 [Address masking and linear memory reservations](adm-memory-reservation.md)
 
-`--wasm-policy-global runtime.memtag-checks off` changes the default for ordinary access comparisons.
-The accessing module can override it with `runtime.memtag-checks on|off`.
-Both settings retain address masking, bounds, explicit tag operations, zeroing
-and global tag initialization. The defining module selects the backend when
-its memory is initialized. Imports refer to that same owner and tag directory.
+`runtime.memtag checked` is the default. `runtime.memtag unchecked` skips ordinary
+access comparisons in the accessing module and retains explicit tag operations
+and global tagging. Both modes can share a software tag owner. With
+`runtime.memtag no`, a declared MTE memory has no shadow or allocation tags.
+Status, tag width and extraction return zero. The start bit query returns the
+address width. Tag-only pointer operations return the input pointer.
+Subtraction uses ADM offsets, and zeroing operations
+perform a bounded data fill. All modes retain the declared ADM domain.
+`no` is a process-wide choice. The command line rejects it alongside any
+explicit group or single-module tag mode. Each imported memory keeps the
+mode of its final owner after alias resolution.
 [Module policy keys and precedence](../command-line/wasm-module-policy.md)
 
 ## Fault timing and reporting
@@ -347,7 +353,7 @@ release preserve the bytes. A successful `claimz` initializes them to zero.
 Tag-writing operations reject overlaps with a registered extent and conflicting
 colors on a registered neighbor.
 
-Turning ordinary access comparisons off preserves the five managed operations,
+`runtime.memtag unchecked` preserves the five managed operations,
 their overlap and ownership rules, and their initialization effects. A full
 checkpoint records each tagged owner's shadow, active allocations, reservations
 and permanent global ranges. Restore binds this state to the same memory layout
@@ -732,7 +738,7 @@ cannot substitute for native measurements of this implementation.
 | --- | --- | --- |
 | `--wasm-policy-global parser.adm off` | Reject ADM memory declarations. | Extension accepted |
 | `--wasm-policy-global parser.memtag off` | Reject WasmMTE declarations, instructions and global metadata. | Extension accepted |
-| `--wasm-policy-global runtime.memtag-checks off` | Default ordinary access comparisons to off. | Comparisons enabled |
+| `--wasm-policy-global runtime.memtag checked\|unchecked\|no` | Check and maintain tags, skip local comparisons, or disable tags entirely. | `checked` |
 | `--runtime-memtag-mode` | `sync`, `async` | `sync` |
 | `--runtime-memtag-action` | `crash`, or `silent-log` with mandatory `out`, `err`, or `path <PATH>` | `crash` |
 | `--wasm-policy-global runtime.memtag-backend` | `auto`, `software`, `arm-mte`, `x86-mtt` | `auto` |

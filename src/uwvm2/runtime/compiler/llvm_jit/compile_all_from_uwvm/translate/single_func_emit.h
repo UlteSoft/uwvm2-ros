@@ -14988,8 +14988,24 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
             namespace mt=::uwvm2::extension::memtag;
             if(!ensure_selected_memory_access_info() || selected_memory_access_info.memory_p==nullptr) { return false; }
             auto const& shadow{selected_memory_access_info.memory_p->memtag_shadow};
-            if(!shadow.enabled() || shadow.width()!=(address_type->getBitWidth()==64u ? mt::address_width::i64 : mt::address_width::i32))
+            if(shadow.width()!=(address_type->getBitWidth()==64u ? mt::address_width::i64 : mt::address_width::i32))
             { return false; }
+            if(!shadow.enabled())
+            {
+                if(state.execute_memtag) { return false; }
+                auto const lowered{emit_disabled_memtag_ir(ir_builder, descriptor->operation, address_type,
+                    ::std::span<::llvm::Value* const>{arguments.data(),descriptor->operand_count},
+                    [&](::llvm::Value* destination, ::llvm::Value* length) noexcept
+                    {
+                        push_operand(address_kind,destination);
+                        push_operand(runtime_operand_stack_value_type::i32,ir_builder.getInt32(0u));
+                        push_operand(address_kind,length);
+                        return emit_memory_fill_call();
+                    }, shadow.address_mask())};
+                if(!lowered.valid) { return false; }
+                if(descriptor->result_count) { push_operand(address_kind,lowered.value); }
+                return true;
+            }
             auto const lowered{emit_enabled_memtag_ir(ir_builder,static_cast<mt::opcode>(subopcode),address_type,
                 ::std::span<::llvm::Value* const>{arguments.data(),descriptor->operand_count},
                 [&](mt::opcode operation,::std::span<::llvm::Value* const> operands) noexcept -> enabled_memtag_ir_result

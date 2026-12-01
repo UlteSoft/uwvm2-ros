@@ -379,7 +379,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::memtag
         auto apply = [&](::std::span<::std::byte> data) noexcept
         {
             return mt::execute_operation<false,Address,Shared>(descriptor.operation,arguments,data,
-                mt::shadow_view<Address,Shared>{nullptr,0u,0u},[]() noexcept { return 0u; });
+                mt::shadow_view<Address,Shared>{nullptr,0u,0u},[]() noexcept { return 0u; },
+                static_cast<Address>(memory.memtag_shadow.address_mask()));
         };
         return {.operation = descriptor.zeroes_memory ? details::with_snapshot(memory,apply) : apply({})};
     }

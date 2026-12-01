@@ -19,7 +19,7 @@
             auto* e=active_;
             if(!e || e!=state || e->child!=child || stopped(*e) ||
                child->memories_.size()!=1u || slot!=&child->memories_[0] || *slot!=memory ||
-               mt::access_checks_enabled!=child->module_->memory_policy.check_tags ||
+               mt::access_checks_enabled!=child->module_->memory_policy.check_tags() ||
                mt::logging_requested() || mt::asynchronous_requested() || mt::hardware_checked_access_requested())return 0u;
             auto* gate=memory->memtag_shadow.shared_tag_gate_;
             if(!gate || e->scalar_gate)return 0u;
@@ -513,7 +513,7 @@
                     b.CreateStore(acquire_scalar_length(b,r.length),r.committed_prefix);
                 }
                 r.base=b.CreateLoad(ptr,field(r.owner,layout.base));
-                if(module_->memory_policy.check_tags)
+                if(module_->memory_policy.check_tags())
                 {
                     auto const& shadow=memories_[0]->memtag_shadow;
                     r.tags=b.CreateLoad(ptr,field(r.owner,address(&shadow.data_)-address(memories_[0])));
