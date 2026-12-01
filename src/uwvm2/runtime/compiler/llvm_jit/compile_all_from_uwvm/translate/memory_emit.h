@@ -840,16 +840,15 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
     if(module.imported_memory_vec_storage.size() + module.local_defined_memory_vec_storage.size() == 1u &&
        state.checkpoint_plan == nullptr && state.pending_numeric_plan == nullptr && state.debug_native_provenance == nullptr)
     {
-        if(state.shared_memtag_reader == nullptr)
+        if(state.shared_memtag_reader_length == nullptr)
         {
             auto& entry{origin->getParent()->getEntryBlock()};
             ::llvm::IRBuilder<> prologue{&entry,entry.getFirstInsertionPt()};
-            state.shared_memtag_reader = prologue.CreateAlloca(b.getInt1Ty(),nullptr,"memtag.reader");
-            state.shared_memtag_length = prologue.CreateAlloca(length->getType(),nullptr,"memtag.reader.length");
-            prologue.CreateStore(b.getFalse(),state.shared_memtag_reader);
+            state.shared_memtag_reader_length = prologue.CreateAlloca(length->getType(),nullptr,"memtag.reader.length");
+            prologue.CreateStore(::llvm::Constant::getNullValue(length->getType()),state.shared_memtag_reader_length);
             state.shared_memtag_gate = gate;
         }
-        if(state.shared_memtag_gate == gate) { reader = state.shared_memtag_reader; }
+        if(state.shared_memtag_gate == gate) { reader = state.shared_memtag_reader_length; }
     }
 
     auto block = [&](char const* name) noexcept
@@ -882,16 +881,15 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
     auto* const end{b.CreateAdd(offset,b.getInt64(bytes))};
     if(reader)
     {
-        auto* const lease{block("memtag.shared.lease")};
-        b.CreateCondBr(b.CreateLoad(b.getInt1Ty(),reader),lease,admission,likely);
-        b.SetInsertPoint(lease);
-        // A registered reader excludes tag writers already. Back-edge
-        // polls and releases at calls/exits give waiting writers progress.
-        // Its earlier acquire of the grow-only length proves a lower bound.
-        // For addresses outside that prefix, release and repeat the live
-        // check on the original bridge, which can see newly grown pages.
-        auto* const committed{b.CreateLoad(length->getType(),state.shared_memtag_length)};
-        mark(b.CreateCondBr(b.CreateICmpULE(end,committed),acquired,slow,likely));
+        auto* const outside{block("memtag.shared.outside_prefix")};
+        // A successful lease covers a nonempty span, so its acquired
+        // length is nonzero. One comparison proves both the existing lease
+        // and coverage. A held reader outside this prefix releases before
+        // the bridge checks the live length and sees any newly grown pages.
+        auto* const committed{b.CreateLoad(length->getType(),reader)};
+        b.CreateCondBr(b.CreateICmpULE(end,committed),acquired,outside,likely);
+        b.SetInsertPoint(outside);
+        b.CreateCondBr(b.CreateIsNull(committed),admission,slow);
         ::llvm::cast<::llvm::Instruction>(length)->moveBefore(*admission,admission->end());
     }
     else { b.CreateBr(admission); }
@@ -911,8 +909,7 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
     if(reader)
     {
         b.SetInsertPoint(acquire_now);
-        b.CreateStore(length,state.shared_memtag_length);
-        b.CreateStore(b.getTrue(),reader);
+        b.CreateStore(length,reader);
         mark(b.CreateBr(acquired));
     }
 

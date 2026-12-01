@@ -33,7 +33,8 @@ inline constexpr char shared_memtag_access_metadata[]{"uwvm.memtag.access"};
 inline void finish_llvm_jit_shared_memtag_lease(runtime_local_func_llvm_jit_emit_state_t& state) noexcept
 {
     namespace locks = ::uwvm2::utils::mutex;
-    auto* const reader{state.shared_memtag_reader};
+    auto* const reader{state.shared_memtag_reader_length};
+    auto* const length_type{reader->getAllocatedType()};
     auto* const gate{state.shared_memtag_gate};
     enum class lease_flow : unsigned char { unchanged, released, acquired };
     struct block_flow
@@ -46,8 +47,8 @@ inline void finish_llvm_jit_shared_memtag_lease(runtime_local_func_llvm_jit_emit
     {
         if(auto* const store{::llvm::dyn_cast<::llvm::StoreInst>(&instruction)}; store && store->getPointerOperand() == reader)
         {
-            return ::llvm::cast<::llvm::ConstantInt>(store->getValueOperand())->isOne() ?
-                lease_flow::acquired : lease_flow::released;
+            auto* const committed{::llvm::dyn_cast<::llvm::ConstantInt>(store->getValueOperand())};
+            return committed && committed->isZero() ? lease_flow::released : lease_flow::acquired;
         }
         if(!admitted && !instruction.getMetadata(shared_memtag_access_metadata) &&
            is_llvm_jit_shared_memtag_lease_boundary(instruction))
@@ -125,7 +126,7 @@ inline void finish_llvm_jit_shared_memtag_lease(runtime_local_func_llvm_jit_emit
         origin->getTerminator()->eraseFromParent();
         auto* const release{::llvm::BasicBlock::Create(at->getContext(), "memtag.lease.release", origin->getParent(), next)};
         ::llvm::IRBuilder<> builder{origin};
-        ::llvm::Value* held{builder.CreateLoad(builder.getInt1Ty(), reader)};
+        ::llvm::Value* held{builder.CreateIsNotNull(builder.CreateLoad(length_type, reader))};
         if(point.writer_pending_only)
         {
             auto* const bits{load_llvm_jit_shared_memtag_gate(builder, gate)};
@@ -136,7 +137,7 @@ inline void finish_llvm_jit_shared_memtag_lease(runtime_local_func_llvm_jit_emit
         builder.SetInsertPoint(release);
         builder.CreateAtomicRMW(::llvm::AtomicRMWInst::Sub, gate, builder.getInt32(locks::rwlock_reader_mask()),
             ::llvm::Align{alignof(::std::atomic_uint)}, ::llvm::AtomicOrdering::Release);
-        builder.CreateStore(builder.getFalse(), reader);
+        builder.CreateStore(::llvm::Constant::getNullValue(length_type), reader);
         builder.CreateBr(next);
     }
 }

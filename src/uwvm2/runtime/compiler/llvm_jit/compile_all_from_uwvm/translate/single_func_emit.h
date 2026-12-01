@@ -7344,8 +7344,7 @@ struct runtime_local_func_llvm_jit_emit_state_t
     bool verify_llvm_jit_ir{default_verify_llvm_jit_ir};
     bool execute_memtag{true};
 #if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
-    ::llvm::AllocaInst* shared_memtag_reader{};
-    ::llvm::AllocaInst* shared_memtag_length{};
+    ::llvm::AllocaInst* shared_memtag_reader_length{};
     ::llvm::Value* shared_memtag_gate{};
 #endif
 
@@ -9183,7 +9182,7 @@ namespace sealed_compact_codegen {
     if(!state.emit_debug_safe_points && state.debug_native_provenance == nullptr && !state.emit_call_stack_frames)
     { coalesce_runtime_llvm_jit_generic_trap_blocks(*state.llvm_function); }
 #if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
-    if(state.shared_memtag_reader != nullptr) { finish_llvm_jit_shared_memtag_lease(state); }
+    if(state.shared_memtag_reader_length != nullptr) { finish_llvm_jit_shared_memtag_lease(state); }
 #endif
     if(!verify_llvm_jit_function(*state.llvm_function, state.verify_llvm_jit_ir)) [[unlikely]] { return false; }
     if(state.debug_native_provenance != nullptr)
