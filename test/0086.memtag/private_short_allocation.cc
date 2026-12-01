@@ -374,8 +374,15 @@ static void indexed_collisions()
         ++neighbors;
     }));
     CHECK(neighbors==1u);
-    CHECK(directory.add_permanent(first+8u,first+8u,5u));
-    CHECK(!directory.visit_indexed_window<5u>(first+4u,first+4u,[](mt::allocation_extent const&) noexcept {}));
+
+    mt::managed_allocations restored;
+    restored.take(directory);
+    auto ignore=[](mt::allocation_extent const&) noexcept {};
+    CHECK(restored.visit_indexed_window<5u>(first+4u,first+4u,ignore));
+    CHECK(restored.add_permanent(first+8u,first+8u,5u));
+    CHECK(!restored.visit_indexed_window<5u>(first+4u,first+4u,ignore));
+    CHECK(restored.remove_permanent(first+8u,first+8u,5u));
+    CHECK(restored.visit_indexed_window<5u>(first+4u,first+4u,ignore));
 }
 
 #endif

@@ -28,6 +28,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         };
         node* root_{};
         ::std::uint64_t tree_first_{UINT64_MAX}, tree_last_{};
+        ::std::uint64_t tree_gap_first_{UINT64_MAX}, tree_gap_last_{};
 
         // Short private lifetimes frequently reuse a small set of address pages.
         // A set bit identifies the sole extent beginning at that granule. Every
@@ -249,18 +250,21 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         }
         [[nodiscard]] bool tree_may_intersect(::std::uint64_t first, ::std::uint64_t last) const noexcept
         { return first <= tree_last_ && tree_first_ <= last; }
-        // Tree bounds include the gaps between extents. A distant allocation
-        // on either side of a stack frame must not exclude the indexed path.
-        [[nodiscard]] bool tree_intersects(::std::uint64_t first, ::std::uint64_t last) const noexcept
+        // Remember the interval between adjacent tree extents. Repeated stack
+        // claims in that interval need no tree traversal under the same lease.
+        [[nodiscard]] bool tree_intersects(::std::uint64_t first, ::std::uint64_t last) noexcept
         {
-            if(!tree_may_intersect(first,last)) { return false; }
+            if((tree_gap_first_ <= first && last <= tree_gap_last_) || !tree_may_intersect(first,last)) { return false; }
+            ::std::uint64_t low{}, high{UINT64_MAX};
             for(auto* item=root_; item;)
             {
                 auto const& value{item->value};
-                if(value.first > last) { item=item->child[0]; }
-                else if(value.last < first) { item=item->child[1]; }
+                if(value.first > last) { high=value.first-1u; item=item->child[0]; }
+                else if(value.last < first) { low=value.last+1u; item=item->child[1]; }
                 else { return true; }
             }
+            tree_gap_first_=low;
+            tree_gap_last_=high;
             return false;
         }
         template<typename Visitor>
@@ -281,6 +285,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             if(recent_page_) { clear_pages(); }
             tree_first_=UINT64_MAX;
             tree_last_=0;
+            tree_gap_first_=UINT64_MAX;
+            tree_gap_last_=0;
         }
         constexpr void take(managed_allocations& other) noexcept
         {
@@ -289,6 +295,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             recent_page_=::std::exchange(other.recent_page_,nullptr);
             tree_first_=::std::exchange(other.tree_first_,UINT64_MAX);
             tree_last_=::std::exchange(other.tree_last_,0);
+            tree_gap_first_=::std::exchange(other.tree_gap_first_,UINT64_MAX);
+            tree_gap_last_=::std::exchange(other.tree_gap_last_,0);
         }
         [[nodiscard]] bool empty() const noexcept { return !root_ && !recent_page_; }
 
@@ -340,7 +348,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         // either adjacent page. A tree interval can contain cross-page objects
         // or permanent globals, so it disqualifies the whole expanded window.
         template<unsigned Neighbors = 0u, typename Visitor>
-        [[gnu::always_inline]] insertion_page visit_indexed_window(::std::uint64_t first, ::std::uint64_t last, Visitor&& visitor) const noexcept
+        [[gnu::always_inline]] insertion_page visit_indexed_window(::std::uint64_t first, ::std::uint64_t last, Visitor&& visitor) noexcept
         {
             static_assert(Neighbors < page_granules);
             auto const number{first/page_granules};
@@ -422,6 +430,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             root_=insert(root_,item);
             if(value.first < tree_first_) { tree_first_=value.first; }
             if(tree_last_ < value.last) { tree_last_=value.last; }
+            if(value.first <= tree_gap_last_ && tree_gap_first_ <= value.last)
+            {
+                tree_gap_first_=UINT64_MAX;
+                tree_gap_last_=0;
+            }
             return true;
         }
         // The caller proved that value fits the borrowed page and is disjoint,

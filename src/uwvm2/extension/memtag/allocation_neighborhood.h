@@ -56,10 +56,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
     /// owner snapshot in which the reservation or allocation will be published.
     class allocation_neighborhood
     {
+        static constexpr unsigned full_palette{0xfffeu};
         // Only the low sixteen bits may be set. A native integer lets the
         // inner directory scan clear one indexed bit without rotating a
         // sixteen-bit constant and widening the result on each visit.
-        unsigned available_{0xfffeu};
+        unsigned available_{full_palette};
 
         // Two independent four-bit colors per entry.
         static constexpr auto pair_exclusions_ = []() constexpr noexcept
@@ -154,10 +155,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             if constexpr(Left == 5u && Right == 5u)
             {
                 auto const a{first_four(left)}, b{first_four(right)};
+                auto const left_tail{left[4]}, right_tail{right[4]};
+                if((a | b | left_tail | right_tail) == 0u) { return; }
                 // Zero is already forbidden. When one side is clear the OR
                 // contains every color from both sides without further lookups.
                 excluded=(a && b ? four_exclusions(a) | four_exclusions(b) : four_exclusions(a|b)) |
-                    pair_exclusions(left[4],right[4]);
+                    pair_exclusions(left_tail,right_tail);
             }
             else
             {
@@ -198,6 +201,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         // returns across both the CPU dispatch and the target-specific leaf.
         [[nodiscard]] static constexpr unsigned draw(unsigned mask, ::std::uint16_t entropy) noexcept
         {
+            if(mask == full_palette)
+            {
+                // A contiguous palette needs only the existing uniform rank.
+                unsigned rank{};
+                return choose_rank(entropy,15u,rank) == tag_selection::selected ? rank+1u : retry_draw;
+            }
 #if defined(__linux__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && __STDC_HOSTED__
             if !consteval
             {
