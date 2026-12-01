@@ -374,8 +374,18 @@ static void indexed_collisions()
         CHECK(value.first == (covered++ == 0u ? first-3u : first));
     }));
     CHECK(covered==2u);
+    auto const check_colors=[&](std::uint8_t first_color) noexcept
+    {
+        CHECK(directory.visit_indexed_colors<5u>(first+4u,first+4u,[&](auto left,auto right) noexcept
+        {
+            CHECK(left[0]==first_color && left[1]==6u && left[2]==0u && left[3]==0u && left[4]==0u);
+            CHECK(std::all_of(right.begin(),right.end(),[](auto color) noexcept { return color==0u; }));
+        }));
+    };
+    check_colors(5u);
     directory.remove(directory.locate(first-3u,first-1u));
     CHECK(directory.add_private({first-3u,first-3u,5u,0u,false,false}));
+    check_colors(0u);
     unsigned neighbors{};
     CHECK(directory.visit_indexed_window<5u>(first+4u,first+4u,[&](mt::allocation_extent const& value) noexcept
     {

@@ -3,10 +3,12 @@
 #pragma once
 #include <uwvm2/utils/allocator/resource_limit.h>
 #ifndef UWVM_MODULE
+# include <algorithm>
 # include <bit>
 # include <cstddef>
 # include <cstdint>
 # include <new>
+# include <span>
 # include <utility>
 # include "instruction.h"
 #endif
@@ -49,6 +51,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             page* next{};
             page* bucket_next{};
             index* table{};
+            ::std::uint8_t issued_colors[page_granules]{};
             record_slot records[page_granules];
         };
         struct index
@@ -367,6 +370,25 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             { visit_page_slice(lookup_page(hi/page_granules),lo,0u,end,visitor); }
             return insertion_page{entry};
         }
+        // Every issued color, including a pending reservation, is represented
+        // here for the complete range. The shadow and directory can be sampled
+        // independently without walking the same page's extent records twice.
+        template<unsigned Neighbors, typename Visitor>
+        [[nodiscard,gnu::always_inline]] insertion_page visit_indexed_colors(::std::uint64_t first, ::std::uint64_t last,
+                                                                              Visitor&& visitor) noexcept
+        {
+            static_assert(Neighbors > 0u && Neighbors * 2u < page_granules);
+            auto const start{static_cast<unsigned>(first % page_granules)};
+            auto const end{static_cast<unsigned>(last % page_granules)};
+            auto const number{first/page_granules};
+            if(start < Neighbors || end >= page_granules-Neighbors || last/page_granules != number ||
+               tree_intersects(first-Neighbors,last+Neighbors)) { return insertion_page{nullptr}; }
+            auto* const entry{lookup_page(number)};
+            if(!entry || starts_in_page(*entry,first,start,end)) { return insertion_page{nullptr}; }
+            using colors = ::std::span<::std::uint8_t const,Neighbors>;
+            visitor(colors{entry->issued_colors+start-Neighbors,Neighbors}, colors{entry->issued_colors+end+1u,Neighbors});
+            return insertion_page{entry};
+        }
         template<typename Visitor>
         insertion_page visit_near(::std::uint64_t first,::std::uint64_t last,Visitor&& visitor) const noexcept
         {
@@ -448,6 +470,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto const start{::std::uint64_t{1} << bit};
             entry->starts |= start;
             if(value.first != value.last) { entry->range_starts |= start; }
+            ::std::fill_n(entry->issued_colors+bit, static_cast<unsigned>(value.last-value.first+1u), value.tag);
             recent_page_=entry;
         }
         [[nodiscard,gnu::always_inline]] bool add_private(extent value, insertion_page hint=insertion_page{nullptr}) noexcept
@@ -491,6 +514,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 auto const remaining{~(::std::uint64_t{1} << (first % page_granules))};
                 entry->starts &= remaining;
                 if(first != found.item_->last) { entry->range_starts &= remaining; }
+                ::std::fill_n(entry->issued_colors+first%page_granules, static_cast<unsigned>(found.item_->last-first+1u), 0u);
                 if(!entry->starts) { close_page(entry); }
                 return;
             }
