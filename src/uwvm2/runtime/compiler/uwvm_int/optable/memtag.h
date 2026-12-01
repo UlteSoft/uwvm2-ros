@@ -16,6 +16,7 @@
 # include <span>
 # include <limits>
 # include <type_traits>
+# include <uwvm2/extension/adm/types.h>
 # include <uwvm2/utils/macro/push_macros.h>
 # include <uwvm2/runtime/compiler/uwvm_int/macro/push_macros.h>
 # include <uwvm2/uwvm/runtime/macro/push_macros.h>
@@ -32,7 +33,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
 {
     namespace memtag_details
     {
-        enum class scalar_policy : unsigned { enforcing, synchronous_log, software_async, generic, adm, adm16_live, adm16_live_local };
+        enum class scalar_policy : unsigned
+        { enforcing, adm16_enforcing, synchronous_log, software_async, generic, adm, adm16_live, adm16_live_local };
         using native_memory_t = ::uwvm2::object::memory::linear::native_memory_t;
         using action_t = void(*)(native_memory_t const&, ::std::byte*&, ::std::uint64_t) noexcept;
 
@@ -139,6 +141,44 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
         inline constexpr auto wasm64_adm16_mask{
             ::uwvm2::extension::memtag::adm_address_mask(::uwvm2::extension::memtag::address_width::i64,16u)};
 
+        [[nodiscard]] inline bool can_use_adm16_enforcing_scalar(native_memory_t const& memory,
+            ::std::uint64_t offset, ::std::size_t bytes) noexcept
+        {
+            namespace mt = ::uwvm2::extension::memtag;
+            auto const& shadow{memory.memtag_shadow};
+            return shadow.enabled() && !shadow.shared() && shadow.width()==mt::address_width::i64 &&
+                shadow.address_mask()==wasm64_adm16_mask && shadow.tag_start_bit()==60u &&
+                shadow.stable_address() && !shadow.hardware_selected() && shadow.tag_data() &&
+                memory.memory_begin && memory.memory_length_p &&
+                ::uwvm2::extension::adm::masked_access_fits(wasm64_adm16_mask,offset,bytes,UINT64_MAX);
+        }
+
+        // The emitter proved a stable private software owner, the fixed tag
+        // layout, and that the masked base plus the entire memarg cannot wrap.
+        // mmap publishes the prepared shadow before publishing the data length.
+        template<typename Value, ::std::size_t Bytes, bool Signed, bool Store>
+        [[nodiscard]] UWVM_ALWAYS_INLINE inline bool try_adm16_enforcing_scalar(native_memory_t const& memory,
+            ::std::uint64_t raw, ::std::uint64_t offset, Value& value) noexcept
+        {
+            auto const effective{(raw & wasm64_adm16_mask) + offset};
+            auto const length{memory.memory_length_p->load(::std::memory_order_acquire)};
+            if(effective + Bytes > length) [[unlikely]] { return false; }
+            if(::uwvm2::extension::memtag::access_checks_enabled)
+            {
+                auto const expected{static_cast<::std::uint8_t>(raw >> 60u)};
+                auto const* const tags{static_cast<::std::uint8_t const*>(memory.memtag_shadow.tag_data())};
+                auto const first{effective >> 4u};
+                if(tags[first] != expected) [[unlikely]] { return false; }
+                if constexpr(Bytes > 1u)
+                {
+                    if((effective & 15u) > 16u - Bytes && tags[first + 1u] != expected) [[unlikely]]
+                    { return false; }
+                }
+            }
+            scalar_bytes<Value,Bytes,Signed,Store>(memory.memory_begin + static_cast<::std::size_t>(effective),value);
+            return true;
+        }
+
         // Emitted for a private, stable mapping after proving mask+offset+Bytes
         // representable. A varying sub-OS-page tail always needs its byte length
         // unless the complete reachable access is below the declared minimum.
@@ -242,7 +282,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
 
         // The i686 translator binds this materialized-stack action to a private
         // integer access under the immutable software synchronous/crash policy.
-        template<::std::unsigned_integral Address, typename Value, ::std::size_t Bytes, bool Signed, bool Store>
+        template<::std::unsigned_integral Address, typename Value, ::std::size_t Bytes, bool Signed, bool Store, bool Adm16=false>
         inline void scalar_enforcing(native_memory_t const& memory,::std::byte*& stack,::std::uint64_t offset) noexcept
         {
             static_assert(::std::same_as<Value,details::wasm_i32> || ::std::same_as<Value,details::wasm_i64>);
@@ -250,13 +290,24 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
             Value value{};
             if constexpr(Store) { value=pop<Value>(stack); }
             auto const pointer{pop<Address>(stack)};
-            auto const result{::uwvm2::runtime::memtag::with_access_policy<Address,false,false,true>(
-                memory,pointer,offset,Bytes,[&](::std::span<::std::byte> data) noexcept
+            auto const accessed{[&]() noexcept
+            {
+#if defined(UWVM_SUPPORT_MMAP)
+                if constexpr(Adm16)
                 {
-                    if constexpr(Store) { details::memory64::store_integer<Bytes>(data.data(),value); }
-                    else { value=details::memory64::load_integer<Value,Bytes,Signed>(data.data()); }
-                })};
-            if(!result) { access_failed(memory,pointer,offset,Bytes,result); }
+                    static_assert(::std::same_as<Address,::std::uint64_t>);
+                    return try_adm16_enforcing_scalar<Value,Bytes,Signed,Store>(memory,pointer,offset,value);
+                }
+#endif
+                return false;
+            }()};
+            if(!accessed) [[unlikely]]
+            {
+                auto const result{::uwvm2::runtime::memtag::with_access_policy<Address,false,false,true>(
+                    memory,pointer,offset,Bytes,[&](::std::span<::std::byte> data) noexcept
+                    { scalar_bytes<Value,Bytes,Signed,Store>(data.data(),value); })};
+                if(!result) { access_failed(memory,pointer,offset,Bytes,result); }
+            }
             if constexpr(!Store) { push(stack,value); }
         }
 
@@ -278,7 +329,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
             }};
             auto const result{[&]() noexcept
             {
-                if constexpr(Policy==scalar_policy::enforcing)
+                if constexpr(Policy==scalar_policy::enforcing || Policy==scalar_policy::adm16_enforcing)
                 { return ::uwvm2::runtime::memtag::with_access_policy<Address,false,false,true>(
                     memory,raw,offset,Bytes,access); }
                 else if constexpr(Policy==scalar_policy::synchronous_log)
@@ -363,6 +414,16 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::uwvm_int::optable
                 // Other ADM geometries share one handler per pair of register positions.
                 auto const bounds{details::read_imm<adm_scalar_bounds>(args...[0])};
                 adm_scalar_access<Value,Bytes,Signed,Store>(bounds,*memory,raw,offset,value);
+            }
+            else if constexpr(Policy==scalar_policy::adm16_enforcing)
+            {
+                static_assert(::std::same_as<Address,::std::uint64_t>);
+                if(!try_adm16_enforcing_scalar<Value,Bytes,Signed,Store>(*memory,raw,offset,value)) [[unlikely]]
+                {
+                    // Reuse the complete ordinary failure path to retain the
+                    // bounds priority and the exact first mismatching granule.
+                    checked_integer_access<Policy,Address,Value,Bytes,Signed,Store>(*memory,raw,offset,value,args...[0]);
+                }
             }
             else
 #endif

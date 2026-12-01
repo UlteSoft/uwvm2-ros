@@ -4959,7 +4959,16 @@ auto const emit_memory64_scalar_if_selected{[&]<typename Value, ::std::size_t By
                         if(memtag_sync_log) { return get.template operator()<policy::synchronous_log>(); }
                         if(memtag_software_async) { return get.template operator()<policy::software_async>(); }
                         if(!::uwvm2::extension::memtag::asynchronous_requested() && !::uwvm2::extension::memtag::hardware_checked_access_requested())
-                        { return get.template operator()<policy::enforcing>(); }
+                        {
+#if defined(UWVM_SUPPORT_MMAP) && (defined(__x86_64__) || defined(_M_X64))
+                            if constexpr(::std::same_as<Address,::std::uint64_t>)
+                            {
+                                if(mtopt::memtag_details::can_use_adm16_enforcing_scalar(memory,offset,Bytes))
+                                { return get.template operator()<policy::adm16_enforcing>(); }
+                            }
+#endif
+                            return get.template operator()<policy::enforcing>();
+                        }
                         return get.template operator()<policy::generic>();
                     });
                     return true;
@@ -4994,8 +5003,18 @@ auto const emit_memory64_scalar_if_selected{[&]<typename Value, ::std::size_t By
             {
                 namespace mt=::uwvm2::extension::memtag;
                 if(!mt::asynchronous_requested() && !memory.memtag_shadow.hardware_selected() && !mt::logging_requested())
-                { return static_cast<mtopt::memtag_details::action_t>(
-                    mtopt::memtag_details::scalar_enforcing<Address,Value,Bytes,Signed,Store>); }
+                {
+#if defined(UWVM_SUPPORT_MMAP)
+                    if constexpr(::std::same_as<Address,::std::uint64_t>)
+                    {
+                        if(options.execute_memtag && mtopt::memtag_details::can_use_adm16_enforcing_scalar(memory,offset,Bytes))
+                        { return static_cast<mtopt::memtag_details::action_t>(
+                            mtopt::memtag_details::scalar_enforcing<Address,Value,Bytes,Signed,Store,true>); }
+                    }
+#endif
+                    return static_cast<mtopt::memtag_details::action_t>(
+                        mtopt::memtag_details::scalar_enforcing<Address,Value,Bytes,Signed,Store>);
+                }
             }
 #endif
             return static_cast<mtopt::memtag_details::action_t>(
