@@ -140,9 +140,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
                 }
                 else
                 {
-                    if(!item->active || !tags.matches(item->tag)) { return false; }
-                    value=view.with_tag(input,item->parent);
-                    tags.store(item->parent);
+                    auto const active{item->active};
+                    auto const parent{item->parent};
+                    if(!tags.matches(active ? item->tag : parent)) { return false; }
+                    value=view.with_tag(input,parent);
+                    if(active) { tags.store(parent); }
                     directory.remove(found);
                 }
             }

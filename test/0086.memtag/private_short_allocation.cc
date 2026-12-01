@@ -110,9 +110,21 @@ static void cases()
     CHECK(shadow.store(child,48u));
     CHECK(rt::try_short_private_allocation<op::release>(candidate,child,Address{48u},unused));
     CHECK(unused==parent && shadow.check(parent,0u,48u) && !directory.exact(35u,37u));
-    // Inactive reservations, cross-page neighborhoods, missing pages and a
-    // possible tree intersection all retain the original lifecycle path.
-    CHECK(!rt::try_short_private_allocation<op::release>(candidate,view::insert(17u*16u,2u),Address{64u},unused));
+    auto const reserved{view::insert(17u*16u,2u)};
+    CHECK(!rt::try_short_private_allocation<op::release>(candidate,view::insert(17u*16u,1u),Address{64u},unused));
+    CHECK(shadow.store(view::insert(18u*16u,7u),16u));
+    CHECK(!rt::try_short_private_allocation<op::release>(candidate,reserved,Address{64u},unused));
+    auto const rejected{rt::execute_private_allocation<op::release>(candidate,reserved,Address{64u})};
+    CHECK(rejected.error==mt::operation_error::memory_access && rejected.access.mismatch_granule==18u*16u);
+    CHECK(directory.exact(17u,20u) && !directory.exact(17u,20u)->active);
+    CHECK(shadow.store(18u*16u,16u));
+    std::fill_n(candidate.memory_begin+17u*16u,64u,std::byte{0x5a});
+    CHECK(rt::try_short_private_allocation<op::release>(candidate,reserved,Address{64u},unused));
+    CHECK(unused==17u*16u && shadow.check(unused,0u,64u) && !directory.exact(17u,20u));
+    CHECK(std::all_of(candidate.memory_begin+unused,candidate.memory_begin+unused+64u,
+                      [](std::byte b) { return b==std::byte{0x5a}; }));
+    // Cross-page neighborhoods, missing pages and tree intersections still
+    // use the general path.
     CHECK(!rt::try_short_private_allocation<op::claim>(candidate,Address{63u*16u},Address{32u},unused));
     CHECK(!rt::try_short_private_allocation<op::claim>(candidate,Address{80u*16u},Address{16u},unused));
     CHECK(directory.add_permanent(23u,23u,7u));
@@ -328,11 +340,50 @@ static void adm16_committed_prefix()
     CHECK(rt::try_short_adm16_private_allocation<op::release>(memory,value,length,65536u,result) && result==grown_pointer);
 }
 
+static void indexed_collisions()
+{
+    mt::managed_allocations directory;
+    constexpr std::uint64_t first{24u}, stride{64u*32u};
+    for(unsigned i{}; i < 5u; ++i)
+    {
+        auto const start{first+i*stride};
+        CHECK(directory.add_private({start,start,6u,0u,true,false}));
+        CHECK(static_cast<bool>(directory.locate_indexed(start,start).get()) == (i < 4u));
+        CHECK(directory.exact(start,start));
+    }
+    auto const removed{first+stride};
+    directory.remove(directory.locate(removed,removed));
+    auto const replacement{first+5u*stride};
+    CHECK(directory.add_private({replacement,replacement,7u,0u,true,false}));
+    CHECK(directory.locate_indexed(replacement,replacement).get());
+    unsigned count{};
+    constexpr unsigned expected[]{0u,2u,3u,4u,5u};
+    directory.visit(first,replacement,[&](mt::allocation_extent const& value) noexcept
+    {
+        CHECK(count < 5u && value.first == first+expected[count++]*stride);
+    });
+    CHECK(count==5u);
+
+    // Neither a distant permanent allocation nor the fallback extent at the
+    // far end of the tree intersects the indexed allocation's neighborhood.
+    CHECK(directory.add_permanent(2u,3u,4u));
+    unsigned neighbors{};
+    CHECK(directory.visit_indexed_window<5u>(first+4u,first+4u,[&](mt::allocation_extent const& value) noexcept
+    {
+        CHECK(value.first == first);
+        ++neighbors;
+    }));
+    CHECK(neighbors==1u);
+    CHECK(directory.add_permanent(first+8u,first+8u,5u));
+    CHECK(!directory.visit_indexed_window<5u>(first+4u,first+4u,[](mt::allocation_extent const&) noexcept {}));
+}
+
 #endif
 
 int main()
 {
 #if defined(__linux__)
+    indexed_collisions();
     adm16_committed_prefix();
     spare_with_tree_neighbors<std::uint32_t>();
     spare_with_tree_neighbors<std::uint64_t>();

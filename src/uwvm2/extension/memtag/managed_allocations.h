@@ -33,7 +33,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         // A set bit identifies the sole extent beginning at that granule. Every
         // indexed extent is contained in one page. Both endpoints and all flags
         // stay in its ordinary extent record, including outstanding reservations.
-        static constexpr unsigned page_granules{64}, page_slots{32};
+        static constexpr unsigned page_granules{64}, page_slots{32}, page_bucket_limit{4};
         union record_slot
         {
             extent value;
@@ -46,6 +46,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         {
             ::std::uint64_t number{}, starts{};
             page* next{};
+            page* bucket_next{};
             index* table{};
             record_slot records[page_granules];
         };
@@ -78,8 +79,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto* entry{recent_page_};
             if(!entry || entry->number == number) { return entry; }
             if(!entry->table) { return nullptr; }
-            entry=entry->table->slots[slot(number)];
-            return entry && entry->number == number ? entry : nullptr;
+            for(entry=entry->table->slots[slot(number)]; entry; entry=entry->bucket_next)
+            {
+                if(entry->number == number) { return entry; }
+            }
+            return nullptr;
         }
         // The caller looked up this page under the same lease. The first page
         // needs only the owner pointer. Allocate a hash index on the second.
@@ -96,7 +100,6 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             if(!table)
             {
                 auto const occupied{slot(recent_page_->number)};
-                if(occupied == slot(number)) { return nullptr; }
                 table=allocate<index>();
                 if(!table) { return nullptr; }
                 fresh=allocate<page>();
@@ -106,7 +109,14 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             }
             else
             {
-                if(table->slots[slot(number)]) { return nullptr; }
+                // Strided stack frames can land in the same bucket. Keep a
+                // bounded chain for this common case and retain the tree for
+                // owners with more collisions.
+                unsigned depth{};
+                for(auto* item=table->slots[slot(number)]; item; item=item->bucket_next)
+                {
+                    if(++depth == page_bucket_limit) { return nullptr; }
+                }
                 fresh=table->spare ? ::std::exchange(table->spare,nullptr) : allocate<page>();
                 if(!fresh) { return nullptr; }
             }
@@ -115,14 +125,19 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             auto** link{&table->first};
             while(*link && (*link)->number < number) { link=&(*link)->next; }
             fresh->next=*link;
-            *link=table->slots[slot(number)]=fresh;
+            *link=fresh;
+            auto& bucket{table->slots[slot(number)]};
+            fresh->bucket_next=bucket;
+            bucket=fresh;
             return fresh;
         }
         void close_page(page* entry) noexcept
         {
             auto* table{entry->table};
             if(!table) { recent_page_=nullptr; destroy(entry); return; }
-            table->slots[slot(entry->number)]=nullptr;
+            auto** bucket{&table->slots[slot(entry->number)]};
+            while(*bucket != entry) { bucket=&(*bucket)->bucket_next; }
+            *bucket=entry->bucket_next;
             auto** link{&table->first};
             while(*link != entry) { link=&(*link)->next; }
             *link=entry->next;
@@ -234,6 +249,20 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         }
         [[nodiscard]] bool tree_may_intersect(::std::uint64_t first, ::std::uint64_t last) const noexcept
         { return first <= tree_last_ && tree_first_ <= last; }
+        // Tree bounds include the gaps between extents. A distant allocation
+        // on either side of a stack frame must not exclude the indexed path.
+        [[nodiscard]] bool tree_intersects(::std::uint64_t first, ::std::uint64_t last) const noexcept
+        {
+            if(!tree_may_intersect(first,last)) { return false; }
+            for(auto* item=root_; item;)
+            {
+                auto const& value{item->value};
+                if(value.first > last) { item=item->child[0]; }
+                else if(value.last < first) { item=item->child[1]; }
+                else { return true; }
+            }
+            return false;
+        }
         template<typename Visitor>
         void visit_tree(::std::uint64_t first, ::std::uint64_t last, Visitor& visitor) const noexcept
         {
@@ -316,7 +345,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
             static_assert(Neighbors < page_granules);
             auto const number{first/page_granules};
             auto const lo{first-Neighbors}, hi{last+Neighbors};
-            if(number != last/page_granules || lo > first || hi < last || tree_may_intersect(lo,hi)) { return insertion_page{nullptr}; }
+            if(number != last/page_granules || lo > first || hi < last || tree_intersects(lo,hi)) { return insertion_page{nullptr}; }
             auto* entry{lookup_page(number)};
             if(!entry) { return insertion_page{nullptr}; }
             auto const start=static_cast<unsigned>(lo % page_granules);
