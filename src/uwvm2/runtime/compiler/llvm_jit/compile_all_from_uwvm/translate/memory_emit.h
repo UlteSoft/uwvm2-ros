@@ -506,6 +506,18 @@ template<typename MaskedAddress>
     return result;
 }
 
+[[nodiscard]] inline bool use_out_of_line_memtag_access(runtime_local_func_llvm_jit_emit_state_t const& state) noexcept
+{
+    auto const* local{state.local_func_storage_ptr};
+    // A single shared access can expand into several LLVM blocks. Reuse the
+    // checked bridges throughout a large body to bound that expansion and
+    // avoid retaining a reader across a mixture of inline and outlined paths.
+    constexpr ::std::size_t inline_body_limit{8uz << 10u};
+    return !state.emit_debug_safe_points && state.checkpoint_plan == nullptr && local != nullptr &&
+           local->code_begin != nullptr && local->code_end != nullptr &&
+           static_cast<::std::size_t>(local->code_end - local->code_begin) > inline_body_limit;
+}
+
 [[nodiscard]] inline ::llvm::Value* emit_llvm_jit_direct_memory_pointer(runtime_local_func_llvm_jit_emit_state_t& state,
     ::std::uint64_t static_offset, ::std::size_t access_size, ::llvm::Value* address, bool is_store = false, bool scalar = false) noexcept
 {
@@ -519,6 +531,9 @@ template<typename MaskedAddress>
     }
     auto const& info{state.selected_memory_access_info};
     if(info.memory_p == nullptr) { return nullptr; } // Provider-owned accesses must keep their callback/lock lifetime.
+    auto const& shadow{info.memory_p->memtag_shadow};
+    bool const checked{shadow.enabled() && state.execute_memtag};
+    if(scalar && checked && !shadow.hardware_selected() && use_out_of_line_memtag_access(state)) { return nullptr; }
     auto& b{*state.ir_builder};
     ::llvm::Value* base{};
     if(info.memory_p->memtag_shadow.enabled() && info.memory_p->memtag_shadow.shared())
@@ -556,8 +571,6 @@ template<typename MaskedAddress>
         else if(info.mmap_partial_guard_limit != 0uz) { protection = llvm_jit_memory_protection::partial_guard; }
     }
     auto const raw_address{address};
-    auto const& shadow{info.memory_p->memtag_shadow};
-    bool const checked{shadow.enabled() && state.execute_memtag};
     if(shadow.ignored_bits())
     {
         // Owner policy is immutable during execution. This is a C++ translation
@@ -794,6 +807,7 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
        state.emit_debug_safe_points || threaded_host_emission_scope::selected() ||
        mt::logging_requested() || mt::asynchronous_requested() || mt::hardware_checked_access_requested())
     { return bridge; }
+    if(use_out_of_line_memtag_access(state)) { return bridge; }
 
     auto const& info{state.selected_memory_access_info};
     if(!info.memory_p || !info.stable_memory_begin || !info.stable_memory_length_p || !info.stable_memory_reserved_span_bytes)
