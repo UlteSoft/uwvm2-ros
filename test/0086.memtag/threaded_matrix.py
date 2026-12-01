@@ -92,6 +92,18 @@ def spawned(kind,*,memory32_adm=4):
   child.add(child.tagged(65536,5)+m.c(119)+m.mem(0x36))
  return worker_module(p,child,m.memory_limits(shared=True,memory32_adm=memory32_adm))
 
+def spawned_static_global():
+ from static_owner_vm import manifest
+ main,child=m.Program(),m.Program()
+ address=main.n(68)+m.op(0x27)
+ main.add(address+m.c(41)+m.mem(0x36))
+ spawn_and_wait(main)
+ main.eq(address+m.mem(0x28),42)
+ child.eq(address+m.mem(0x28),41)
+ child.add(address+m.c(42)+m.mem(0x36))
+ limits=m.memory_limits(shared=True)
+ return worker_module(main,child,limits)+manifest((0,),16)
+
 def plain_bounds(wide,failure):
  # A weaker import aliases an owner with a two-page minimum. Exchange a
  # dynamic index so both workers visit the prefix and the newly grown suffix.
@@ -212,6 +224,11 @@ def main():
    name='spawn-'+kind+'-'+str(int(enabled));raw=spawned(kind);file=args.out/(name+'.wasm');file.write_bytes(raw)
    expected='memtag' if enabled and kind in ['wrong-tag','tag-zero'] else 'success'
    manifest.append(dict(name=name,file=str(file),enabled=enabled,expected=expected,sha256=hashlib.sha256(raw).hexdigest()))
+ raw=spawned_static_global()
+ file=args.out/'spawn-static-global.wasm';file.write_bytes(raw)
+ for runtime_mode in ('no','unchecked','checked'):
+  manifest.append(dict(name='spawn-static-global-'+runtime_mode,file=str(file),runtime_mode=runtime_mode,
+   expected='success',sha256=hashlib.sha256(raw).hexdigest()))
  for wide in (False,True):
   bits=64 if wide else 32
   plain_owner=args.out/f'plain-owner-{bits}.wasm'
@@ -252,7 +269,8 @@ def main():
    if engine=='aot':command+=['--runtime-llvm-jit-cache-path','disable','--wasm-policy-global', 'runtime.llvm.policy','balanced' if case.get('balanced') else 'debug']
    if case['name'].startswith('spawn-'):
     command+=['--wasithread-single-create','main','--wasithread-single-enable','main','--wasithread-single-interface','main','thread-spawn','allow']
-   if not case['enabled']:command+=['--wasm-policy-global', 'runtime.memtag', 'unchecked']
+   if 'runtime_mode' in case:command+=['--wasm-policy-global','runtime.memtag',case['runtime_mode']]
+   elif not case['enabled']:command+=['--wasm-policy-global','runtime.memtag','unchecked']
    if 'peer' in case:command+=['--wasm-preload-library',case['peer'],'peer']
    if 'checked_peer' in case:command+=['--wasm-policy-single','peer','runtime.memtag','checked' if case['checked_peer'] else 'unchecked']
    command+=['--run',case['file']]

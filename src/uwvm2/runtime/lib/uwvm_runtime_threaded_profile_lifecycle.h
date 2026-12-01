@@ -401,11 +401,13 @@
                     if(recording.journal)recording.journal->release(recording);
                     return result;
                 };
-                if(!main_ && world_->initialize_imported_data() !=
-                    ::uwvm2::uwvm::runtime::initializer::details::active_segment_result::ok)
+                using active_segment_result = ::uwvm2::uwvm::runtime::initializer::details::active_segment_result;
+                auto const active_segments{main_ ? active_segment_result::ok : world_->initialize_imported_data()};
+                if(active_segments != active_segment_result::ok)
                 {
                     namespace crash=::uwvm2::runtime::diagnostic::crash;
-                    crash::report(crash::category::execution,"threaded child active data out of bounds");
+                    crash::report(crash::category::execution, active_segments == active_segment_result::memtag_initialization_failed ?
+                        "threaded child memory tag initialization failed" : "threaded child active data out of bounds");
                     crash::pause_process();
                     actual.request_trap(121u,recording.logical_module(0u),0u,0u,threads::journal_fault::execution);
                     return finish(group::child_completion::group_stopped);

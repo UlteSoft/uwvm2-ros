@@ -307,6 +307,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
         }
         [[nodiscard]] bool initialize_private_global_tags() const noexcept
         {
+            // The parent has validated the entire graph's static descriptors.
+            // In process-wide no mode there is no tag storage to initialize.
+            if(!parent_->memory_policy.maintain_tags()) { return true; }
             namespace mt=::uwvm2::extension::memtag;
             namespace rt_mt=::uwvm2::runtime::memtag;
             // Source sections were validated before admission. Resolve aliases
