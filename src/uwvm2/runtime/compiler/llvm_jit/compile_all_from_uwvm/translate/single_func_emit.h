@@ -14992,7 +14992,6 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
             { return false; }
             if(!shadow.enabled())
             {
-                if(state.execute_memtag) { return false; }
                 auto const lowered{emit_disabled_memtag_ir(ir_builder, descriptor->operation, address_type,
                     ::std::span<::llvm::Value* const>{arguments.data(),descriptor->operand_count},
                     [&](::llvm::Value* destination, ::llvm::Value* length) noexcept

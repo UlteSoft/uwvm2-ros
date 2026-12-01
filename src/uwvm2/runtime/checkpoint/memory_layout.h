@@ -14,8 +14,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::checkpoint::memory_layout
     [[nodiscard]] inline constexpr ::std::uint64_t module_policy(::uwvm2::extension::memtag::module_memory_policy policy) noexcept
     {
         return (static_cast<::std::uint64_t>(policy.backend) << 1u) |
-            static_cast<::std::uint64_t>(!policy.check_tags()) |
-            (static_cast<::std::uint64_t>(!policy.maintain_tags()) << 3u);
+            static_cast<::std::uint64_t>(!policy.check_tags());
     }
 
     // The saved syntax and caller checks bind executable behavior. The receiving

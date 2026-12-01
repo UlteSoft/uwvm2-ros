@@ -567,8 +567,7 @@
                     {
                         if(::uwvm2::extension::memtag::is_tagged_memory(st::runtime_memory_type(*parent,i)))
                         {
-                            auto const policy{parent->memory_policy};
-                            number(policy.maintain_tags() ? static_cast<unsigned>(policy.check_tags()) : 2u);
+                            number(parent->memory_policy.check_tags());
                             break;
                         }
                     }

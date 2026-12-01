@@ -171,6 +171,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
         ::std::optional<::uwvm2::uwvm::wasm::type::module_memory_limit_t> memory_pages{};
         runtime_mode::module_translation_policy translation{};
         ::std::optional<memtag_mode> memtag{};
+        ::std::optional<bool> store_tags{};
         ::std::optional<backend> default_backend{};
     };
 
@@ -179,8 +180,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
     inline named_map<group_policy> groups{};
     inline named_map<layer> singles{};
     inline named_map<owned_name> membership{};
-    using memory_overrides = ::uwvm2::utils::container::unordered_flat_map<::std::size_t, backend>;
-    inline named_map<memory_overrides> owner_backends{};
+    struct memory_policy
+    {
+        ::std::optional<backend> tag_backend{};
+        ::std::optional<bool> store_tags{};
+    };
+    using memory_overrides = ::uwvm2::utils::container::unordered_flat_map<::std::size_t, memory_policy>;
+    inline named_map<memory_overrides> owner_overrides{};
 
     [[nodiscard]] inline constexpr ::std::optional<backend> parse_backend(option_view name) noexcept
     {
@@ -217,6 +223,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
         { if(value == name) { target = choice; return true; } }
         return false;
     }
+
+    [[nodiscard]] inline constexpr bool set_tag_storage(::std::optional<bool>& target, option_view value) noexcept
+    { return set_enum(target, value, {{u8"on", true}, {u8"no", false}}); }
 
     [[nodiscard]] inline constexpr bool set(layer& target, option_view key, option_view value) noexcept
     {
@@ -299,15 +308,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
         }
         if(key == u8"runtime.memtag")
         {
-            if(value == u8"no")
-            {
-                if(::std::addressof(target) != ::std::addressof(global)) { return false; }
-                for(auto const& entry : groups) { if(entry.second.settings.memtag) { return false; } }
-                for(auto const& entry : singles) { if(entry.second.memtag) { return false; } }
-            }
-            else if(global.memtag == memtag_mode::disabled) { return false; }
+            if(value == u8"on" || value == u8"no") { return set_tag_storage(target.store_tags, value); }
             return set_enum(target.memtag, value, {{u8"checked", memtag_mode::checked},
-                {u8"unchecked", memtag_mode::unchecked}, {u8"no", memtag_mode::disabled}});
+                {u8"unchecked", memtag_mode::unchecked}});
         }
         if(value != u8"on" && value != u8"off") { return false; }
         auto const enabled{value == u8"on"};
@@ -373,6 +376,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
 #endif
         if(from.memory_pages) { to.memory_pages = from.memory_pages; }
         if(from.memtag) { to.memory_policy.mode = *from.memtag; }
+        if(from.store_tags) { to.memory_policy.store_tags_by_default = *from.store_tags; }
         if(from.default_backend) { to.memory_policy.backend = *from.default_backend; }
     }
 
@@ -392,14 +396,14 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
         parameters.resolve_module_policy = false;
     }
 
-    [[nodiscard]] inline constexpr backend resolve_backend(name_view module, ::std::size_t local_index, backend inherited) noexcept
+    [[nodiscard]] inline constexpr memory_policy const* find_owner_override(name_view module, ::std::size_t local_index) noexcept
     {
-        if(auto owner{owner_backends.find(module)}; owner != owner_backends.end())
+        if(auto owner{owner_overrides.find(module)}; owner != owner_overrides.end())
         {
             auto requested{owner->second.find(local_index)};
-            if(requested != owner->second.end()) { return requested->second; }
+            if(requested != owner->second.end()) { return ::std::addressof(requested->second); }
         }
-        return inherited;
+        return nullptr;
     }
 }
 

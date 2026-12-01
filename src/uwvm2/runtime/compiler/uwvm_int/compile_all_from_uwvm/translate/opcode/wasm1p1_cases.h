@@ -2890,8 +2890,6 @@ case static_cast<wasm_byte>(::uwvm2::extension::memtag::opcode_prefix):
         resolve_memory_storage();
         auto const& shadow{resolved_memory.memory_p->memtag_shadow};
         bool const maintain_tags{shadow.enabled()};
-        if(!maintain_tags && options.execute_memtag)
-        { fail_invalid_immediate(op_begin,u8"memtag execution requires configured memory-owner shadow"); }
 #ifdef UWVM_ENABLE_UWVM_INT_COMBINE_OPS
         flush_conbine_pending();
 #endif
@@ -2924,7 +2922,8 @@ case static_cast<wasm_byte>(::uwvm2::extension::memtag::opcode_prefix):
             break;
         }
         stacktop_flush_all_to_operand_stack(bytecode);
-        emit_opfunc_to(bytecode,mtopt::translate::get_uwvmint_memtag_dispatch_from_tuple<CompileOption>(interpreter_tuple,options.execute_memtag));
+        emit_opfunc_to(bytecode,mtopt::translate::get_uwvmint_memtag_dispatch_from_tuple<CompileOption>(
+            interpreter_tuple,options.execute_memtag && maintain_tags));
         emit_imm_to(bytecode,resolved_memory.memory_p);
         auto select{[&]<typename Address>() constexpr
         {

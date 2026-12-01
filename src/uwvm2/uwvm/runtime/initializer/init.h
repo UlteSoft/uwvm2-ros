@@ -6895,7 +6895,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                 {
                     auto const local_defined_memory_limit_override{resolve_configured_local_defined_memory_limit(module_memory_limit_override, memory_idx, module_pages)};
                     // A private reconstruction inherits the accepted parent owner, including indexed overrides.
-                    auto const effective_limits{source_owners ? source_owners->local_defined_memory_vec_storage.index_unchecked(memory_idx).effective_limits :
+                    auto const* source_record{source_owners ?
+                        ::std::addressof(source_owners->local_defined_memory_vec_storage.index_unchecked(memory_idx)) : nullptr};
+                    auto const effective_limits{source_record ? source_record->effective_limits :
                         limit_pages_to_memory_domain(memory_type, resolve_effective_runtime_memory_limits_in_context(
                             world, memory_type.limits, local_defined_memory_limit_override.limits, u8"local-defined", memory_idx))};
 
@@ -6928,9 +6930,18 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                     rec.memory_type_ptr = ::std::addressof(memory_type);
                     rec.memory.custom_page_size_log2 = ::uwvm2::extension::adm::page_shift(memory_type);
                     rec.effective_limits = effective_limits;
-                    rec.maintain_tags = out.memory_policy.maintain_tags();
-                    rec.backend = ::uwvm2::uwvm::wasm::storage::module_policy::resolve_backend(
-                        world.current_module(), memory_idx, out.memory_policy.backend);
+                    rec.maintain_tags = source_record ? source_record->maintain_tags : out.memory_policy.store_tags_by_default;
+                    rec.backend = source_record ? source_record->backend : out.memory_policy.backend;
+                    if(!source_record)
+                    {
+                        namespace policy = ::uwvm2::uwvm::wasm::storage::module_policy;
+                        if(auto const* settings{policy::find_owner_override(world.current_module(), memory_idx)})
+                        {
+                            if(!::uwvm2::extension::memtag::is_tagged_memory(memory_type)) { initializer_metadata_failure<Purpose>(); }
+                            rec.maintain_tags = settings->store_tags.value_or(rec.maintain_tags);
+                            rec.backend = settings->tag_backend.value_or(rec.backend);
+                        }
+                    }
 
                     auto const runtime_page_size_bytes{linear_memory_page_size_bytes_from_log2(rec.memory.custom_page_size_log2)};
                     emit_local_memory_init_verbose_in_context(world, u8"construct record done", memory_idx, memory_type.limits, rec.effective_limits, runtime_page_size_bytes);
