@@ -150,13 +150,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
             {
                 // Bounds prove the actual granules; the owner's extra byte
                 // makes this word readable even at the last prepared tag.
-                // A contained access disregards the byte beyond its range.
+                // Equal neighboring tags prove success with one comparison.
+                // Only a mismatch needs to resolve the optional second byte.
                 auto* const stored{b.CreateAlignedLoad(b.getInt16Ty(),first_cell,::llvm::Align{1u})};
                 auto* const expected{b.CreateMul(b.CreateZExt(tag,b.getInt16Ty()),b.getInt16(0x0101u))};
-                auto* const low{b.CreateAnd(b.CreateTrunc(native_offset,b.getInt8Ty()),b.getInt8(15u))};
-                auto* const crosses{b.CreateICmpUGT(low,b.getInt8(16u-bytes))};
-                auto* const mask{b.CreateSelect(crosses,b.getInt16(0xffffu),b.getInt16(0x00ffu))};
-                mismatch=b.CreateIsNotNull(b.CreateAnd(b.CreateXor(stored,expected),mask));
+                mismatch=b.CreateICmpNE(stored,expected);
             }
             else
             {
@@ -172,6 +170,16 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::compile_all_fro
             b.SetInsertPoint(bad);
             auto* const check_first{b.CreateAlignedLoad(b.getInt8Ty(),first_cell,::llvm::Align{1u},true)};
             auto* const first_bad{b.CreateICmpNE(check_first,tag)};
+            if(readable_lookahead)
+            {
+                // The next byte can belong to a different allocation or be
+                // padding. A contained access checks only its first granule.
+                auto* const low{b.CreateAnd(b.CreateTrunc(native_offset,b.getInt8Ty()),b.getInt8(15u))};
+                auto* const crosses{b.CreateICmpUGT(low,b.getInt8(16u-bytes))};
+                auto* const report{::llvm::BasicBlock::Create(b.getContext(),"memtag.wide.report",function)};
+                b.CreateCondBr(b.CreateOr(first_bad,crosses),report,good);
+                b.SetInsertPoint(report);
+            }
             auto* const failing_granule{b.CreateSelect(first_bad,first,last_granule())};
             auto* const cell{b.CreateGEP(b.getInt8Ty(),tags,failing_granule)};
             auto* const reported{b.CreateAlignedLoad(b.getInt8Ty(),cell,::llvm::Align{1u},true)};

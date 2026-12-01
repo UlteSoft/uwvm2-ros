@@ -60,10 +60,9 @@ inline void llvm_jit_private_bulk_fill(::std::byte* destination, ::std::uint32_t
     return 1u;
 }
 
-// A short span touches at most five granules. Compare the guaranteed
-// granules a word at a time and the possible final granule at its exact
-// index. The shadow symbol spans the reservation, so volatile loads keep
-// uncommitted shadow reads below the acquired data bounds proof.
+// A short span touches at most five granules. Cover them with words from
+// the two ends so no load extends beyond the range. Reads stay volatile
+// because the shadow symbol includes the uncommitted reservation.
 [[nodiscard]] inline ::llvm::Value* emit_llvm_jit_private_bulk_tag_mismatch(::llvm::IRBuilder<>& b,
     ::llvm::Value* tags, ::llvm::Value* offset, ::llvm::Value* expected, unsigned bytes) noexcept
 {
@@ -77,19 +76,24 @@ inline void llvm_jit_private_bulk_fill(::std::byte* destination, ::std::uint32_t
         auto* const repeated{b.CreateMul(b.CreateZExtOrTrunc(expected, type), ::llvm::ConstantInt::get(type, multiplier))};
         return b.CreateICmpNE(stored, repeated);
     }};
-    auto const guaranteed{1u + (bytes - 1u) / 16u};
-    auto* mismatch{check_word(first, guaranteed == 3u ? 2u : guaranteed)};
-    if(guaranteed == 3u)
+    unsigned low_min{}, low_max{15u};
+    if((bytes - 1u) % 16u != 0u && llvm_jit_has_no_phi_dependencies(offset))
     {
-        auto* const third{b.CreateAdd(first, ::llvm::ConstantInt::get(first->getType(), 2u))};
-        mismatch = b.CreateOr(mismatch, check_word(third, 1u));
+        auto const known{::llvm::computeKnownBits(offset, b.GetInsertBlock()->getModule()->getDataLayout())};
+        low_min = static_cast<unsigned>(known.One.getZExtValue() & 15u);
+        low_max = static_cast<unsigned>(~known.Zero.getZExtValue() & 15u);
     }
-    if((bytes - 1u) % 16u != 0u)
-    {
-        auto* const end{b.CreateLShr(b.CreateAdd(offset, ::llvm::ConstantInt::get(offset->getType(), bytes - 1u)), 4u)};
-        mismatch = b.CreateOr(mismatch, check_word(end, 1u));
-    }
-    return mismatch;
+    auto const guaranteed{1u + (low_min + bytes - 1u) / 16u};
+    auto const possible{1u + (low_max + bytes - 1u) / 16u};
+    auto const head_width{guaranteed >= 4u ? 4u : guaranteed >= 2u ? 2u : 1u};
+    auto* const head{check_word(first, head_width)};
+    auto const tail_width{possible - head_width};
+    if(tail_width == 0u) { return head; }
+
+    auto* const type{offset->getType()};
+    auto* const tail{guaranteed == possible ? b.CreateAdd(first, ::llvm::ConstantInt::get(type, head_width)) :
+        b.CreateLShr(b.CreateAdd(offset, ::llvm::ConstantInt::get(type, bytes - 1u - (tail_width - 1u) * 16u)), 4u)};
+    return b.CreateOr(head, check_word(tail, tail_width));
 }
 
 template<bool Copy>
