@@ -3566,7 +3566,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
 
         [[nodiscard]] inline bool configure_owner_addressing(
             ::uwvm2::uwvm::runtime::storage::local_defined_memory_storage_t& record,
-            ::uwvm2::utils::container::u8string_view module_name, bool caller_checks = true,
+            ::uwvm2::utils::container::u8string_view module_name,
+            ::uwvm2::extension::memtag::module_memory_policy caller_policy,
             ::std::optional<unsigned> saved_tag_start = {}) noexcept;
 
         template<bool Fallible = false, typename Memory>
@@ -6966,7 +6967,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                         {
                             initialize_native_memory(rec.memory, rec.effective_limits, out.imported_memory_vec_storage.size() + memory_idx,
                                                      wasm_memory_is_shared(memory_type), wasm_memory_is_address64(memory_type));
-                            if(!configure_owner_addressing(rec, world.current_module(), out.memory_policy.check_tags())) { exit_invalid_runtime_configuration(); }
+                            if(!configure_owner_addressing(rec, world.current_module(), out.memory_policy)) { exit_invalid_runtime_configuration(); }
                             report_mmap_owner(rec.memory, memory_type.limits, world.current_module(), memory_idx);
                         }
                     }

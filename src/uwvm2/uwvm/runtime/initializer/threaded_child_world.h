@@ -1008,7 +1008,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                     record.backend = original.memtag_shadow.resolved_backend();
                     auto const saved_tag_start{original.memtag_shadow.enabled() ?
                         ::std::optional<unsigned>{original.memtag_shadow.tag_start_bit()} : ::std::nullopt};
-                    if(!configure_owner_addressing(record, current_module(), owner->parent_->memory_policy.check_tags(), saved_tag_start)) { throw ::std::bad_alloc{}; }
+                    if(!configure_owner_addressing(record, current_module(), owner->parent_->memory_policy, saved_tag_start)) { throw ::std::bad_alloc{}; }
                     if(memory.memtag_shadow.enabled())
                     {
                         namespace mt=::uwvm2::extension::memtag;

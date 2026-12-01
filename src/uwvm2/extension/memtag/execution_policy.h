@@ -21,8 +21,10 @@ UWVM_MODULE_EXPORT namespace uwvm2::extension::memtag
         owner_backend backend{default_owner_backend};
         runtime_tag_mode mode{runtime_tag_mode::checked};
         bool store_tags_by_default{true};
+        bool explicit_tag_access{};
 
         [[nodiscard]] constexpr bool check_tags() const noexcept { return mode == runtime_tag_mode::checked; }
+        [[nodiscard]] constexpr bool requires_tag_storage() const noexcept { return explicit_tag_access || !check_tags(); }
     };
 
     // A published VM can contain both software and hardware owners. This flag

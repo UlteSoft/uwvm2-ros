@@ -375,7 +375,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::wasm::storage::module_policy
         if(from.translation.llvm_full_policy) { to.translation.llvm_full_policy = from.translation.llvm_full_policy; }
 #endif
         if(from.memory_pages) { to.memory_pages = from.memory_pages; }
-        if(from.memtag) { to.memory_policy.mode = *from.memtag; }
+        if(from.memtag)
+        {
+            to.memory_policy.mode = *from.memtag;
+            to.memory_policy.explicit_tag_access = true;
+        }
         if(from.store_tags) { to.memory_policy.store_tags_by_default = *from.store_tags; }
         if(from.default_backend) { to.memory_policy.backend = *from.default_backend; }
     }
