@@ -10,6 +10,7 @@ import copy
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.dont_write_bytecode = True
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tools/ros_distro"))
 import profile as profiles
 import matrix
 from environment import classify_setup
+from probe import distribution_entry
 
 
 class ProfileContracts(unittest.TestCase):
@@ -96,6 +98,29 @@ class ProfileContracts(unittest.TestCase):
             classify_setup(value, {"ROS_DISTRO": "noetic"})
         with self.assertRaises(ValueError):
             classify_setup(self.value, {})
+
+    def test_prerelease_identity_binds_source_and_checks_index_and_setup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            index = Path(directory) / "index.yaml"
+            lock = Path(directory) / "source.lock"
+            lock.write_text("reviewed fixture source")
+            index.write_text("version: 4\ndistributions:\n")
+            self.value["sdk"]["source_lock"] = str(lock)
+            for name in profiles.ROS2_PRERELEASE:
+                with self.subTest(distro=name):
+                    self.value["distro"] = name
+                    result = distribution_entry(index, self.value)
+                    self.assertEqual(result["index_v4_presence"], "NOT_LISTED")
+                    self.assertEqual(result["source_lock"]["path"], str(lock))
+                    self.assertIsNone(classify_setup(self.value, {})["sourced_ros_distro"])
+                    with self.assertRaises(ValueError):
+                        classify_setup(self.value, {"ROS_DISTRO": "jazzy"})
+            index.write_text("version: 4\ndistributions:\n  beta3:\n    distribution_type: ros1\n    distribution_status: end-of-life\n")
+            with self.assertRaises(ValueError):
+                distribution_entry(index, self.value)
+            self.value["sdk"]["source_lock"] = None
+            with self.assertRaises(ValueError):
+                distribution_entry(index, self.value)
 
     def test_architecture_cannot_be_a_label_only(self):
         self.rejected(lambda p: p["target"].update(architecture="loongarch64"))

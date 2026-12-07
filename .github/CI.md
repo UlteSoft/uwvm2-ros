@@ -20,6 +20,12 @@ the current ROSv2 VM from the checkout with Xmake and the bundled dependencies.
 It runs a guest compiled against the pinned public SDK v2 C headers on INT and
 AOT, alongside the launch, memory-page, WASI and tail-call regressions.
 
+The native distribution matrix builds a historical Gateway on a provisioned
+runner. Its source snapshot pins the Gateway and its native witness to
+`36344458c0ead59e3a5827dd99478b0afb602d2f`, and records the commit of the
+current profile tools independently. Each selected distribution needs its own
+native ROS installation. [Historical matrix inputs](../tools/ros_distro/README.md)
+
 The separate upstream capability workflow checks out ordinary
 `UlteSoft/uwvm2` at `999bb9439024b3c2adba54044b8374910efa411d` and runs its
 complete strict interpreter suite. It does not compile an uwvm2-ros interpreter
