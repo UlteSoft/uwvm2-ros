@@ -122,7 +122,7 @@ The release receipt explicitly requires `resource`, `toolchain`,
 `configure`, `build`, `target`, `closure`, `version` and `basic`. Missing,
 blocked, failed or timed-out stages prevent acceptance. The outer batch
 deadline remains a hard limit; skipped later work acquires no pass. Finite
-helper/security/IPC results cover implementation contracts, not actual native
+helper/scene/SDK/IPC results cover implementation contracts, not actual native
 ROS endpoints or complete product support. The fast static artifact remains
 separate from these execution receipts.
 

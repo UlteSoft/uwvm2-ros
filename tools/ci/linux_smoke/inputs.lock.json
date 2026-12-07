@@ -4,7 +4,8 @@
     "maximum_bytes": 104857600,
     "sha256": "d8e983d3f4c25052319c6afb897a0d1b6e628198a30cfad148263891c1fed7b5",
     "source": "https://mirrors.edge.kernel.org/pub/tools/llvm/files/sha256sums.asc",
-    "url": "https://mirrors.edge.kernel.org/pub/tools/llvm/files/llvm-23.1.4-x86_64.tar.xz",
+    "url": "https://cdn.kernel.org/pub/tools/llvm/files/llvm-23.1.4-x86_64.tar.xz",
+    "mirrors": ["https://mirrors.edge.kernel.org/pub/tools/llvm/files/llvm-23.1.4-x86_64.tar.xz"],
     "version": "23.1.4"
   },
   "format": "uwvm-linux-smoke-inputs-v1",

@@ -93,11 +93,12 @@ The guard checks every supplied file before starting actors. Toolchain admission
 also compiles and executes a finite C++26 probe. That probe does not certify the
 separate bundled LLVM/runtimes build.
 
-The product coordinator also runs the real module/checker, ROS profile and
-qualification-helper tests plus finite security/IPC units inside that same
-guarded batch. The preprovisioned compiler probe precedes them; no persistent
-runner package installation is performed. Disposable hosted PR work is limited
-to static file analysis and supplies no functional or execution acceptance.
+The product coordinator runs the module checker, ROS profile and qualification
+helpers, scene authority, SDK v2 wire and IPC units inside that guarded batch.
+Its final `xmake basic_test` runs a bound ROSv2 guest through cold and signed
+warm AOT execution, revokes the clock grant and exercises native unwinding and
+debugger stepping. Hosted pull-request runs report their own unit and dual-engine
+product results separately from guarded release qualification.
 
 After all commands, seal and retain the packet even when a stage failed:
 
