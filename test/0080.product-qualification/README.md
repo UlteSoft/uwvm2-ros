@@ -54,7 +54,7 @@ unchanged, and every observed owned process must remain in that same cgroup.
 
 ```sh
 VM_ROOT=/absolute/uwvm2-ros
-SDK_ROOT=/absolute/uwvm2-ros-sdk
+SDK_ROOT=/absolute/uwvm2-ros-sdk-v2
 PACKET=/absolute/fresh-qualification-packet
 mkdir -m 700 "$PACKET"
 python3 -B "$VM_ROOT/test/0080.product-qualification/inventory.py" \
@@ -63,7 +63,7 @@ python3 -B "$VM_ROOT/test/0080.product-qualification/inventory.py" \
 python3 -B "$VM_ROOT/test/0080.product-qualification/receipt.py" init \
   --source "$VM_ROOT" --out "$PACKET/product" --lane linux-x86_64-release-candidate \
   --require resource --require toolchain --require module-source --require module-checker-tests \
-  --require ros-profile-tests --require qualification-helper-tests --require ros-security-units --require ros-ipc-units \
+  --require ros-profile-tests --require qualification-helper-tests --require ros-scene-authority-units --require ros-sdk-v2-wire-units --require ros-ipc-units \
   --require configure --require build --require target --require closure --require version --require basic
 python3 -B "$VM_ROOT/test/0080.product-qualification/receipt.py" command \
   --out "$PACKET/product" --id resource --timeout 19500 -- \
@@ -75,7 +75,7 @@ python3 -B "$VM_ROOT/test/0080.product-qualification/receipt.py" command \
 ```
 
 The ledger generator reads the current public ROS and WASI import tuples and
-the selected SDK's public language adapter map. It starts every cell untested.
+the selected SDK's public language bindings. It starts every cell untested.
 A new public import or language route therefore introduces explicit new work.
 It does not grant capabilities or launch compilers, ROS, QEMU or hardware.
 
