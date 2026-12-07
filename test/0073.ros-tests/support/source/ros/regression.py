@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -31,7 +32,9 @@ def main():
             result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
             (out/(name+'.stdout.log')).write_bytes(result.stdout)
             (out/(name+'.stderr.log')).write_bytes(result.stderr)
-            ok = result.returncode == expected_exit and diagnostic in result.stderr and (expected_stdout is None or result.stdout == expected_stdout)
+            stderr_text = re.sub(rb'\x1b\[[0-9;]*m', b'', result.stderr)
+            ok = (result.returncode == expected_exit and diagnostic in stderr_text
+                  and (expected_stdout is None or result.stdout == expected_stdout))
             rows.append({'name':name, 'status':'PASS' if ok else 'FAIL', 'returncode':result.returncode})
             return ok
         except FileNotFoundError as error:
