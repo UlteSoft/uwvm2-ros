@@ -102,12 +102,12 @@ def main():
     group = ["--wasm-preload-library", str(args.out / "ok.wasm"), "peer",
              "--wasm-policy-global", "init.local-defined-memories", "0",
              "--wasm-policy-group", "workers", "init.local-defined-memories", "1",
-             "--wasm-policy-group-add-module", "workers", "main",
              "--wasm-policy-group-add-module", "workers", "peer"]
     single = ["--wasm-policy-single", "main", "init.local-defined-memories", "2"]
     run("group-single", fixture="multi", flags=group + single)
     run("single-before-group", fixture="multi", flags=single + group)
-    run("group-limit", fixture="multi", flags=group, expected=126, diagnostic="reserve limit exceeded")
+    run("group-limit", fixture="multi", flags=group + ["--wasm-policy-group-add-module", "workers", "main"],
+        expected=126, diagnostic="reserve limit exceeded")
     run("process-ceiling", fixture="multi", flags=group + single +
         ["--wasm-process-initializer-limit", "local_defined_memories", "1"],
         expected=126, diagnostic="reserve limit exceeded")
