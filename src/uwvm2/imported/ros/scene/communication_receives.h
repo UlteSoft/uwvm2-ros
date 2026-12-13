@@ -42,7 +42,7 @@ namespace uwvm2::imported::ros::scene::communication_worker
         ::uwvm2::utils::container::std_vector<std::uint8_t> scratch,retained;
         std::size_t retained_size{};
         token consumer,pending;
-        std::uint64_t consumer_id{},deadline{},native_sequence{};
+        std::uint64_t consumer_id{},deadline{},native_sequence{},audit_wire_sequence{};
         receive_wire::reference reference,last_reference;
         communication::request_key pending_key;
         communication::receipt last;
@@ -95,6 +95,7 @@ namespace uwvm2::imported::ros::scene::communication_worker
                     if(!decode_received({scratch.data(),bytes},schema,deadline,decoded))return poison();
                     std::memcpy(retained.data(),scratch.data(),bytes);retained_size=bytes;
                     reference={limits.resource,limits.provider_generation,decoded.native_reference.sequence,decoded.native_reference.nonce};
+                    audit_wire_sequence=result.wire_sequence;
                     current=phase::borrowed;
                 }
                 else current=phase::idle;
@@ -132,6 +133,8 @@ namespace uwvm2::imported::ros::scene::communication_worker
             catch(...){return error::io;}
         }
     public:
+        std::uint64_t current_wire_sequence()const noexcept
+        {std::lock_guard lock{mutex};return current==phase::borrowed?audit_wire_sequence:0;}
         receives()=default;receives(receives const&)=delete;receives& operator=(receives const&)=delete;
         ~receives()
         {
@@ -192,6 +195,16 @@ namespace uwvm2::imported::ros::scene::communication_worker
             if(!configured||stopping.load()||poisoned)return error::cancelled;
             if(!valid(origin,topic()?permission::topic_reserve:permission::service_reserve))return error::denied;
             if(current==phase::settling)return error::busy;
+            // An expired guest poll can return timeout in the registry before this
+            // adapter consumes the worker's empty reply. Finish that request before
+            // accepting a fresh deadline. A retained record keeps its old deadline.
+            if(current==phase::reserving && until!=deadline && communication::now()>=deadline)
+            {
+                auto status=harvest();
+                if(current!=phase::idle)
+                    return current==phase::borrowed ? error::stale : status;
+                if(status!=error::again && status!=error::timeout)return status;
+            }
             if(current!=phase::idle&&until!=deadline)return error::stale;
             if(current==phase::reserving)
             {auto status=harvest();if(status!=error::ok)return status;}

@@ -1515,6 +1515,8 @@ auto const resolve_global_access{[&](wasm_u32 global_index) constexpr UWVM_THROW
 
 using wasm1_code = ::uwvm2::runtime::compiler::uwvm_int::optable::wasm1_code;
 
+// Local writes and control-flow changes invalidate the tracked MTE status
+// even when opcode combining is disabled.
 [[maybe_unused]] wasm_u32 mte_status_eqz_local{UINT32_MAX};
 [[maybe_unused]] wasm_u32 mte_status_eqz_mem{UINT32_MAX};
 [[maybe_unused]] ::std::size_t mte_status_eqz_cf_depth{SIZE_MAX};

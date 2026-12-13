@@ -80,6 +80,7 @@ namespace uwvm2::imported::ros::scene
             for(auto name:permission_report::module_operations)if(action==name)return true;
             return action=="module.permission.report"||action=="capability.revoke";
         }
+        if(action=="communication.profile.describe")return kind==purpose::context||kind==purpose::node||kind==purpose::type||kind==purpose::topic||kind==purpose::service;
         if(action=="capability.revoke"||action=="resource.close"||(action=="resource.observe"&&kind!=purpose::buffer))return true;
         if(action=="request.describe"||action=="request.release")
         {
@@ -364,6 +365,7 @@ namespace uwvm2::imported::ros::scene
         ::uwvm2::utils::container::std_set<caller> members;
         ::uwvm2::utils::container::std_set<caller> retired_members;
         ::uwvm2::utils::container::std_map<handle,account*> handles;
+        ::uwvm2::utils::container::std_map<handle,caller> handle_openers;
         struct cached_handle {handle id{};account* value{};};
         mutable std::array<cached_handle,4> recent_handles{};
         inline static std::atomic<handle> next{1};
@@ -436,7 +438,7 @@ namespace uwvm2::imported::ros::scene
             auto i=handles.find(id);if(i==handles.end())return false;
             auto& slot=recent_handles[id%recent_handles.size()];
             if(slot.id==id)slot={};
-            --i->second->open_handles;handles.erase(i);return true;
+            --i->second->open_handles;handles.erase(i);handle_openers.erase(id);return true;
         }
         static void increment(std::uint64_t& value) noexcept{if(value!=UINT64_MAX)++value;}
         static handle allocate() noexcept
@@ -680,7 +682,15 @@ namespace uwvm2::imported::ros::scene
             auto i=grants.find(alias);if(i==grants.end()||i->second.revoked)return error::denied;
             if(i->second.open_handles>=i->second.policy.max_handles)return error::again;
             auto id=allocate();if(!id)return error::too_large;
-            handles.emplace(id,&i->second);++i->second.open_handles;output=id;return error::success;
+            handles.emplace(id,&i->second);
+            try{handle_openers.emplace(id,who);}catch(...){handles.erase(id);throw;}
+            ++i->second.open_handles;output=id;return error::success;
+        }
+        /** A profile query may disclose only a capability opened by this caller incarnation. */
+        bool opened_by(caller who,handle id)const noexcept
+        {
+            std::lock_guard lock{mutex};auto found=handle_openers.find(id);
+            return member(who)&&found!=handle_openers.end()&&found->second.instance==who.instance&&found->second.generation==who.generation;
         }
         /** @brief Verify action and atomically reserve its full admission budget.
          * @param charge False only for trusted post-wait revalidation; the
@@ -944,16 +954,22 @@ namespace uwvm2::imported::ros::scene
                 ::uwvm2::utils::container::std_set<handle> keep(retain_handles->begin(),retain_handles->end());
                 for(auto it=handles.begin();it!=handles.end();)
                 {
-                    if(!keep.contains(it->first)){--it->second->open_handles;it=handles.erase(it);}
+                    if(!keep.contains(it->first)){auto id=it->first;++it;erase_handle(id);}
                     else ++it;
                 }
+            }
+            for(auto& [id,opener]:handle_openers)
+            {
+                (void)id;
+                for(auto const& [from,to]:mapping)
+                    if(from.instance==opener.instance&&from.generation==opener.generation){opener=to;break;}
             }
             members.swap(next_members);retired_members.swap(next_retired);
             return true;
         }
         template<typename Retire> void retire(Retire&& retire_resources)
         {
-            std::lock_guard lock{mutex};retired=true;members.clear();handles.clear();recent_handles={};
+            std::lock_guard lock{mutex};retired=true;members.clear();handles.clear();handle_openers.clear();recent_handles={};
             for(auto& [alias,a]:grants)a.open_handles=0;
             retire_resources();
         }
