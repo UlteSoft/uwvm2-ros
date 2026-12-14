@@ -101,8 +101,20 @@ verified before build/test. See
 [the acceptance checklist and executable helpers](../test/0080.product-qualification/README.md).
 Missing variables, missing SDKs, stale boot identities or inadequate resources
 are blockers requiring explicit reprovisioning; they must never select a
-generic fallback runner. The release workflow fails at selection and lists any
-requested target missing its admission or LLVM prefix in the job summary.
+generic fallback runner.
+
+Before a self-hosted job queues, a hosted step checks the path settings for
+every requested target. Release selection checks x86_64 on push and both
+architectures for a weekly or full manual run. An incomplete matrix is blocked
+in full. Upstream uses the x86_64 settings. The historical distribution job
+checks its admission file and the manual profile list. The job summary and
+annotations identify each missing or invalid key without publishing path values.
+
+This step can validate syntax only. Check that a matching runner is registered
+and online before dispatch. The runner checks the selected architecture against
+the admission and the real host, then verifies the lease, toolchain inventory,
+boot ID and live cgroup. Rerun the blocked workflow after provisioning. The
+selection contracts run separately in the Linux unit workflow.
 
 All self-hosted jobs are restricted to the canonical repository and trusted
 `main`; none is triggered by `pull_request` or `pull_request_target`. Disable

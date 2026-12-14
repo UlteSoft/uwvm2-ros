@@ -13,6 +13,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  admission-contracts:
+    name: Self-hosted runner selection contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Verify target selection and fail-closed configuration errors
+        run: python3 -I -B .github/scripts/test_runner_admission.py -v
   communication-receives:
     name: ROS receive deadlines and acknowledgements
     runs-on: ubuntu-24.04

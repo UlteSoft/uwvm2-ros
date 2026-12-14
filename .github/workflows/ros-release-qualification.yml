@@ -24,27 +24,19 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - id: plan
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Validate every requested runner setting before dispatch
+        id: plan
         env:
-          FULL: ${{ github.event_name == 'schedule' || inputs.matrix == 'full' }}
-          PRIMARY_CONFIGURED: ${{ vars.ROS_X86_64_ADMISSION != '' && vars.ROS_X86_64_LLVM23_PREFIX != '' }}
-          ARM_CONFIGURED: ${{ vars.ROS_AARCH64_ADMISSION != '' && vars.ROS_AARCH64_LLVM23_PREFIX != '' }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          requested = [('PRIMARY_CONFIGURED', {'name':'Linux x86_64 release candidate','label':'ros-x86_64-cgroup64','admission':'ROS_X86_64_ADMISSION','llvm':'ROS_X86_64_LLVM23_PREFIX'})]
-          if os.environ['FULL'] == 'true':
-              requested.append(('ARM_CONFIGURED', {'name':'Linux AArch64 qualification candidate','label':'ros-aarch64-cgroup64','admission':'ROS_AARCH64_ADMISSION','llvm':'ROS_AARCH64_LLVM23_PREFIX'}))
-          missing = [row['label'] for flag, row in requested if os.environ[flag] != 'true']
-          if missing:
-              message = 'Guarded release qualification unavailable for ' + ', '.join(missing) + '. Configure its admission file and LLVM prefix on a registered runner.'
-              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-                  print(message, file=summary)
-              raise SystemExit(message)
-          rows = [row for _, row in requested]
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
-              stream.write('matrix='+json.dumps({'include': rows}, separators=(',', ':'))+'\n')
-          PY
+          MODE: ${{ (github.event_name == 'schedule' || inputs.matrix == 'full') && 'full' || 'primary' }}
+          ROS_X86_64_ADMISSION: ${{ vars.ROS_X86_64_ADMISSION }}
+          ROS_X86_64_LLVM23_PREFIX: ${{ vars.ROS_X86_64_LLVM23_PREFIX }}
+          ROS_AARCH64_ADMISSION: ${{ vars.ROS_AARCH64_ADMISSION }}
+          ROS_AARCH64_LLVM23_PREFIX: ${{ vars.ROS_AARCH64_LLVM23_PREFIX }}
+        run: python3 -I -B .github/scripts/runner_admission.py "$MODE"
 
   product:
     name: ${{ matrix.name }} / guarded contracts, ROS units and AOT
@@ -61,6 +53,7 @@ jobs:
       matrix: ${{ fromJSON(needs.selection.outputs.matrix) }}
     env:
       PYTHONDONTWRITEBYTECODE: '1'
+      EXPECTED_MACHINE: ${{ matrix.machine }}
       ADMISSION: ${{ vars[matrix.admission] }}
       LLVM23_PREFIX: ${{ vars[matrix.llvm] }}
       CMAKE_BUILD_PARALLEL_LEVEL: '1'
@@ -83,7 +76,7 @@ jobs:
       - name: Admit the existing runner and hold the global lease through build and execution
         run: |
           python3 -B test/0080.product-qualification/receipt.py command --out "$EVIDENCE" --id resource --timeout 19500 -- \
-            python3 -B test/0080.product-qualification/guarded.py --source "$GITHUB_WORKSPACE" --admission "$ADMISSION" --out "$EVIDENCE/resources.json" -- \
+            python3 -B test/0080.product-qualification/guarded.py --expected-machine "$EXPECTED_MACHINE" --source "$GITHUB_WORKSPACE" --admission "$ADMISSION" --out "$EVIDENCE/resources.json" -- \
             python3 -B test/0080.product-qualification/product.py --source "$GITHUB_WORKSPACE" --out "$EVIDENCE" --llvm-prefix "$LLVM23_PREFIX"
       - name: Seal exact source, release ELF and logs / unrun dimensions remain untested
         if: always()

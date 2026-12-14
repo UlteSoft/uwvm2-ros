@@ -46,6 +46,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--admission", type=Path, required=True)
+    parser.add_argument("--expected-machine", choices=("x86_64", "aarch64"),
+                        help="Require the native architecture selected by the workflow")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("argv", nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -80,8 +82,12 @@ def main():
     try:
         config = json.loads(args.admission.read_text())
         report["admission_sha256"] = sha(args.admission)
-        if set(config) != required or config["schema_version"] != 1:
+        if not isinstance(config, dict) or set(config) != required or config["schema_version"] != 1:
             raise ValueError("complete reviewed runner identity required; see runner-admission.example.json")
+        if args.expected_machine and config["machine"] != args.expected_machine:
+            raise ValueError("runner admission differs from the requested architecture")
+        if os.uname().machine != config["machine"]:
+            raise ValueError("native runner architecture differs from its reviewed profile")
         if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
             raise ValueError("owned cleanup requires Linux pidfd support")
         lock = Path(config["global_lock"])
@@ -98,7 +104,8 @@ def main():
         if not provision_path.is_absolute() or sha(provision_path) != config["provision_sha256"]:
             raise ValueError("reviewed provisioning manifest differs")
         provision = json.loads(provision_path.read_text())
-        if provision.get("schema_version") != 1 or not provision.get("files"):
+        if (not isinstance(provision, dict) or provision.get("schema_version") != 1
+                or not isinstance(provision.get("files"), dict) or not provision["files"]):
             raise ValueError("reviewed provisioning inventory is empty or invalid")
         prefix = Path(provision["llvm_prefix"]).resolve(strict=True)
         xmake = Path(provision["xmake"]).resolve(strict=True)
@@ -116,8 +123,6 @@ def main():
             raise ValueError("actual xmake lookup differs from provisioning inventory")
         os.environ["UWVM_QUALIFIED_LLVM_PREFIX"] = str(prefix)
         report["provision"] = {"path": str(provision_path), "sha256": config["provision_sha256"], "files": len(provision["files"])}
-        if os.uname().machine != config["machine"]:
-            raise ValueError("native runner architecture differs from its reviewed profile")
         helper = args.source / "test/0073.ros-tests/support/source/ros_cgroup/probe.py"
         spec = importlib.util.spec_from_file_location("qualification_cgroup", helper)
         module = importlib.util.module_from_spec(spec)

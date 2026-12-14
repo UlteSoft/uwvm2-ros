@@ -42,13 +42,26 @@ jobs:
             sudo apt-get -qq update
             sudo apt-get -y install --no-install-recommends clang-18 lld-18
           fi
-      - name: Build the release VM with its pinned LLVM, libc++ and OpenSSL
+      - name: Configure the release VM and build pinned LLVM, libc++ and OpenSSL
         run: |
           export PATH="$(dirname "$UWVM_CI_CXX"):$PATH"
-          xmake f -y -c -m release -p linux -a x86_64 -o build/ros \
+          # Xmake truncates CMake diagnostics in quiet mode. Keep the original
+          # exit status and show bounded output even on a failed configure.
+          log="$RUNNER_TEMP/ros-configure.log"
+          xmake f -v -y -c -m release -p linux -a x86_64 -o build/ros \
             --use-llvm-compiler=y --use-cxx-module=n --march=none \
             --execution-int=uwvm-int --execution-jit=llvm --llvm-build-targets=Native \
-            --llvm-build-jobs=3 --openssl-build-jobs=3 --import-u2rosv2=y
+            --llvm-build-jobs=3 --openssl-build-jobs=3 --import-u2rosv2=y >"$log" 2>&1 || {
+              status=$?
+              tail -n 100 "$log"
+              df -h "$GITHUB_WORKSPACE"
+              free -h
+              exit "$status"
+            }
+          tail -n 10 "$log"
+      - name: Build the configured release VM
+        run: |
+          export PATH="$(dirname "$UWVM_CI_CXX"):$PATH"
           xmake -j1 uwvm2-ros
       - name: Execute the SDK guest, launch edges, WASI, Memory64 and tail calls
         run: |
@@ -57,6 +70,17 @@ jobs:
           python3 -B tools/ci/linux_smoke/product_checks.py --vm "${products[0]}" \
             --sdk-root "$UWVM_ROS_SDK_ROOT" --guest-cc /usr/bin/clang-18 --wasm-ld /usr/bin/wasm-ld-18 \
             --wat2wasm "$UWVM_CI_WAT2WASM" --out "$RUNNER_TEMP/ros-product-checks"
+      - name: Retain configuration diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ros-configure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ros-configure.log
+            build/ros/bundled-runtimes/*/CMakeFiles/CMakeConfigureLog.yaml
+            build/ros/bundled-llvm/*/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

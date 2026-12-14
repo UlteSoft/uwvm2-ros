@@ -1,0 +1,6 @@
+self-hosted-runner:
+  labels:
+    - ros-x86_64-cgroup64
+    - ros-aarch64-cgroup64
+    - ros-sdk
+    - ros-cgroup64
