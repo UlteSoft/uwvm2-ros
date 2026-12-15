@@ -19,7 +19,7 @@ namespace uwvm2::imported::ros::scene::platform_extensions
         return nullptr;
     }
     inline constexpr auto agilex_default=find_agilex_profile("scout_ros@0.3.3")->id;
-    enum class platform_id { agibot, agilex, booster, boston_dynamics, clearpath, deep_robotics, dobot, doosan, elephant, fanuc, flexiv, fourier, franka, hello_robot, kinova, kuka, abb, leju, limx, nvidia, nvidia_groot, nvidia_isaac_ros, nvidia_isaac_sim, pal, realman, robotis, ros, ros1, ros2, trossen, ubtech, ufactory, unitree, universal_robots, wasi, yaskawa };
+    enum class platform_id { agibot, agilex, booster, boston_dynamics, clearpath, deep_robotics, dobot, doosan, elephant, fanuc, flexiv, fourier, franka, hello_robot, kinova, kuka, abb, leju, limx, nvidia, nvidia_groot, nvidia_isaac_ros, nvidia_isaac_sim, pal, realman, robotis, ros, ros1, ros2, trossen, ubtech, ufactory, unitree, universal_robots, wasi, yaskawa, robot_state };
     inline constexpr std::string_view booster_child="uwvm_ros_v2.platform_extension.booster.v1";
     struct booster_profile {std::string_view name; std::uint32_t id,version; unsigned ros;};
     inline constexpr booster_profile booster_profiles[]{
@@ -175,11 +175,11 @@ namespace uwvm2::imported::ros::scene::platform_extensions
     }
     inline constexpr auto kuka_default=find_kuka_profile("iiqka-os2@2.0.0")->id;
 #include "platform_remaining_profiles.inc"
-    inline constexpr std::array<std::string_view,36> all_platforms{
+    inline constexpr std::array<std::string_view,37> all_platforms{
         "abb","agibot","agilex","booster","boston_dynamics","clearpath","deep_robotics","dobot",
         "doosan","elephant","fanuc","flexiv","fourier","franka","hello_robot","kinova","kuka","leju",
         "limx","nvidia","nvidia-groot","nvidia-isaac-ros","nvidia-isaac-sim","pal","realman","robotis",
-        "ros","ros1","ros2","trossen","ubtech","ufactory","unitree","universal_robots","wasi","yaskawa"};
+        "robot_state","ros","ros1","ros2","trossen","ubtech","ufactory","unitree","universal_robots","wasi","yaskawa"};
     inline constexpr bool local_codec_module(std::string_view name) noexcept
     {
         if(!name.starts_with(module_prefix)||!name.ends_with(".v1"))return false;

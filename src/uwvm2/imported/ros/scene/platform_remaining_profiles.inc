@@ -153,6 +153,7 @@
     inline constexpr ros2_profile ros2_profiles[]{
         {"humble@2.0.0",0xbc0c38b8u,0x020000u,2u},
         {"jazzy@2.0.0",0x55990969u,0x020000u,2u},
+#include "platform_industrial_ros2_profiles.inc"
     };
     inline constexpr ros2_profile const* find_ros2_profile(std::string_view name) noexcept
     {
@@ -247,6 +248,33 @@
     }
     inline constexpr auto yaskawa_default=find_yaskawa_profile("motoros2@0.2.0")->id;
     inline constexpr std::uint32_t yaskawa_version_of(std::uint32_t id) noexcept { for(auto const& p:yaskawa_profiles) if(p.id==id) return p.version; return UINT32_MAX; }
+    inline constexpr std::string_view robot_state_child = "uwvm_ros_v2.platform_extension.robot_state.v1";
+    struct state_entry { std::string_view name; std::uint32_t id; std::string_view joints; std::uint32_t type, count; };
+    inline constexpr state_entry state_profiles[]{
+#include "robot_state_profiles.inc"
+    };
+    inline constexpr state_entry const* state_profile(std::uint32_t id) noexcept
+    {
+        // registry.py emits the table in ascending ID order.
+        std::size_t first{}, end{std::size(state_profiles)};
+        while(first < end)
+        {
+            auto const mid = first + (end - first) / 2;
+            if(state_profiles[mid].id < id) first = mid + 1;
+            else end = mid;
+        }
+        return first < std::size(state_profiles) && state_profiles[first].id == id ? state_profiles + first : nullptr;
+    }
+    inline bool find_robot_state_profile_id(std::string_view name, std::uint32_t& id) noexcept
+    {
+        for(auto const& entry : state_profiles)
+            if(entry.name == name) { id = entry.id; return true; }
+        return false;
+    }
+    inline constexpr std::uint32_t robot_state_version_of(std::uint32_t id) noexcept
+    {
+        return state_profile(id) ? 0x010000u : UINT32_MAX;
+    }
     struct remaining_descriptor {
         platform_id id;
         std::string_view child;
@@ -274,7 +302,7 @@
     inline bool find_universal_robots_profile_id(std::string_view name, std::uint32_t& out) noexcept { if(auto const* p=find_universal_robots_profile(name)) { out=p->id; return true; } return false; }
     inline bool find_wasi_profile_id(std::string_view name, std::uint32_t& out) noexcept { if(auto const* p=find_wasi_profile(name)) { out=p->id; return true; } return false; }
     inline bool find_yaskawa_profile_id(std::string_view name, std::uint32_t& out) noexcept { if(auto const* p=find_yaskawa_profile(name)) { out=p->id; return true; } return false; }
-    inline constexpr std::array<remaining_descriptor, 20> remaining_descriptors{{
+    inline constexpr std::array<remaining_descriptor, 21> remaining_descriptors{{
         {platform_id::abb, abb_child, abb_default, &find_abb_profile_id, &abb_version_of},
         {platform_id::leju, leju_child, leju_default, &find_leju_profile_id, &leju_version_of},
         {platform_id::limx, limx_child, limx_default, &find_limx_profile_id, &limx_version_of},
@@ -295,4 +323,5 @@
         {platform_id::universal_robots, universal_robots_child, universal_robots_default, &find_universal_robots_profile_id, &universal_robots_version_of},
         {platform_id::wasi, wasi_child, wasi_default, &find_wasi_profile_id, &wasi_version_of},
         {platform_id::yaskawa, yaskawa_child, yaskawa_default, &find_yaskawa_profile_id, &yaskawa_version_of},
+        {platform_id::robot_state, robot_state_child, 0u, &find_robot_state_profile_id, &robot_state_version_of},
     }};

@@ -22,7 +22,7 @@
 namespace uwvm2::imported::ros::scene::agibot
 {
     struct endpoint { std::array<std::uint64_t,4> digest; unsigned version,role,request,response; bool motion; platform_extensions::platform_id platform{}; std::int32_t method{-1}; };
-    enum class path {common,feedback,command,agilex_feedback,agilex_command,booster_feedback,booster_command,boston_dynamics_feedback,boston_dynamics_command,clearpath_feedback,clearpath_command,deep_robotics_feedback,deep_robotics_command,dobot_feedback,dobot_command,doosan_feedback,doosan_command,elephant_feedback,elephant_command,fanuc_feedback,fanuc_command,flexiv_feedback,flexiv_command,fourier_feedback,fourier_command,franka_feedback,franka_command,hello_robot_feedback,hello_robot_command,kinova_feedback,kinova_command,kuka_feedback,kuka_command,abb_feedback,abb_command,leju_feedback,leju_command,limx_feedback,limx_command,nvidia_feedback,nvidia_command,nvidia_groot_feedback,nvidia_groot_command,nvidia_isaac_ros_feedback,nvidia_isaac_ros_command,nvidia_isaac_sim_feedback,nvidia_isaac_sim_command,pal_feedback,pal_command,realman_feedback,realman_command,robotis_feedback,robotis_command,ros_feedback,ros_command,ros1_feedback,ros1_command,ros2_feedback,ros2_command,trossen_feedback,trossen_command,ubtech_feedback,ubtech_command,ufactory_feedback,ufactory_command,unitree_feedback,unitree_command,universal_robots_feedback,universal_robots_command,wasi_feedback,wasi_command,yaskawa_feedback,yaskawa_command};
+    enum class path {common,feedback,command,agilex_feedback,agilex_command,booster_feedback,booster_command,boston_dynamics_feedback,boston_dynamics_command,clearpath_feedback,clearpath_command,deep_robotics_feedback,deep_robotics_command,dobot_feedback,dobot_command,doosan_feedback,doosan_command,elephant_feedback,elephant_command,fanuc_feedback,fanuc_command,flexiv_feedback,flexiv_command,fourier_feedback,fourier_command,franka_feedback,franka_command,hello_robot_feedback,hello_robot_command,kinova_feedback,kinova_command,kuka_feedback,kuka_command,abb_feedback,abb_command,leju_feedback,leju_command,limx_feedback,limx_command,nvidia_feedback,nvidia_command,nvidia_groot_feedback,nvidia_groot_command,nvidia_isaac_ros_feedback,nvidia_isaac_ros_command,nvidia_isaac_sim_feedback,nvidia_isaac_sim_command,pal_feedback,pal_command,realman_feedback,realman_command,robotis_feedback,robotis_command,ros_feedback,ros_command,ros1_feedback,ros1_command,ros2_feedback,ros2_command,trossen_feedback,trossen_command,ubtech_feedback,ubtech_command,ufactory_feedback,ufactory_command,unitree_feedback,unitree_command,universal_robots_feedback,universal_robots_command,wasi_feedback,wasi_command,yaskawa_feedback,yaskawa_command,robot_state_feedback};
     inline bool permits(endpoint const* e,path selected) noexcept
     {
         if(selected==path::common)return true;
@@ -189,6 +189,8 @@ namespace uwvm2::imported::ros::scene::agibot
         {"kuka.read",{},{}}, {"kuka.publish",{},{}}, {"kuka.call",{},{}}
     };
 #include "platform_remaining_routes.inc"
+#include "platform_industrial_ros2_routes.inc"
+#include "robot_state_routes.inc"
     inline constexpr schema_contract::operation carriers[]{
         {"agibot.read",{},{}}, {"agibot.publish",{},{}}, {"agibot.call",{},{}}
     };
@@ -198,6 +200,8 @@ namespace uwvm2::imported::ros::scene::agibot
             [](endpoint const& e, auto const& value){return e.digest < value;});
         if(rem_current != std::end(remaining_endpoints) && rem_current->digest == digest)
             return rem_current;
+        for(auto const& e : state_endpoints) if(e.digest==digest) return &e;
+        for(auto const& e : industrial_endpoints) if(e.digest==digest) return &e;
         auto const hello_robot_current = std::lower_bound(std::begin(hello_robot_by_digest),std::end(hello_robot_by_digest),digest,
             [](std::uint16_t i, auto const& value){return hello_robot_endpoints[i].digest < value;});
         if(hello_robot_current != std::end(hello_robot_by_digest) && hello_robot_endpoints[*hello_robot_current].digest == digest)

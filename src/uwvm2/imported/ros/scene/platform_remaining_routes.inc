@@ -106,6 +106,7 @@
     inline constexpr schema_contract::operation unitree_carriers[]{ {"unitree.read",{},{}}, {"unitree.publish",{},{}}, {"unitree.call",{},{}} };
     inline constexpr schema_contract::operation universal_robots_carriers[]{ {"universal_robots.read",{},{}}, {"universal_robots.publish",{},{}}, {"universal_robots.call",{},{}} };
     inline constexpr schema_contract::operation wasi_carriers[]{ {"wasi.read",{},{}}, {"wasi.publish",{},{}}, {"wasi.call",{},{}} };
+    inline constexpr schema_contract::operation state_read{"robot_state.read",{}, {}};
     inline constexpr schema_contract::operation yaskawa_carriers[]{ {"yaskawa.read",{},{}}, {"yaskawa.publish",{},{}}, {"yaskawa.call",{},{}} };
     inline constexpr schema_contract::operation const* remaining_carrier(platform_extensions::platform_id p, unsigned role) noexcept {
         switch(p) {
@@ -128,6 +129,7 @@
         case platform_extensions::platform_id::unitree: return &unitree_carriers[role];
         case platform_extensions::platform_id::universal_robots: return &universal_robots_carriers[role];
         case platform_extensions::platform_id::wasi: return &wasi_carriers[role];
+        case platform_extensions::platform_id::robot_state: return role == 0 ? &state_read : nullptr;
         case platform_extensions::platform_id::yaskawa: return &yaskawa_carriers[role];
         default: return nullptr;
         }

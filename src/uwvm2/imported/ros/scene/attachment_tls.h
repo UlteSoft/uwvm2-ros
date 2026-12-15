@@ -316,6 +316,8 @@ namespace uwvm2::imported::ros::scene::attachment_tls
         }
         bool same_endpoint(channel const& other)const noexcept{return local_.same_endpoint(other.local_);}
         auto endpoint_identity()const noexcept{return local_.endpoint_identity();}
+        bool peer_exited()const noexcept{return local_.peer_exited();}
+        bool wait_peer_exit()const noexcept{return local_.wait_peer_exit();}
         explicit operator bool()const noexcept{return static_cast<bool>(local_);}
         void close()noexcept
         {

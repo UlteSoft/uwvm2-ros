@@ -81,6 +81,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::full
         ext_universal_robots,
         ext_wasi,
         ext_yaskawa,
+        ext_robot_state,
         count
     };
 

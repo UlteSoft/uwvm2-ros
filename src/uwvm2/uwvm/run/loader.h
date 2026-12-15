@@ -785,6 +785,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
         UWVM_LOAD_EXT_PLATFORM(universal_robots)
         UWVM_LOAD_EXT_PLATFORM(wasi)
         UWVM_LOAD_EXT_PLATFORM(yaskawa)
+        UWVM_LOAD_EXT_PLATFORM(robot_state)
 #undef UWVM_LOAD_EXT_PLATFORM
         if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::local_imported_module.module_name))
         {

@@ -8,6 +8,13 @@
 namespace uwvm2::imported::ros::scene::boston_dynamics
 {
     struct proto_field { std::uint32_t number; std::uint16_t nested; std::uint8_t type,repeated; };
+    struct proto_table
+    {
+        unsigned profile;
+        std::span<unsigned const> ids;
+        std::span<agibot::plan const> schemas;
+        std::span<proto_field const> fields;
+    };
 #include "platform_boston_dynamics_tables.inc"
     using bytes=std::span<std::uint8_t const>;
 
@@ -69,13 +76,13 @@ namespace uwvm2::imported::ros::scene::boston_dynamics
         }
         return true;
     }
-    inline bool message(bytes& input,unsigned schema,unsigned depth,bool finite,unsigned end_group=0) noexcept
+    inline bool message(proto_table const& table,bytes& input,unsigned schema,unsigned depth,bool finite,unsigned end_group=0) noexcept
     {
         if(depth>=64)return false;
         std::span<proto_field const> fields{};
-        if(schema<std::size(proto_schemas))
+        if(schema<table.schemas.size())
         {
-            auto p=proto_schemas[schema];fields=std::span{proto_fields}.subspan(p.start,p.count);
+            auto p=table.schemas[schema];fields=table.fields.subspan(p.start,p.count);
         }
         while(!input.empty())
         {
@@ -100,11 +107,11 @@ namespace uwvm2::imported::ros::scene::boston_dynamics
                     else while(!part.empty())if(!primitive(part,kind,f->type,finite))return false;
                 }
                 else if(f->type==9 && !utf8(part))return false;
-                else if(f->type==11 && !message(part,f->nested,depth+1,finite))return false;
+                else if(f->type==11 && !message(table,part,f->nested,depth+1,finite))return false;
             }
             else if(wire==3)
             {
-                if(!message(input,known?f->nested:65535,depth+1,finite,number))return false;
+                if(!message(table,input,known?f->nested:65535,depth+1,finite,number))return false;
             }
             else if(!primitive(input,wire,known?f->type:0,finite))return false;
         }
@@ -116,14 +123,15 @@ namespace uwvm2::imported::ros::scene::boston_dynamics
     {
         using namespace platform_extensions;
         required=0;
-        if(profile==boston_dynamics_default)
+        for(auto const& table : proto_tables)
         {
+            if(table.profile!=profile)continue;
             if(big || rmw_buffer)return agibot::invalid;
             if(input.size()>agibot::max_frame)return agibot::too_large;
-            auto it=std::lower_bound(std::begin(proto_ids),std::end(proto_ids),type);
-            if(it==std::end(proto_ids)||*it!=type)return agibot::unsupported;
+            auto it=std::lower_bound(table.ids.begin(),table.ids.end(),type);
+            if(it==table.ids.end()||*it!=type)return agibot::unsupported;
             auto copy=input;
-            if(!message(copy,static_cast<unsigned>(it-proto_ids),0,finite))return agibot::invalid;
+            if(!message(table,copy,static_cast<unsigned>(it-table.ids.begin()),0,finite))return agibot::invalid;
             required=input.size();
             if(required>output.size())return agibot::too_large;
             if(required)std::memcpy(output.data(),input.data(),required);

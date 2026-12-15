@@ -5769,7 +5769,7 @@ namespace uwvm2::runtime::lib
                        ext == u8"realman.v1" || ext == u8"robotis.v1" || ext == u8"ros.v1" ||
                        ext == u8"ros1.v1" || ext == u8"ros2.v1" || ext == u8"trossen.v1" ||
                        ext == u8"ubtech.v1" || ext == u8"ufactory.v1" || ext == u8"unitree.v1" ||
-                       ext == u8"universal_robots.v1" || ext == u8"wasi.v1" || ext == u8"yaskawa.v1";
+                       ext == u8"universal_robots.v1" || ext == u8"wasi.v1" || ext == u8"yaskawa.v1" || ext == u8"robot_state.v1";
             }
             if(name.starts_with(u8"uwvm_ros"))
             {
@@ -5989,7 +5989,7 @@ namespace uwvm2::runtime::lib
                        ext == u8"realman.v1" || ext == u8"robotis.v1" || ext == u8"ros.v1" ||
                        ext == u8"ros1.v1" || ext == u8"ros2.v1" || ext == u8"trossen.v1" ||
                        ext == u8"ubtech.v1" || ext == u8"ufactory.v1" || ext == u8"unitree.v1" ||
-                       ext == u8"universal_robots.v1" || ext == u8"wasi.v1" || ext == u8"yaskawa.v1";
+                       ext == u8"universal_robots.v1" || ext == u8"wasi.v1" || ext == u8"yaskawa.v1" || ext == u8"robot_state.v1";
             }
             if(name.starts_with(u8"uwvm_ros"))
             {
@@ -6405,6 +6405,14 @@ namespace uwvm2::runtime::lib
             return false;
         }
 
+        // Address masking and sharing are independent properties of the resolved
+        // owner. Even a plain shared memory needs atomic byte copies when the
+        // caller has no active WASI thread context (including Wasm imports).
+        [[nodiscard]] inline constexpr bool requires_checked_preload_copy(native_memory_t const& memory) noexcept
+        {
+            return memory.memtag_shadow.shared() || memory.memtag_shadow.ignored_bits() != 0u;
+        }
+
         [[nodiscard]] inline constexpr bool
             preload_memory_read_impl(::std::size_t memory_index, ::std::uint_least64_t offset, void* destination, ::std::size_t size) noexcept
         {
@@ -6413,7 +6421,7 @@ namespace uwvm2::runtime::lib
 
             resolved_preload_memory_t resolved{};
             if(!try_build_preload_memory_descriptor(memory_index, nullptr, ::std::addressof(resolved), nullptr)) [[unlikely]] { return false; }
-            if(resolved.native_memory != nullptr && resolved.native_memory->memtag_shadow.ignored_bits())
+            if(resolved.native_memory != nullptr && requires_checked_preload_copy(*resolved.native_memory))
             {
                 auto const* const active_mod{get_active_preload_runtime_module()};
                 ::uwvm2::extension::memtag::scoped_access_checks const mem_checks{active_mod == nullptr || active_mod->memory_checks_tags(memory_index)};
@@ -6479,7 +6487,7 @@ namespace uwvm2::runtime::lib
 
             resolved_preload_memory_t resolved{};
             if(!try_build_preload_memory_descriptor(memory_index, nullptr, ::std::addressof(resolved), nullptr)) [[unlikely]] { return false; }
-            if(resolved.native_memory != nullptr && resolved.native_memory->memtag_shadow.ignored_bits())
+            if(resolved.native_memory != nullptr && requires_checked_preload_copy(*resolved.native_memory))
             {
                 auto const* const active_mod{get_active_preload_runtime_module()};
                 ::uwvm2::extension::memtag::scoped_access_checks const mem_checks{active_mod == nullptr || active_mod->memory_checks_tags(memory_index)};

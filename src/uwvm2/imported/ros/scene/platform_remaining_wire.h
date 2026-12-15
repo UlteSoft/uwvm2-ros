@@ -3,6 +3,7 @@
 #include "platform_module.h"
 #include "platform_agibot_cdr.h"
 #include "schema_contract.h"
+#include "robot_state_wire.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -113,6 +114,9 @@ namespace uwvm2::imported::ros::scene::remaining_platforms
         {69,2},
         {71,4},
     };
+    struct industrial_type { unsigned profile, type, plan; };
+#include "platform_industrial_ros2_tables.inc"
+
     inline agibot::status packed_copy(std::span<std::uint8_t const> input, std::span<std::uint8_t> output,
         std::size_t expected, std::size_t& required, bool big, bool rmw_buffer, bool check_f32_finite) noexcept
     {
@@ -283,6 +287,10 @@ namespace uwvm2::imported::ros::scene::remaining_platforms
             unsigned ros_mode = 99u; bool found_prof = false;
             for(auto const& p : ros2_profiles) if(p.id == profile) { ros_mode = p.ros; found_prof = true; break; }
             if(!found_prof) return agibot::unsupported;
+            for(auto const& entry : industrial_types)
+                if(entry.profile==profile && entry.type==type)
+                    return agibot::convert_plan(industrial_plans, industrial_fields, entry.plan, direction, big,
+                                                input, output, required, finite, rmw_buffer);
             if(type == 1u || type == 0xcad90ef6u)
             {
                 return agibot::convert_plan(schemas, members, 13u, direction, big, input, output, required, finite, rmw_buffer, ros_mode == 1u);
@@ -371,6 +379,8 @@ namespace uwvm2::imported::ros::scene::remaining_platforms
             }
             return agibot::unsupported;
         }
+        case platform_id::robot_state:
+            return robot_state::convert(profile, type, big, rmw_buffer, input, output, required);
         case platform_id::yaskawa:
         {
             unsigned ros_mode = 99u; bool found_prof = false;

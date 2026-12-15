@@ -58,7 +58,14 @@ public:
 }
 int main(int argc,char** argv)
 {
-    if(argc!=8)return 22;
+    if(argc!=8 && argc!=9)return 22;
+    int observation_fd{-1};
+    if(argc==9)
+    {
+        std::string_view arg=argv[8];
+        auto r=std::from_chars(arg.data(),arg.data()+arg.size(),observation_fd);
+        if(r.ec!=std::errc{} || r.ptr!=arg.data()+arg.size() || observation_fd<3)return 22;
+    }
     std::array<std::uint64_t,6> numbers{};
     for(unsigned i{};i<numbers.size();++i)
     {
@@ -70,5 +77,5 @@ int main(int argc,char** argv)
     if(at==std::end(names)||*at!=argv[5]||numbers[0]>INT_MAX||numbers[5]>INT_MAX||numbers[4]>a::max_frame)return 22;
     auto const& endpoint=contracts[at-std::begin(names)];
     ros_peer backend(static_cast<int>(numbers[5]),endpoint);
-    return a::serve(static_cast<int>(numbers[0]),{numbers[1],numbers[2],numbers[3]},endpoint,backend,numbers[4]);
+    return a::serve(static_cast<int>(numbers[0]),{numbers[1],numbers[2],numbers[3]},endpoint,backend,numbers[4],observation_fd);
 }

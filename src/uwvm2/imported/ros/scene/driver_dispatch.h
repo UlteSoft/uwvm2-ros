@@ -175,7 +175,7 @@ namespace uwvm2::imported::ros::scene
                                  unsigned hello_robot_profile=platform_extensions::hello_robot_default,
                                  unsigned kinova_profile=platform_extensions::kinova_default,
                                  unsigned kuka_profile=platform_extensions::kuka_default,
-                                 std::array<std::uint32_t,20> const& remaining_profiles={})const noexcept
+                                 std::array<std::uint32_t,platform_extensions::remaining_descriptors.size()> const& remaining_profiles={})const noexcept
         {
             std::lock_guard lock{mutex_};for(auto const& row:entries_)
             {

@@ -7423,10 +7423,19 @@ struct runtime_local_func_llvm_jit_emit_state_t
     {
         return memory_executes_memtag(current_memory_index);
     }
-#if (defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__)) && !LLVM_THREAD_SANITIZER_BUILD
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+    // Computed lazily, once per function with shared software tag checks.
+    bool shared_owner_count_checked{};
+    bool unique_shared_owner{};
     ::llvm::AllocaInst* shared_memtag_reader_length{};
     ::llvm::Value* shared_memtag_gate{};
     ::llvm::Function* shared_memtag_release_helper{};
+    bool shared_private_lease_checked{};
+    bool shared_private_lease_eligible{};
+    bool shared_memtag_private_metadata_emitted{};
+    bool last_direct_pointer_plain_private_nontrapping{};
 #endif
 
     // Forces Wasm calls through the runtime raw bridge instead of direct typed declarations.
@@ -9276,8 +9285,12 @@ namespace sealed_compact_codegen {
     if(state.llvm_public_entry_function != nullptr && state.llvm_public_entry_function != state.llvm_function)
     { restore_x86_tail_invoke_stacks(*state.llvm_public_entry_function); }
 #endif
-#if (defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__)) && !LLVM_THREAD_SANITIZER_BUILD
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
     if(state.shared_memtag_reader_length != nullptr) { finish_llvm_jit_shared_memtag_lease(state); }
+    else if(state.shared_memtag_private_metadata_emitted && state.llvm_function != nullptr)
+    { clear_llvm_jit_shared_memtag_private_metadata(*state.llvm_function); }
 #endif
     if(!verify_llvm_jit_function(*state.llvm_function, state.verify_llvm_jit_ir)) [[unlikely]] { return false; }
     if(state.debug_native_provenance != nullptr)
@@ -12131,7 +12144,36 @@ struct llvm_jit_simd_scalar_traits<::uwvm2::runtime::compiler::shared::wasm1p1_s
 [[nodiscard]] inline ::llvm::Instruction* emit_llvm_jit_shared_memtag_move(::llvm::IRBuilder<>& b,
     ::llvm::Value* address, ::llvm::IntegerType* type, ::llvm::Value* store = nullptr) noexcept
 {
-    if(!type->isIntegerTy(8u)) { return emit_threaded_scalar_move(b,address,type,store,true); }
+    if(!type->isIntegerTy(8u))
+    {
+        if(auto* move = emit_threaded_scalar_move(b,address,type,store,true)) { return move; }
+        if constexpr(sizeof(void*) != 4u) { return nullptr; }
+        // Narrow hosts may lack an unaligned move for the complete value.
+        // A plain Wasm access may tear across bytes. Keep every shared byte
+        // atomic inside the same checked reader region. Atomic opcodes use SC.
+        unsigned const width{type->getBitWidth()};
+        if(width != 16u && width != 32u && width != 64u) { return nullptr; }
+        ::llvm::Value* value{::llvm::ConstantInt::get(type,0u)};
+        ::llvm::Instruction* last{};
+        for(unsigned bit{}; bit < width; bit += 8u)
+        {
+            auto* const p{b.CreateGEP(b.getInt8Ty(),address,b.getInt32(bit / 8u))};
+            if(store)
+            {
+                auto* const byte{b.CreateTrunc(b.CreateLShr(store,bit),b.getInt8Ty())};
+                auto* const write{b.CreateAlignedStore(byte,p,::llvm::Align{1u},true)};
+                write->setAtomic(::llvm::AtomicOrdering::Monotonic);
+                last = write;
+            }
+            else
+            {
+                auto* const read{b.CreateAlignedLoad(b.getInt8Ty(),p,::llvm::Align{1u},true)};
+                read->setAtomic(::llvm::AtomicOrdering::Monotonic);
+                value = b.CreateOr(value,b.CreateShl(b.CreateZExt(read,type),bit));
+            }
+        }
+        return store ? last : ::llvm::cast<::llvm::Instruction>(value);
+    }
     if(store)
     {
         auto* const move{b.CreateAlignedStore(store,address,::llvm::Align{1u},true)};
@@ -13800,6 +13842,12 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
         [&](::llvm::Value* pointer, runtime_operand_stack_value_type result_type, ::std::size_t load_bytes,
             bool signed_load, ::llvm::Align alignment) noexcept -> ::llvm::Value*
         {
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+            bool const plain_private_nontrapping{state.last_direct_pointer_plain_private_nontrapping};
+            state.last_direct_pointer_plain_private_nontrapping = false;
+#endif
             if(pointer == nullptr || (load_bytes != 1uz && load_bytes != 2uz && load_bytes != 4uz && load_bytes != 8uz)) { return nullptr; }
             auto type{get_llvm_type_from_wasm_value_type(llvm_context, result_type)};
             if(type == nullptr || load_bytes * 8uz > type->getScalarSizeInBits()) { return nullptr; }
@@ -13830,6 +13878,15 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                     alignment, !state.last_direct_pointer_software_bounded, "memory.load")};
                 load->setMetadata(::llvm::LLVMContext::MD_tbaa,
                     get_llvm_jit_tbaa_access_tag(llvm_context, "uwvm.tbaa.linear_data"));
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+                if(plain_private_nontrapping)
+                {
+                    load->setMetadata(shared_memtag_private_access_metadata, ::llvm::MDNode::get(llvm_context, {}));
+                    state.shared_memtag_private_metadata_emitted = true;
+                }
+#endif
                 value = simd_ir::emitter{ir_builder}.endian(load);
             }
             if(type->isFloatingPointTy())
@@ -13843,6 +13900,12 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
         [&](::llvm::Value* pointer, runtime_operand_stack_value_type value_type, ::llvm::Value* value,
             ::std::size_t store_bytes, ::llvm::Align alignment) noexcept -> ::llvm::Instruction*
         {
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+            bool const plain_private_nontrapping{state.last_direct_pointer_plain_private_nontrapping};
+            state.last_direct_pointer_plain_private_nontrapping = false;
+#endif
             static_cast<void>(value_type);
             if(pointer == nullptr || value == nullptr ||
                (store_bytes != 1uz && store_bytes != 2uz && store_bytes != 4uz && store_bytes != 8uz)) { return nullptr; }
@@ -13869,9 +13932,19 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                 return last;
             }
             auto stored{simd_ir::emitter{ir_builder}.endian(ir_builder.CreateIntCast(value_bits, integer_type, false))};
-            return finalize_llvm_jit_direct_memory_store(
-                ir_builder.CreateStore(stored, ir_builder.CreatePointerCast(pointer, get_llvm_pointer_type(integer_type))),
-                alignment, !state.last_direct_pointer_software_bounded);
+            auto* const raw_store{ir_builder.CreateStore(stored, ir_builder.CreatePointerCast(pointer, get_llvm_pointer_type(integer_type)))};
+            auto* const finalized{finalize_llvm_jit_direct_memory_store(
+                raw_store, alignment, !state.last_direct_pointer_software_bounded)};
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+            if(plain_private_nontrapping && finalized == raw_store && raw_store != nullptr)
+            {
+                raw_store->setMetadata(shared_memtag_private_access_metadata, ::llvm::MDNode::get(llvm_context, {}));
+                state.shared_memtag_private_metadata_emitted = true;
+            }
+#endif
+            return finalized;
         }};
 
     // Emit memory.size for whichever default-memory representation was resolved.

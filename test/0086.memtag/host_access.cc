@@ -5,6 +5,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <thread>
+#include <cstring>
+#if defined(__linux__)
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 namespace mt=uwvm2::extension::memtag;
 namespace rt=uwvm2::runtime::memtag;
 namespace linear=uwvm2::object::memory::linear;
@@ -50,8 +55,59 @@ template<class Address,bool Shared,class Owner> void run(Owner& m)
     bool called{};CHECK(!rt::with_host_access(m,raw,48,[&](std::span<std::byte>) noexcept {called=true;}));CHECK(!called);
     CHECK(m.grow_strictly(1));
 }
+#if defined(__linux__)
+// A short shared copy must never read or write a padding byte. Pin both
+// ends independently so an overread across either guard also faults here.
+static void check_guarded_copies()
+{
+    auto const size{::sysconf(_SC_PAGESIZE)};
+    CHECK(size >= 4096);
+    auto const page{static_cast<std::size_t>(size)};
+    auto const region = [page]()
+    {
+        auto const raw{::mmap(nullptr,3*page,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0)};
+        CHECK(raw != MAP_FAILED);
+        auto const data{static_cast<std::byte*>(raw)+page};
+        CHECK(::mprotect(data,page,PROT_READ|PROT_WRITE)==0);
+        return data;
+    };
+    auto const guest{region()}, host{region()};
+    rt::copy_shared_bytes<true>(nullptr,nullptr,0);
+    rt::copy_shared_bytes<false>(nullptr,nullptr,0);
+    // Cover every tail of the unrolled loop, including asymmetric alignment.
+    for(unsigned side{};side!=4;++side)
+    {
+        for(std::size_t n{};n<=4096;++n)
+        {
+            auto const g{(side&1) ? page-n : 0};
+            auto const h{(side&2) ? page-n : 0};
+            std::memset(guest,0xBA,page);
+            std::memset(host,0xCD,page);
+            for(std::size_t i{};i<n;++i) host[h+i]=std::byte((31*i+n)&255u);
+            rt::copy_shared_bytes<true>(guest+g,host+h,n);
+            CHECK(std::memcmp(guest+g,host+h,n)==0);
+            auto const intact = [page,n](std::byte const* p,std::size_t start,std::byte value)
+            {
+                for(std::size_t i{};i<start;++i) if(p[i]!=value) return false;
+                for(std::size_t i{start+n};i<page;++i) if(p[i]!=value) return false;
+                return true;
+            };
+            CHECK(intact(guest,g,std::byte{0xBA}));
+            std::memset(host,0xCD,page);
+            rt::copy_shared_bytes<false>(guest+g,host+h,n);
+            CHECK(std::memcmp(guest+g,host+h,n)==0);
+            CHECK(intact(host,h,std::byte{0xCD}));
+        }
+    }
+    CHECK(::munmap(guest-page,3*page)==0);
+    CHECK(::munmap(host-page,3*page)==0);
+}
+#endif
 int main()
 {
+#if defined(__linux__)
+    check_guarded_copies();
+#endif
     {linear::mmap_memory_t m;m.init_by_page_count(1,2);run<std::uint32_t,false>(m);}
     {linear::mmap_memory_t m{65536,linear::mmap_memory_status_t::wasm64};m.init_by_page_count(1,2);run<std::uint64_t,true>(m);}
 #if defined(UWVM_SUPPORT_MMAP)

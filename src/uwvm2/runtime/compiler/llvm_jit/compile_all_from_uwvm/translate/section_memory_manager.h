@@ -375,6 +375,29 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
             //                       ^^ cursor may be one-past; no read occurs here.
         }
     }
+
+    [[nodiscard]] inline bool ensure_runtime_llvm_jit_eh_frame_registration_capacity(::std::uint8_t* addr, ::std::size_t size) noexcept
+    {
+#  if defined(__linux__) && !defined(__USING_SJLJ_EXCEPTIONS__)
+        ::std::size_t fde_count{};
+        if(addr != nullptr && size != 0uz)
+        {
+            visit_runtime_llvm_jit_eh_frame_fdes(addr, size, [&](::std::uint8_t*) constexpr noexcept { ++fde_count; });
+        }
+        constexpr auto max_headroom{(::std::numeric_limits<::std::size_t>::max)() - 64uz};
+        auto const required{fde_count > max_headroom ? (::std::numeric_limits<::std::size_t>::max)() : (fde_count + 64uz)};
+        return ::uwvm2::runtime::compiler::llvm_jit::native_unwind_abi::ensure_paired_libunwind_fde_cache_capacity(required);
+#  else
+        static_cast<void>(addr);
+        static_cast<void>(size);
+        return true;
+#  endif
+    }
+# else
+    [[nodiscard]] inline constexpr bool ensure_runtime_llvm_jit_eh_frame_registration_capacity(::std::uint8_t*, ::std::size_t) noexcept
+    {
+        return true;
+    }
 # endif
 
     class runtime_llvm_jit_section_memory_manager final : public ::llvm::SectionMemoryManager
@@ -396,19 +419,18 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
 #  include "native_eh_private_leaf_cfi_observer.h"
 # endif
     public:
-        inline constexpr runtime_llvm_jit_section_memory_manager() noexcept :
+        inline runtime_llvm_jit_section_memory_manager() noexcept :
 # if UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_RESERVE_ALLOC
 #  if UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_RISCV64_LOW_MAPPER
             ::llvm::SectionMemoryManager(::std::addressof(get_runtime_llvm_jit_riscv64_low_address_memory_mapper()), true)
-#  elif defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__) || defined(_M_ARM)
-            // AArch64 jump tables still use ADRP with the large code model;
-            // ARM unwind/constant references also have finite displacement.
-            // An unrelated Wasm reservation can separate independent mmap
-            // allocations by many GiB. Reserve each object's actual sections
-            // together; LLVM still applies RX/R/RW protections separately.
-            ::llvm::SectionMemoryManager(nullptr, true)
 #  else
-            ::llvm::SectionMemoryManager(nullptr, UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_WIN64_SEH != 0)
+            // Large Wasm linear-memory and memtag shadow reservations can separate
+            // independent CodeMem, RODataMem (.rodata/.eh_frame) and RWDataMem
+            // mmap allocations by >8 GiB, silently truncating 32-bit R_X86_64_PC32
+            // FDE PC-begin relocations as well as ARM/AArch64 finite-range
+            // references. Reserve each object's actual sections together; LLVM
+            // still applies RX/R/RW protections separately.
+            ::llvm::SectionMemoryManager(nullptr, true)
 #  endif
 # else
 #  if UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_RISCV64_LOW_MAPPER
@@ -418,6 +440,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
 #  endif
 # endif
         {
+            static_cast<void>(ensure_runtime_llvm_jit_eh_frame_registration_capacity(nullptr, 0uz));
         }
 
         inline constexpr ~runtime_llvm_jit_section_memory_manager() override { deregisterEHFrames(); }
@@ -743,6 +766,12 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
             // whole-section registration for GNU libgcc. Registering every suffix as a libgcc section duplicates
             // overlapping FDE ranges. Delegate this backend choice and its matching ownership to LLVM.
             // https://github.com/llvm/llvm-project/blob/main/llvm/lib/ExecutionEngine/RuntimeDyld/RTDyldMemoryManager.cpp
+            if(finalization_failure_) [[unlikely]] { return; }
+            if(!ensure_runtime_llvm_jit_eh_frame_registration_capacity(addr, size)) [[unlikely]]
+            {
+                finalization_failure_ = true;
+                return;
+            }
             ::llvm::SectionMemoryManager::registerEHFrames(addr, load_addr, size);
 # endif
 # if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1

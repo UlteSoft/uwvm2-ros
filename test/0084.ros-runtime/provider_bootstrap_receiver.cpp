@@ -59,9 +59,11 @@ static void check(std::string_view mode)
   auto count=descriptors();p::credentials expected{static_cast<std::uint64_t>(parent),::getuid(),::getgid()};
   if(mode=="wrong-credentials")++expected.uid;
   if(mode=="invalid-pid")expected.pid=0;
-  auto timeout=mode=="zero-timeout"?0:mode=="large-timeout"?UINT64_C(5000000001):mode=="timeout"?UINT64_C(10000000):UINT64_C(2000000000);
+  auto timeout=mode=="zero-timeout"?0:mode=="large-timeout"?UINT64_MAX:mode=="timeout"?UINT64_C(10000000):
+               (mode=="unbounded"||mode=="closed-courier")?UINT64_C(0x7fffffffffffffff):
+               mode=="long"?UINT64_C(6000000000):UINT64_C(2000000000);
   auto result=p::receive(channel.value,expected,timeout,objects,record);
-  if(mode=="success"||mode=="confirmed")
+  if(mode=="success"||mode=="confirmed"||mode=="unbounded"||mode=="long")
   {
    assert(result==p::receive_status::success&&!objects.empty()&&record.local.pid==static_cast<std::uint64_t>(::getpid()));
    for(int value:{objects.carrier(),objects.identity(),objects.clock(),objects.manifest()})assert(::fcntl(value,F_GETFD)&FD_CLOEXEC);
@@ -93,7 +95,7 @@ static void check(std::string_view mode)
    std::array<std::uint8_t,256> data{};s::wire::writer out{data};
    for(auto word:std::array<std::uint64_t,32>{p::magic,256,1,1,static_cast<std::uint64_t>(child),::getuid(),::getgid(),
        static_cast<std::uint64_t>(parent),::getuid(),::getgid(),1,0,2,0,3,0,4,0,5,0,1,2,3,4,32,32,1000,
-       mode=="expired-record"?1:now()+UINT64_C(2000000000),channel.st_dev,channel.st_ino,time.st_dev,time.st_ino})out.u64(word);
+       mode=="expired-record"?1:mode=="unbounded"?UINT64_C(0x7fffffffffffffff):now()+UINT64_C(2000000000),channel.st_dev,channel.st_ino,time.st_dev,time.st_ino})out.u64(word);
    if(mode=="malformed-record"||mode=="confirmed-malformed")data[0]^=0x80;
    fd record{sealed(data,mode!="unsealed-record")};
    std::array<int,253> files;files.fill(key.value);files[0]=a.value;files[1]=key.value;files[2]=clock.value;files[3]=record.value;
@@ -123,7 +125,7 @@ static void check(std::string_view mode)
 int main()
 {
  ::alarm(30);
- for(auto mode:{"success","confirmed","confirmed-malformed","wrong-credentials","wrong-sender","extra-descriptors","missing-descriptors","unsealed-record",
+ for(auto mode:{"success","confirmed","confirmed-malformed","unbounded","long","wrong-credentials","wrong-sender","extra-descriptors","missing-descriptors","unsealed-record",
      "malformed-record","substituted-carrier","substituted-clock","expired-record","bad-label","oversized-packet",
      "timeout","closed-courier","no-credentials","stream","zero-timeout","large-timeout","invalid-pid"})check(mode);
 }

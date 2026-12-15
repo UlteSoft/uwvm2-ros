@@ -48,6 +48,7 @@ that a physical mechanism has stopped.
 Configuration is a child command under the existing ROSv2 environment:
 
 ```text
+--ros-scene ENV platform_extension.version MODULE PROFILE
 --ros-scene ENV platform_extension MODULE enable
 --ros-scene ENV platform_extension MODULE disable
 --ros-scene ENV platform_extension.bind MODULE DEVICE_ALIAS
@@ -68,6 +69,38 @@ launcher. SDK catalogue presence, a downloaded repository or a valid-looking
 module name cannot load a driver. A production extension requires only reviewed
 semantic restrictions and common-carrier mapping; its native provider must be
 qualified through the external process manager separately.
+
+## Versioned robot attachments
+
+An explicit profile selects a wire schema for one VM. It grants no device
+access. Use the corresponding SDK route key and SHA-256 together in the
+WrosDeployer attachment. Each external driver receives a connected Unix
+stream socket for its site peer. No vendor stack runs inside Wasm.
+
+| Child of `uwvm_ros_v2.platform_extension` | Selected profile | External driver and scope |
+| --- | --- | --- |
+| `boston_dynamics.v1` | `spot-sdk@5.2.0` | [Spot driver](../../tools/ros_scene/boston_dynamics_ros_driver.cpp), 264 gRPC methods with separate release descriptors |
+| `boston_dynamics.v1` | `orbit-api@1.0.0` | Same driver, three read-only Fleet and Facilities HTTPS operations via the SDK site peer |
+| `ros2.v1` | `melfa-ros2@1.0.0` | [Industrial driver](../../tools/ros_scene/industrial_ros2_driver.cpp), nine MELFA GPIO controller status topics |
+| `ros2.v1` | `khi-ros2@1.0.0` | Same industrial driver, actual current and error information from KHI controller 0 |
+
+The defaults remain `spot-sdk@5.0.1` and `jazzy@2.0.0`. Keep the Orbit
+access token, CA and HTTPS origin on the site host. Orbit queries use the
+service-call carrier. Industrial reads use an empty `feedback.submit` and
+`feedback.take`. They cannot publish messages. The SDK includes the full
+per-profile route lists and setup guides under `platform/boston_dynamics`
+and `platform/ros2/industrial` with the industrial guide one level above.
+
+[Native profile checks](../../test/0084.ros-runtime/platform_robot_profiles_wire.cpp)
+exercise type separation, malformed frames, byte order and route directions.
+The [Spot and Orbit fixture](../../test/0084.ros-runtime/check_boston_dynamics_profiles.py)
+uses local gRPC and HTTPS servers. The [industrial fixture](../../test/0084.ros-runtime/check_industrial_ros2.py)
+uses the vendor ROS message packages in a separate site process. Run its
+`--site` and `--client` modes with the same private output directory.
+Both fixtures use the Rust attachment provisioner and verify exact Wasm
+results in interpreter and AOT modes. These checks cover the application
+protocol and local transport only. Physical devices, vendor credentials
+and site-specific motion interlocks require separate validation.
 
 ## Stable grants and live limits
 
@@ -368,3 +401,38 @@ The following profiles use original files from the [MuJoCo Menagerie repository]
 | `fourier_n1` (512 MiB compiled-model limit) | `left_hip_pitch_joint` | [fourier-n1.json](../../test/0084.ros-runtime/mujoco_profiles/fourier-n1.json) |
 
 Separate Unitree Go2 runs compiled C, C++, Fortran, Lua, Nim, Objective-C and D BetterC controllers using their public SDK installations. A QuickJS controller also completed the six cases from a commit-pinned local development installation. Each controller passed the six wasm32 cases at memory index zero with the two engines, including rejection of an out-of-range command and loss of the receiver. These results exercise the simulated joint and the common external driver interface. Vendor controller firmware and physical stopping behavior have independent acceptance tests.
+
+## Read-only robot state
+
+`uwvm_ros_v2.platform_extension.robot_state.v1` requires an exact source profile.
+The six imports are `version`, `profile`, `wire.encode`, `wire.decode`,
+`feedback.submit` and `feedback.take`. There is no command binding. The regular
+driver connection and result permissions are still required. An empty feedback
+request obtains one observation. AGP commit/fetch packets can retrieve one
+immutable response over several bounded transfers.
+
+Each read grant uses `<name>@1.0.0:read:/state`. The configuration digest covers
+the source, profile, wire type and layout. The registered simulator sources check
+the exact named hinge and slide joints. A site binding requires the site's own
+whitelist and an authorized ROS 2 publisher. Only the selected, bounded observation crosses
+the Unix stream. The VM and the [native driver](../../tools/ros_scene/robot_state_driver.cpp)
+load no simulator or robot libraries.
+
+WRS1 is a canonical little-endian record. The 20-byte header contains the magic,
+profile ID, source timestamp in nanoseconds, joint count and flags. Each entry has
+a one-byte length, 1–95 ASCII name bytes and finite binary64 values for position
+and any enabled channels. The VM validates strict ordering, count, exact length,
+flags and registered names. A success byte precedes the record in a driver reply.
+The maximum reply is 15,381 bytes.
+
+The four full site bindings use WRJ1. The 24-byte little-endian header carries
+the profile ID, signed seconds, nanoseconds, joint count, channel mask, UTF-8
+frame length and a zero reserved field. Names retain publisher order. Each of
+position, velocity and effort is independently optional. The historical Digit
+observation uses WDO1 with status, battery, time, base, IMU, motor and passive
+joint fields in an 872-byte record. Both formats share the reply limit and the
+single read grant. A different wire selector fails before conversion.
+
+See [the ABI and performance report](robot-state-abi.md) and
+[the original runtime qualification](robot-state-qualification.md) for source provenance,
+the five architectures and the distinction between model and site evidence.

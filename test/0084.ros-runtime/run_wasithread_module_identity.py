@@ -18,7 +18,8 @@ def main():
     ap.add_argument('--output',type=Path,required=True)
     ap.add_argument('--engines',nargs='+',default=['int','aot'])
     a=ap.parse_args();verify_gate();out=a.output.resolve()
-    assert out.is_relative_to(BASE)
+    if not (out.is_relative_to(ROOT / ".tmp") or out.is_relative_to(BASE)):
+        ap.error("expected a project scratch directory")
     out.mkdir(parents=True,exist_ok=False);runtime=a.runtime.resolve()
     def wat(name,text):
         source=out/(name+'.wat');binary=out/(name+'.wasm');source.write_text(text)

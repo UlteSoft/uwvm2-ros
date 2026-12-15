@@ -119,6 +119,31 @@ namespace uwvm2::imported::ros::scene::drivers
         /** @brief Cached kernel identity for trusted cross-environment alias rejection. */
         std::pair<std::uint64_t,std::uint64_t> endpoint_identity()const noexcept
         {return fd_>=0&&same_process()?std::pair{socket_device_,socket_inode_}:std::pair<std::uint64_t,std::uint64_t>{};}
+        /** A positive result is terminal. A poll error never proves peer exit. */
+        bool peer_exited()const noexcept
+        {
+#if defined(__linux__)
+            if(fd_<0||peer_lifetime_<0||!same_process())return false;
+            ::pollfd watch{peer_lifetime_,POLLIN,0};
+            return ::poll(&watch,1,0)==1 && (watch.revents&POLLIN)!=0;
+#else
+            return false;
+#endif
+        }
+        /** Wait only after an authenticated terminal release. The pidfd was
+            pinned at bind time. A socket EOF or a recycled PID is not proof. */
+        bool wait_peer_exit()const noexcept
+        {
+#if defined(__linux__)
+            if(fd_<0||peer_lifetime_<0||!same_process())return false;
+            ::pollfd watch{peer_lifetime_,POLLIN,0};
+            int result;
+            do {result=::poll(&watch,1,-1);} while(result<0 && errno==EINTR);
+            return result==1 && (watch.revents&POLLIN)!=0;
+#else
+            return false;
+#endif
+        }
         explicit operator bool()const noexcept
         {
 #if defined(__linux__)

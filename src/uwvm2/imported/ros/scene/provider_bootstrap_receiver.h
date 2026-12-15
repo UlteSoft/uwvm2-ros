@@ -54,7 +54,7 @@ namespace uwvm2::imported::ros::scene::provider_bootstrap
         int clock()const noexcept{return values_[2];}
         int manifest()const noexcept{return values_[3];}
     };
-    /** @brief Receive transactionally with a local monotonic timeout of at most five seconds.
+    /** @brief Receive transactionally. INT64_MAX waits for delivery or peer exit.
      * @details The expected provisioner identity comes from trusted launch state,
      * never from a courier message. The caller owns the courier and closes it on
      * completion. The function duplicates it without changing flags or options.
@@ -68,7 +68,7 @@ namespace uwvm2::imported::ros::scene::provider_bootstrap
                                   descriptors& output,record& configuration) noexcept
     {
 #if defined(__linux__)
-        if(courier<0||!output.empty()||!timeout_ns||timeout_ns>UINT64_C(5000000000)||
+        if(courier<0||!output.empty()||!timeout_ns||timeout_ns>INT64_MAX||
            !provisioner.pid||provisioner.pid>INT32_MAX||provisioner.pid==static_cast<std::uint64_t>(::getpid())||
            provisioner.uid>=UINT32_MAX||provisioner.gid>=UINT32_MAX)return receive_status::invalid;
         auto monotonic=[]() noexcept -> std::uint64_t
@@ -78,8 +78,9 @@ namespace uwvm2::imported::ros::scene::provider_bootstrap
                static_cast<std::uint64_t>(t.tv_sec)>INT64_MAX/1000000000)return 0;
             return static_cast<std::uint64_t>(t.tv_sec)*1000000000+static_cast<std::uint64_t>(t.tv_nsec);
         };
-        auto start=monotonic();if(!start||start>INT64_MAX-timeout_ns)return receive_status::unavailable;
-        auto until=start+timeout_ns;
+        auto start=monotonic();
+        if(!start || (timeout_ns!=INT64_MAX && start>INT64_MAX-timeout_ns))return receive_status::unavailable;
+        auto const until=timeout_ns==INT64_MAX ? timeout_ns : start+timeout_ns;
         struct retained
         {
             int fd;
@@ -175,7 +176,8 @@ namespace uwvm2::imported::ros::scene::provider_bootstrap
                 if(errno!=EAGAIN&&errno!=EINTR)return receive_status::denied;
             }
             ::pollfd waiters[2]{{lifetime.fd,POLLIN,0},{endpoint.fd,static_cast<short>(sent?POLLIN:POLLOUT),0}};
-            auto result=::poll(waiters,2,static_cast<int>(std::min<std::uint64_t>((until-now+999999)/1000000,5)));
+            auto result=::poll(waiters,2,timeout_ns==INT64_MAX ? -1 :
+                static_cast<int>(std::min<std::uint64_t>((until-now+999999)/1000000,INT32_MAX)));
             if(result<0&&errno!=EINTR)return receive_status::unavailable;
         }
 #else

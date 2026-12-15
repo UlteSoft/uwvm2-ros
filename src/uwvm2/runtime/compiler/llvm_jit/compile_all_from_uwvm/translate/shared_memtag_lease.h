@@ -1,5 +1,12 @@
-#if (defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__)) && !LLVM_THREAD_SANITIZER_BUILD
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+// PreserveMost is only supported on the wide targets. All internal
+// declarations and calls must also agree on the 32-bit C ABI.
+inline constexpr auto shared_memtag_helper_cc = sizeof(void*) == 8u ?
+    ::llvm::CallingConv::PreserveMost : ::llvm::CallingConv::C;
 inline constexpr char shared_memtag_access_metadata[]{"uwvm.memtag.access"};
+inline constexpr char shared_memtag_private_access_metadata[]{"uwvm.memtag.private.access"};
 
 [[nodiscard]] inline ::llvm::LoadInst* load_llvm_jit_shared_memtag_gate(
     ::llvm::IRBuilder<>& builder, ::llvm::Value* gate) noexcept
@@ -33,16 +40,32 @@ inline constexpr char shared_memtag_access_metadata[]{"uwvm.memtag.access"};
     if(auto* const load{::llvm::dyn_cast<::llvm::LoadInst>(&instruction)})
     {
         if(load->getMetadata("uwvm.host.bound.ptr") != nullptr) { return false; }
+        if(!load->isAtomic() && load->getMetadata(shared_memtag_private_access_metadata) != nullptr) { return false; }
         return !load->isSimple() || !native_local(load->getPointerOperand(), load->getType(), load->getAlign());
     }
     if(auto* const store{::llvm::dyn_cast<::llvm::StoreInst>(&instruction)})
-    { return !store->isSimple() || !native_local(store->getPointerOperand(), store->getValueOperand()->getType(), store->getAlign()); }
+    {
+        if(!store->isAtomic() && store->getMetadata(shared_memtag_private_access_metadata) != nullptr) { return false; }
+        return !store->isSimple() || !native_local(store->getPointerOperand(), store->getValueOperand()->getType(), store->getAlign());
+    }
     if(auto* const intrinsic{::llvm::dyn_cast<::llvm::IntrinsicInst>(&instruction)})
     {
         if(!intrinsic->mayReadOrWriteMemory() && ::llvm::isSafeToSpeculativelyExecute(intrinsic)) { return false; }
     }
     return ::llvm::isa<::llvm::CallBase>(instruction) || instruction.isTerminator() ||
         instruction.mayReadOrWriteMemory() || !::llvm::isSafeToSpeculativelyExecute(&instruction);
+}
+
+inline void clear_llvm_jit_shared_memtag_private_metadata(::llvm::Function& function) noexcept
+{
+    for(auto& block : function)
+    {
+        for(auto& instruction : block)
+        {
+            if(instruction.getMetadata(shared_memtag_private_access_metadata) != nullptr)
+            { instruction.setMetadata(shared_memtag_private_access_metadata, nullptr); }
+        }
+    }
 }
 
 // The Wasm translator marks its checked byte effects and the associated
@@ -136,6 +159,8 @@ inline void finish_llvm_jit_shared_memtag_lease(runtime_local_func_llvm_jit_emit
             }
         }
     }
+    if(state.shared_memtag_private_metadata_emitted)
+    { clear_llvm_jit_shared_memtag_private_metadata(*state.llvm_function); }
     for(auto const& point : releases)
     {
         auto* const at{point.instruction};
@@ -171,7 +196,7 @@ inline void finish_llvm_jit_shared_memtag_lease(runtime_local_func_llvm_jit_emit
     }
 
     // Wrap cold shared-memtag fallback bridges (and any preceding ROS provenance
-    // publication) in module-internal PreserveMost trampolines after all callers
+    // publication) in module-internal cold trampolines after all callers
     // have attached host ABI metadata and SIMD spill stores/loads.
     ::llvm::SmallVector<::llvm::CallInst*, 32u> cold_bridges{};
     for(auto& block : *state.llvm_function)
@@ -223,7 +248,7 @@ inline void finish_llvm_jit_shared_memtag_lease(runtime_local_func_llvm_jit_emit
                 for(auto* pt : callee->getFunctionType()->params()) { param_tys.push_back(pt); }
                 auto* const wrap_ty{::llvm::FunctionType::get(callee->getReturnType(), param_tys, false)};
                 wrap = ::llvm::Function::Create(wrap_ty, ::llvm::GlobalValue::InternalLinkage, wrap_name, llvm_mod);
-                wrap->setCallingConv(::llvm::CallingConv::PreserveMost);
+                wrap->setCallingConv(shared_memtag_helper_cc);
                 wrap->addFnAttr(::llvm::Attribute::NoInline);
                 wrap->addFnAttr(::llvm::Attribute::Cold);
                 if(callee->doesNotThrow()) { wrap->addFnAttr(::llvm::Attribute::NoUnwind); }
@@ -258,7 +283,7 @@ inline void finish_llvm_jit_shared_memtag_lease(runtime_local_func_llvm_jit_emit
             for(unsigned i{}, n{bridge->arg_size()}; i != n; ++i) { call_args.push_back(bridge->getArgOperand(i)); }
             ::llvm::IRBuilder<> cb{bridge};
             auto* const wrap_call{cb.CreateCall(wrap->getFunctionType(), wrap, call_args)};
-            wrap_call->setCallingConv(::llvm::CallingConv::PreserveMost);
+            wrap_call->setCallingConv(shared_memtag_helper_cc);
             wrap_call->addFnAttr(::llvm::Attribute::Cold);
             wrap_call->setTailCallKind(::llvm::CallInst::TCK_NoTail);
             if(!bridge->getType()->isVoidTy()) { bridge->replaceAllUsesWith(wrap_call); }

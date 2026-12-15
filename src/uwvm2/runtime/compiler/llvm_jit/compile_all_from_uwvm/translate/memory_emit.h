@@ -383,6 +383,61 @@ template <typename LoadLength>
     return b.CreateGEP(b.getInt8Ty(), base, index, "memory.addr");
 }
 
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+[[nodiscard]] inline bool llvm_jit_can_retain_shared_memtag_across_plain_private(
+    runtime_local_func_llvm_jit_emit_state_t& state) noexcept
+{
+    namespace mt = ::uwvm2::extension::memtag;
+    if(state.local_func_storage_ptr == nullptr || state.emit_debug_safe_points ||
+       threaded_host_emission_scope::selected() || state.checkpoint_plan != nullptr ||
+       state.pending_numeric_plan != nullptr || state.debug_native_provenance != nullptr ||
+       mt::logging_requested() || mt::deferred_asynchronous_requested() || mt::hardware_checked_access_requested())
+    { return false; }
+    if(!state.shared_private_lease_checked)
+    {
+        state.shared_private_lease_checked = true;
+        auto const* const rt_module{state.local_func_storage_ptr->runtime_module_ptr};
+        if(rt_module != nullptr)
+        {
+            auto const mem_count{rt_module->imported_memory_vec_storage.size() + rt_module->local_defined_memory_vec_storage.size()};
+            if(mem_count > 1uz)
+            {
+                ::std::size_t shared_count{};
+                ::std::size_t shared_index{};
+                for(::std::size_t i{}; i != mem_count; ++i)
+                {
+                    auto const& mem_type{::uwvm2::uwvm::runtime::storage::runtime_memory_type(*rt_module, i)};
+                    if([]<typename Type>(Type const& t) noexcept
+                       {
+                           if constexpr(requires { t.shared; }) { return t.shared; }
+                           else { return true; }
+                       }(mem_type))
+                    {
+                        ++shared_count;
+                        shared_index = i;
+                        if(shared_count > 1uz) { break; }
+                    }
+                }
+                if(shared_count == 1uz)
+                {
+                    auto const shared_info{resolve_runtime_memory_access_info(*rt_module, shared_index)};
+                    state.shared_private_lease_eligible = shared_info.memory_p != nullptr &&
+                        shared_info.memory_p->memtag_shadow.enabled() &&
+                        shared_info.memory_p->memtag_shadow.shared() &&
+                        !shared_info.memory_p->memtag_shadow.hardware_selected() &&
+                        shared_info.memory_p->memtag_shadow.stable_address() &&
+                        shared_info.memory_p->memtag_shadow.shared_tag_lease_word() != nullptr &&
+                        shared_info.memory_p->memtag_shadow.ignored_bits();
+                }
+            }
+        }
+    }
+    return state.shared_private_lease_eligible;
+}
+#endif
+
 [[nodiscard]] inline ::llvm::Value* emit_llvm_jit_memory_length(runtime_local_func_llvm_jit_emit_state_t& state, bool bounds_only = false) noexcept
 {
     auto& info{state.selected_memory_access_info};
@@ -401,6 +456,21 @@ template <typename LoadLength>
     bool const private_owner{!info.direct_memory_is_shared && !info.memory_p->memtag_shadow.shared() &&
                              !threaded_host_emission_scope::selected()};
     if(!private_owner) { load->setAtomic(::llvm::AtomicOrdering::Acquire); }
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+    if(bounds_only && private_owner && info.stable_memory_length_p != nullptr &&
+       !state.current_memory_executes_memtag() &&
+       !::uwvm2::runtime::wasm_threads::is_shared(*info.memory_p) &&
+       !info.memory_p->memtag_shadow.enabled() &&
+       !info.memory_p->memtag_shadow.hardware_selected() &&
+       !info.memory_p->memtag_shadow.ignored_bits() &&
+       llvm_jit_can_retain_shared_memtag_across_plain_private(state))
+    {
+        load->setMetadata(shared_memtag_private_access_metadata, ::llvm::MDNode::get(b.getContext(), {}));
+        state.shared_memtag_private_metadata_emitted = true;
+    }
+#endif
     // Preserve the same immutable-owner lower bound through later LLVM
     // simplification. Locals/PHIs and tag recomposition can hide a provable
     // address range during initial emission. Range metadata removes redundant
@@ -640,6 +710,11 @@ template<typename MaskedAddress>
     ::std::uint64_t static_offset, ::std::size_t access_size, ::llvm::Value* address, bool is_store = false, bool scalar = false) noexcept
 {
     state.last_direct_pointer_software_bounded = false;
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+    state.last_direct_pointer_plain_private_nontrapping = false;
+#endif
     if(state.ir_builder == nullptr || state.local_func_storage_ptr == nullptr) { return nullptr; }
     auto module{state.local_func_storage_ptr->runtime_module_ptr};
     if(module == nullptr) { return nullptr; }
@@ -1146,6 +1221,29 @@ template<typename MaskedAddress>
         // deduplicate repeated tag and length checks across guest accesses.
         state.last_direct_pointer_software_bounded = true;
     }
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+    if(pointer != nullptr && scalar &&
+       (access_size == 1uz || access_size == 2uz || access_size == 4uz || access_size == 8uz) &&
+       !exec_memtag && !claimed &&
+       info.stable_memory_begin != nullptr && info.stable_memory_reserved_span_bytes != 0uz &&
+       info.declared_minimum_byte_length <= info.stable_memory_reserved_span_bytes &&
+       !info.direct_memory_is_shared && !::uwvm2::runtime::wasm_threads::is_shared(*info.memory_p) &&
+       !shadow.enabled() && !shadow.shared() && !shadow.hardware_selected() && !shadow.ignored_bits() &&
+       !use_out_of_line_memtag_access(state) &&
+       llvm_jit_can_retain_shared_memtag_across_plain_private(state))
+    {
+        auto const host_ptr_bits{b.GetInsertBlock()->getModule()->getDataLayout().getPointerSizeInBits()};
+        bool const minimum_proved{info.declared_minimum_byte_length != 0uz &&
+            (host_ptr_bits == 64u || info.declared_minimum_byte_length <= 0xffff'ffffull) &&
+            llvm_jit_memory_span_within_declared_minimum(info, address, static_offset, access_size)};
+        if(minimum_proved || (protection == llvm_jit_memory_protection::software && info.stable_memory_length_p != nullptr))
+        {
+            state.last_direct_pointer_plain_private_nontrapping = true;
+        }
+    }
+#endif
     return pointer;
 }
 
@@ -1161,7 +1259,9 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
     llvm_jit_shared_memtag_effect effect_kind = llvm_jit_shared_memtag_effect::data_access,
     bool is_store = true) noexcept
 {
-#if (defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__)) && !LLVM_THREAD_SANITIZER_BUILD
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
     namespace locks = ::uwvm2::utils::mutex;
     namespace mt = ::uwvm2::extension::memtag;
     if(!bridge || !raw || !state.selected_memory_access_info_resolved ||
@@ -1169,6 +1269,12 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
        mt::logging_requested() || mt::deferred_asynchronous_requested() || mt::hardware_checked_access_requested())
     { return bridge; }
     if(use_out_of_line_memtag_access(state)) { return bridge; }
+    if constexpr(sizeof(void*) == 4u)
+    {
+        // Preserve bridge semantics for vector moves and non-lock-free atomics.
+        if(bytes > 8u || (effect_kind == llvm_jit_shared_memtag_effect::atomic_access &&
+            bytes == 8u && !::std::atomic<::std::uint64_t>::is_always_lock_free)) { return bridge; }
+    }
 
     auto const& info{state.selected_memory_access_info};
     if(!info.memory_p || !info.stable_memory_begin || !info.stable_memory_length_p || !info.stable_memory_reserved_span_bytes)
@@ -1188,7 +1294,7 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
     auto& b{*state.ir_builder};
     auto* const origin{bridge->getParent()};
     if(b.GetInsertBlock()!=origin || bridge->getNextNode() || !bridge->use_empty() ||
-       origin->getModule()->getDataLayout().getPointerSizeInBits()!=64u ||
+       origin->getModule()->getDataLayout().getPointerSizeInBits()!=sizeof(::std::uintptr_t)*CHAR_BIT ||
        !origin->getModule()->getDataLayout().isLittleEndian())
     { return bridge; }
 
@@ -1208,21 +1314,46 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
         ::uwvm2::utils::container::u8string_view{gate_name.data(),gate_name.size()})};
     auto* const base{load_tag ? nullptr : symbol(reinterpret_cast<::std::uintptr_t>(info.stable_memory_begin),
         info.stable_memory_reserved_span_bytes,u8"_begin")};
+    // The backing cell is atomic_size_t, even for a memory64 guest. Load it
+    // at native width, then widen. No guest address is narrowed before proof.
+    auto* const length_type{b.getIntNTy(sizeof(::std::size_t)*CHAR_BIT)};
     auto const length_name{::uwvm2::utils::container::u8concat_uwvm(prefix,u8"_length")};
     auto* const length_ptr{get_llvm_external_host_object_pointer(b,
-        reinterpret_cast<::std::uintptr_t>(info.stable_memory_length_p),b.getInt64Ty(),
+        reinterpret_cast<::std::uintptr_t>(info.stable_memory_length_p),length_type,
         ::uwvm2::utils::container::u8string_view{length_name.data(),length_name.size()})};
     auto const tag_extent{shadow.maximum_memory_bytes()/16u + (shadow.maximum_memory_bytes()%16u != 0u)};
     auto* const tags{load_tag || compare_tags ? get_llvm_jit_memtag_shadow_pointer(state,module,shadow,tag_extent) : nullptr};
     b.SetInsertPoint(origin);
     if(!gate || !length_ptr || (!load_tag && !base) || ((load_tag || compare_tags) && !tags)) { return bridge; }
 
-    // A retained lease has a single stable owner. A multi-memory function
-    // takes a bounded one-operation lease, avoiding nested owner acquisition.
+    // Only one shared memory may participate in a retained reader. Private
+    // siblings cannot acquire its gate. Count declarations (including imports)
+    // rather than comparing base addresses or assuming memory 0. Two imports
+    // of the same owner deliberately use the per-effect fallback as well.
+    if(!state.shared_owner_count_checked)
+    {
+        auto const count{module.imported_memory_vec_storage.size() + module.local_defined_memory_vec_storage.size()};
+        state.unique_shared_owner = true;
+        for(::std::size_t i{}; i != count; ++i)
+        {
+            if(i == state.current_memory_index) continue;
+            auto const& type{::uwvm2::uwvm::runtime::storage::runtime_memory_type(module,i)};
+            if([]<typename Type>(Type const& t) noexcept
+               {
+                   if constexpr(requires { t.shared; }) return t.shared;
+                   else return true; // Unknown declaration layout cannot prove exclusivity.
+               }(type))
+            {
+                state.unique_shared_owner = false;
+                break;
+            }
+        }
+        state.shared_owner_count_checked = true;
+    }
     ::llvm::AllocaInst* reader{};
     ::llvm::Function* acquire_helper{};
     ::llvm::Function* release_helper{};
-    if(module.imported_memory_vec_storage.size() + module.local_defined_memory_vec_storage.size() == 1u &&
+    if(state.unique_shared_owner &&
        state.checkpoint_plan == nullptr && state.pending_numeric_plan == nullptr && state.debug_native_provenance == nullptr)
     {
         auto* const llvm_mod{origin->getModule()};
@@ -1237,7 +1368,7 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
         {
             auto* const fn_ty{::llvm::FunctionType::get(b.getInt64Ty(),{b.getInt64Ty(),b.getInt64Ty()},false)};
             acquire_helper = ::llvm::Function::Create(fn_ty,::llvm::GlobalValue::InternalLinkage,acq_name,llvm_mod);
-            acquire_helper->setCallingConv(::llvm::CallingConv::PreserveMost);
+            acquire_helper->setCallingConv(shared_memtag_helper_cc);
             acquire_helper->addFnAttr(::llvm::Attribute::NoInline);
             acquire_helper->addFnAttr(::llvm::Attribute::NoUnwind);
             acquire_helper->addFnAttr(::llvm::Attribute::Cold);
@@ -1252,7 +1383,7 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
                 reinterpret_cast<::std::uintptr_t>(gate_word),sizeof(*gate_word),
                 ::uwvm2::utils::container::u8string_view{gate_name.data(),gate_name.size()})};
             auto* const h_length_ptr{get_llvm_external_host_object_pointer(hb,
-                reinterpret_cast<::std::uintptr_t>(info.stable_memory_length_p),b.getInt64Ty(),
+                reinterpret_cast<::std::uintptr_t>(info.stable_memory_length_p),length_type,
                 ::uwvm2::utils::container::u8string_view{length_name.data(),length_name.size()})};
             hb.SetInsertPoint(h_entry);
             auto* const arg_committed{acquire_helper->getArg(0u)};
@@ -1262,8 +1393,9 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
             hb.CreateAtomicRMW(::llvm::AtomicRMWInst::Sub,h_gate,hb.getInt32(reader_inc),gate_align,::llvm::AtomicOrdering::Release);
             hb.CreateRet(hb.getInt64(0u));
             hb.SetInsertPoint(h_admit);
-            auto* const live_len{hb.CreateAlignedLoad(hb.getInt64Ty(),h_length_ptr,::llvm::Align{alignof(::std::uintptr_t)})};
-            live_len->setAtomic(::llvm::AtomicOrdering::Acquire);
+            auto* const cell{hb.CreateAlignedLoad(length_type,h_length_ptr,::llvm::Align{alignof(::std::atomic_size_t)})};
+            cell->setAtomic(::llvm::AtomicOrdering::Acquire);
+            auto* const live_len{hb.CreateZExtOrTrunc(cell,hb.getInt64Ty())};
             auto* const fits{hb.CreateICmpULE(arg_end,live_len)};
             auto* const old{load_llvm_jit_shared_memtag_gate(hb,h_gate)};
             auto const wmask{locks::rwlock_writer_mask()|locks::rwlock_pending_mask()};
@@ -1282,7 +1414,7 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
         {
             auto* const fn_ty{::llvm::FunctionType::get(b.getVoidTy(),false)};
             release_helper = ::llvm::Function::Create(fn_ty,::llvm::GlobalValue::InternalLinkage,rel_name,llvm_mod);
-            release_helper->setCallingConv(::llvm::CallingConv::PreserveMost);
+            release_helper->setCallingConv(shared_memtag_helper_cc);
             release_helper->addFnAttr(::llvm::Attribute::NoInline);
             release_helper->addFnAttr(::llvm::Attribute::NoUnwind);
             release_helper->addFnAttr(::llvm::Attribute::Cold);
@@ -1349,7 +1481,7 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
         auto* const acquire_fail{block("memtag.shared.acquire_fail")};
         // A successful lease covers a nonempty span, so its acquired length is
         // nonzero. One comparison proves both the active lease and bounds.
-        // Outlining cold acquire/release into PreserveMost helpers keeps hot
+        // Outlining cold acquire/release into cold helpers keeps hot
         // loops small and preserves live base/shadow registers across checks.
         auto* const committed{b.CreateLoad(b.getInt64Ty(),reader)};
         b.CreateCondBr(b.CreateICmpULE(end,committed),acquired,try_acquire,likely);
@@ -1372,9 +1504,9 @@ enum class llvm_jit_shared_memtag_effect : unsigned char { data_access, load_tag
         auto* const claim{block("memtag.shared.claim")};
         b.CreateBr(admission);
         b.SetInsertPoint(admission);
-        auto* const length{b.CreateAlignedLoad(b.getInt64Ty(),length_ptr,::llvm::Align{alignof(::std::uintptr_t)})};
+        auto* const length{b.CreateAlignedLoad(length_type,length_ptr,::llvm::Align{alignof(::std::atomic_size_t)})};
         length->setAtomic(::llvm::AtomicOrdering::Acquire);
-        auto* const fits{b.CreateICmpULE(end,length)};
+        auto* const fits{b.CreateICmpULE(end,b.CreateZExtOrTrunc(length,b.getInt64Ty()))};
         auto* const old{load_llvm_jit_shared_memtag_gate(b,gate)};
         auto const writer_mask{locks::rwlock_writer_mask()|locks::rwlock_pending_mask()};
         auto* const available{b.CreateIsNull(b.CreateAnd(old,writer_mask))};

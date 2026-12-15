@@ -167,8 +167,8 @@ namespace uwvm2::imported::ros::scene
         bool hello_robot_codec_denied{};
         bool kinova_codec_denied{};
         bool kuka_codec_denied{};
-        std::array<std::uint32_t,20> remaining_selected_profile{};
-        std::array<bool,20> remaining_codec_denied{};
+        std::array<std::uint32_t,platform_extensions::remaining_descriptors.size()> remaining_selected_profile{};
+        std::array<bool,platform_extensions::remaining_descriptors.size()> remaining_codec_denied{};
         device_dispatch::limits device_capacity;
         device_supervisor::plan device_supervision;
         ::uwvm2::utils::container::std_map<::uwvm2::utils::container::std_string,device_configuration,std::less<>> device_plans;

@@ -1617,20 +1617,34 @@ namespace uwvm2::uwvm::imported::scene
         if constexpr(FrankaOperation==1)if(order || size>168)return 22;
         if(Direction==codec::direction::encode ? order>1 : (order!=0 && order!=2))return 22;
         if(size>codec::max_frame || capacity>codec::max_frame)return 90;
-        if(!valid_record(memory,request,size,output,capacity,length_output,true))return 22;
         try
         {
-            // Decode one immutable snapshot. Typical sensor and joint frames stay on the stack.
+            // Check all three normalized spans and capture a private snapshot in the
+            // same access. No guest pointer or tag lease is retained by the codec.
             std::uint8_t in_local[2048], out_local[2048];
             model::erased_buffer large_in,large_out;
-            auto n=static_cast<std::size_t>(size);
+            auto const n=static_cast<std::size_t>(size);
+            auto const cap=static_cast<std::size_t>(capacity);
             std::span<std::uint8_t> input;
-            if(n<=sizeof(in_local))input={in_local,n};
-            else {large_in.resize_for_overwrite(n);input=large_in.writable();}
-            if(!runtime::rosv2_memory_read_host_api(memory,request,input.data(),n))return 22;
+            if(n<=sizeof(in_local))
+            {
+                input={in_local,n};
+                if(!runtime::rosv2_read_disjoint_record_host_api(memory,{request,n},{output,cap},length_output,input.data()))return 22;
+            }
+            else
+            {
+                // Reject invalid guest ranges before committing a large allocation.
+                if(!valid_record(memory,request,size,output,capacity,length_output,true))return 22;
+                large_in.resize_for_overwrite(n);
+                input=large_in.writable();
+                if(!runtime::rosv2_memory_read_host_api(memory,request,input.data(),n))return 22;
+            }
             std::size_t needed{};
-            auto cap=static_cast<std::size_t>(capacity);
             std::span<std::uint8_t> result{out_local,std::min(cap,sizeof(out_local))};
+            // Robot state is a checked identity conversion. Reuse the private
+            // snapshot, avoiding a second parse and buffer for paged messages.
+            if constexpr(Platform==model::platform_extensions::platform_id::robot_state)
+                result=input.first(std::min(n,cap));
             auto run=[&]{
                 if constexpr(Platform==model::platform_extensions::platform_id::booster)return model::booster::convert(version,static_cast<std::uint32_t>(selector),Direction,order==1,input,result,needed,false,order==2);
                 if constexpr(Platform==model::platform_extensions::platform_id::boston_dynamics)return model::boston_dynamics::convert(version,static_cast<std::uint32_t>(selector),Direction,order==1,input,result,needed,false,order==2);
@@ -1915,6 +1929,22 @@ namespace uwvm2::uwvm::imported::scene
     UWVM_DEFINE_EXT_MODULE(wasi, "wasi")
     UWVM_DEFINE_EXT_MODULE(yaskawa, "yaskawa")
 #undef UWVM_DEFINE_EXT_MODULE
+
+    // State sources cannot receive commands. Do not expose command imports on this child.
+    struct robot_state_ext_imported_module_t
+    {
+        inline static constexpr ::uwvm2::utils::container::u8string_view module_name{u8"uwvm_ros_v2.platform_extension.robot_state.v1"};
+        inline static constexpr auto platform = model::platform_extensions::platform_id::robot_state;
+        inline static constexpr auto feedback = model::agibot::path::robot_state_feedback;
+        using local_function_tuple = ::uwvm2::utils::container::tuple<
+            wrapper::native<&ext_version<platform>,aimdk_version_name>,
+            wrapper::native<&ext_profile<platform>,agilex_profile_name>,
+            wrapper::native<&aimdk_cdr<model::agibot::direction::encode,platform>,agilex_encode_name>,
+            wrapper::native<&aimdk_cdr<model::agibot::direction::decode,platform>,agilex_decode_name>,
+            wrapper::native<&invoke_driver<model::drivers::operation::submit,feedback>,feedback_submit>,
+            wrapper::native<&invoke_driver<model::drivers::operation::result,feedback>,feedback_take>>;
+    };
+    inline constexpr robot_state_ext_imported_module_t robot_state_ext_imported_module{};
     extern "C++"
     {
         /** @brief Mint loader identity only for the concrete scene module type. */
@@ -1978,6 +2008,7 @@ namespace uwvm2::uwvm::imported::scene
             UWVM_DEFINE_EXT_APPEND(universal_robots)
             UWVM_DEFINE_EXT_APPEND(wasi)
             UWVM_DEFINE_EXT_APPEND(yaskawa)
+            UWVM_DEFINE_EXT_APPEND(robot_state)
 #undef UWVM_DEFINE_EXT_APPEND
         };
         inline bool append_sealed_ros_builtin(local_imported_module_t const&) noexcept{return sealed_loader_factory::append();}
@@ -2019,6 +2050,7 @@ namespace uwvm2::uwvm::imported::scene
         UWVM_DEFINE_EXT_SEALED(universal_robots)
         UWVM_DEFINE_EXT_SEALED(wasi)
         UWVM_DEFINE_EXT_SEALED(yaskawa)
+        UWVM_DEFINE_EXT_SEALED(robot_state)
 #undef UWVM_DEFINE_EXT_SEALED
     }
     inline void retire(void const* instance,std::uint64_t generation,bool all) noexcept

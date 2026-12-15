@@ -133,6 +133,8 @@
                 {failed_=true;return;}
                 // Real compiler-generated native CFI only. Guest Wasm EH is not
                 // silently admitted by registering this host unwind metadata.
+                if(!::uwvm2::runtime::compiler::llvm_jit::details::ensure_runtime_llvm_jit_eh_frame_registration_capacity(address,size))
+                {failed_=true;return;}
                 ::llvm::RTDyldMemoryManager::registerEHFramesInProcess(address,size);frames_[frame_count_++]={address,size};
             }
             void deregisterEHFrames() override

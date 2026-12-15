@@ -1604,6 +1604,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::lib
     // Validate all three ranges before copying the request into host-owned storage.
     extern "C++" bool rosv2_read_record_host_api(::std::size_t memory_index, rosv2_memory_span request,
         rosv2_memory_span output, ::std::uint64_t length_offset, void* destination) noexcept;
+    // Require disjoint request and output after address normalization, including ADM and tagged aliases.
+    extern "C++" bool rosv2_read_disjoint_record_host_api(::std::size_t memory_index, rosv2_memory_span request,
+        rosv2_memory_span output, ::std::uint64_t length_offset, void* destination) noexcept;
     extern "C++" bool rosv2_memory_read_host_api(::std::size_t memory_index, ::std::uint64_t offset, void* destination, ::std::size_t size) noexcept;
     extern "C++" bool rosv2_memory_write_host_api(::std::size_t memory_index, ::std::uint64_t offset, void const* source, ::std::size_t size) noexcept;
     // Publish the eight-byte little-endian length before the optional payload.
