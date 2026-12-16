@@ -77,6 +77,52 @@ __attribute__((export_name("_start"))) void run(void) {{
 """
 
 
+def platform_flags(path, entry):
+    flags = command(dict(file=path, libraries=[]))
+    return [*flags[:flags.index("--ros-scene")], "--ros-scene", "robot", "platform_extension",
+            entry["extension_module"], "enable", "--run", path]
+
+
+def tag_fault(output, width):
+    # Require a fault on the crossing word, including the raw ADM bits.
+    address = (0x0f000400 if width == 32 else 0x0fff000000000400) + 9
+    lines = {line.strip() for line in output.decode(errors="replace").splitlines()}
+    return {"Reason: memory tag mismatch", "Exit status: 122", "Memory index: 1",
+            f"Pointer: {address}", "Granule: 1040", "Pointer tag: 0", "Allocation tag: 1"} <= lines
+
+
+def state_sources(variant):
+    """Exact guest source, expected VM status and secondary pointer width."""
+    if variant == "workspaces":
+        return {"robot_state": (Path(__file__).with_name("state_workspace_guest.c").read_text(), 0, 0)}
+    if variant == "wide-boundaries":
+        fixture = Path(__file__).with_name("state_wide_boundary_guest.c").read_text()
+        return {f"state-wide-{kind}": (f"#define WROS_TEST_{kind.upper()} 1\n" + fixture, 121, 64)
+                for kind in ("source", "destination", "length", "empty", "wrap")}
+    variants = {"tag-boundaries": ("word",), "bulk-boundaries": ("bulk", "end", "empty")}
+    fixture = Path(__file__).with_name("state_tag_boundary_guest.c").read_text()
+    cases = {}
+    for kind in variants[variant]:
+        for width in (32, 64):
+            for op in ("read", "write"):
+                prefix = "tag" if kind in ("bulk", "word") else "bounds"
+                suffix = "" if kind == "word" else "-" + kind
+                text = (f"#define WROS_TEST_WIDTH {width}\n#define WROS_TEST_WRITE {int(op == 'write')}\n"
+                        f"#define WROS_TEST_{kind.upper()} 1\n" + fixture)
+                cases[f"state-{prefix}-{width}-{op}{suffix}"] = (text, 122 if prefix == "tag" else 121, width)
+    return cases
+
+
+def valid_result(code, output, expected, width):
+    if code != expected:
+        return False
+    if expected == 122:
+        return tag_fault(output, width)
+    if expected == 121:
+        return b"memory access out of bounds" in output and b"Exit status: 121" in output
+    return expected == 0 and b"[crash]" not in output
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("sdk", "compiler", "output", "runtime"):
@@ -86,11 +132,32 @@ def main():
     parser.add_argument("--shared", action="store_true", help="use atomic staging on shared memory 1")
     parser.add_argument("--bridges", action="store_true",
                         help="test the common Ada, Fortran, MoonBit, Pascal and Swift platform bridge")
+    parser.add_argument("--state-workspaces", action="store_true",
+                        help="use guest.h with memory 0 and five distinct secondary workspaces")
+    parser.add_argument("--state-tag-boundaries", action="store_true",
+                        help="check mixed-width tagged copies with a compiler supporting typed memtag.store")
+    parser.add_argument("--state-bulk-boundaries", action="store_true",
+                        help="check typed memory.copy tag and end-of-memory faults in both directions")
+    parser.add_argument("--state-wide-boundaries", action="store_true",
+                        help="check high memory64 offsets, 64-bit lengths and empty transfers")
     args = parser.parse_args()
+    boundaries = args.state_tag_boundaries or args.state_bulk_boundaries or args.state_wide_boundaries
+    if sum((args.state_tag_boundaries, args.state_bulk_boundaries, args.state_wide_boundaries)) > 1:
+        parser.error("select only one boundary test")
+    if boundaries and (args.shared or args.state_workspaces or args.bridges):
+        parser.error("the boundary test uses private memory 1 and its own expected fault")
+    if args.state_workspaces and (args.shared or args.bridges):
+        parser.error("the state workspace test already combines private and shared C and C++ memory access")
     verify_gate()
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
-    platforms = json.loads((args.sdk/"src/platform/platform_contracts.json").read_text())["platforms"]
+    if boundaries or args.state_workspaces:
+        variant = ("wide-boundaries" if args.state_wide_boundaries else
+                   "bulk-boundaries" if args.state_bulk_boundaries else
+                   "tag-boundaries" if args.state_tag_boundaries else "workspaces")
+        platforms = state_sources(variant)
+    else:
+        platforms = json.loads((args.sdk/"src/platform/platform_contracts.json").read_text())["platforms"]
 
     def run(case):
         platform, target, lang = case
@@ -100,7 +167,12 @@ def main():
         if lang == "bridge":
             src = src.with_suffix(".bridge.c")
         path = Path(str(src)+".wasm")
-        src.write_text(source(entry, lang=="c++", args.shared, lang=="bridge"))
+        fault = width = 0
+        if boundaries or args.state_workspaces:
+            fixture, fault, width = entry
+            src.write_text(fixture)
+        else:
+            src.write_text(source(entry, lang=="c++", args.shared, lang=="bridge"))
         extra = ["-fno-exceptions", "-fno-rtti", "-I", root/"c++"] if lang=="c++" else []
         if lang == "bridge":
             bridge = root/"fortran/wros_platform_c.c"
@@ -109,31 +181,40 @@ def main():
                 if (root/directory/other).read_bytes() != bridge.read_bytes():
                     raise ValueError(f"{platform} {directory} has a different indexed bridge")
             extra.append(bridge)
-        if args.shared:
+        if args.shared or args.state_workspaces:
             extra.append("-matomics")
         compiler = [args.compiler, target, "-x", ("c" if lang == "bridge" else lang), "-mmultimemory", "-madm", "-mmte", *extra,
                     "-I", root/"c", "-I", args.sdk/"platform/robot_state", "-isystem", args.sdk/"include/sysroot/c",
                     "-isystem", args.sdk/"include/sysroot/c/config"/("mte" if "_adm" in target else "nomte"),
                     src, "-o", path]
-        flags = command(dict(file=path, libraries=[]))
-        flags = [*flags[:flags.index("--ros-scene")], "--ros-scene", "robot", "platform_extension",
-                 entry["extension_module"], "enable", "--run", path]
+        if args.state_workspaces or boundaries:
+            flags = command(dict(file=path, libraries=[]))
+        else:
+            flags = platform_flags(path, entry)
         commands = [compiler, *([args.runtime, "--runtime-"+engine, *flags] for engine in ("int", "aot"))]
         with Path(str(src)+".log").open("wb") as log:
-            for cmd in commands:
-                code = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=120).returncode
-                if code:
+            for step, cmd in enumerate(commands):
+                expected = fault if step else 0
+                result = subprocess.run(cmd, stdout=subprocess.PIPE if expected else log,
+                                        stderr=subprocess.STDOUT, timeout=120)
+                if expected:
+                    log.write(result.stdout)
+                code = result.returncode
+                if not valid_result(code, result.stdout or b"", expected, width):
                     print("FAIL", *case, code, flush=True)
-                    return dict(case=case, failed=list(map(str, cmd)), code=code)
+                    return dict(case=case, failed=list(map(str, cmd)), code=code, expected=expected)
         print("PASS", *case, flush=True)
-        return dict(case=case, code=0, sha256=sha(path))
+        row = dict(case=case, code=0, sha256=sha(path))
+        if fault:
+            row["expected_fault"] = fault
+        return row
 
     languages = ("bridge",) if args.bridges else ("c", "c++")
     jobs = [(p,t,l) for t in args.targets for p in platforms for l in languages]
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = list(pool.map(run, jobs))
     (args.output/"results.json").write_text(json.dumps(results, indent=2)+"\n")
-    if any(c["code"] for c in results):
+    if any("failed" in c for c in results):
         raise SystemExit(1)
 
 

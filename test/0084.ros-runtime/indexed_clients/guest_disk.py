@@ -86,12 +86,15 @@ def make(image, files, directories, *, file_modes=None):
     os.replace(partial, image)
 
 
-def disk_drive(image, abi):
+def disk_drive(image, abi, *, direct_io=False):
     # Use a fresh raw ext4 file for each test.
     assert Path(os.environ["TMPDIR"]).stat().st_dev == image.stat().st_dev
+    # QEMU cache=none uses direct I/O while retaining guest flushes.
+    # Preserve the default storage path for unrelated guests.
+    cache = ",cache=none" if direct_io else ""
     return [
         "-drive",
-        "file=" + str(image) + ",if=none,id=root,format=raw",
+        "file=" + str(image) + ",if=none,id=root,format=raw" + cache,
         "-device",
         ("virtio-blk-pci" if abi == "x86_64" else "virtio-blk-device") + ",drive=root",
     ]

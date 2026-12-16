@@ -48,14 +48,21 @@
 UWVM_MODULE_EXPORT namespace uwvm2::object::memory::linear
 {
     /// @brief The mapping base stays fixed as growth publishes a new logical length.
-    template <typename MemoryT, typename Fn>
+    template <typename MemoryT>
         requires MemoryT::can_mmap
-    [[nodiscard]] inline constexpr bool with_memory_access_snapshot(MemoryT const& memory, Fn&& fn) noexcept
+    [[nodiscard]] UWVM_ALWAYS_INLINE inline constexpr ::std::size_t published_memory_length(MemoryT const& memory) noexcept
     {
 #if (defined(_DEBUG) || defined(DEBUG)) && defined(UWVM_ENABLE_DETAILED_DEBUG_CHECK)
         if(memory.memory_length_p == nullptr) [[unlikely]] { ::uwvm2::utils::debug::trap_and_inform_bug_pos(); }
 #endif
-        auto const byte_length{memory.memory_length_p->load(::std::memory_order_acquire)};
+        return memory.memory_length_p->load(::std::memory_order_acquire);
+    }
+
+    template <typename MemoryT, typename Fn>
+        requires MemoryT::can_mmap
+    [[nodiscard]] inline constexpr bool with_memory_access_snapshot(MemoryT const& memory, Fn&& fn) noexcept
+    {
+        auto const byte_length{published_memory_length(memory)};
         return static_cast<bool>(::std::forward<Fn>(fn)(memory.memory_begin, byte_length));
     }
 

@@ -193,6 +193,9 @@ namespace uwvm2::imported::ros::scene::attachment_tls
             return finished_?error::success:error::again;
         }
     public:
+        // During a handshake receive may need to flush a flight, and send
+        // may need to read one. A pending ciphertext always takes priority.
+        bool waiting_to_write()const noexcept{return pending_!=0;}
         session()=default;session(session const&)=delete;session& operator=(session const&)=delete;
         ~session()
         {
@@ -318,6 +321,14 @@ namespace uwvm2::imported::ros::scene::attachment_tls
         auto endpoint_identity()const noexcept{return local_.endpoint_identity();}
         bool peer_exited()const noexcept{return local_.peer_exited();}
         bool wait_peer_exit()const noexcept{return local_.wait_peer_exit();}
+        /** Wait only after the previous operation returned again. */
+        bool wait_retry(bool sending)const noexcept
+        {
+#if defined(UWVM_ROS_HAS_ATTACHMENT_TLS)
+            if(secure_)return local_.wait_io(secure_->waiting_to_write());
+#endif
+            return local_.wait_io(sending);
+        }
         explicit operator bool()const noexcept{return static_cast<bool>(local_);}
         void close()noexcept
         {

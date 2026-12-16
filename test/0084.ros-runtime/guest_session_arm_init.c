@@ -51,6 +51,56 @@ static int write_bytes(int fd, const void *buffer, size_t length) {
     return 1;
 }
 
+#ifdef WROS_MATRIX_STREAM
+#ifdef WROS_MATRIX_TIMINGS
+static uint64_t first_request, last_reply;
+static uint32_t relayed;
+#endif
+/* A single read-only contract followed by LE length + WRJ1 records. The
+   native guest checks each packet's expected hash after a codec round trip. */
+static int relay_stream(int fd, int file) {
+    unsigned char contract[32], h[64], response[8192]={0};
+    uint32_t frames;
+    if (read_bytes(file,contract,sizeof contract)!=1 || read_bytes(file,&frames,sizeof frames)!=1 ||
+        !frames || frames>WROS_MATRIX_STREAM) return 0;
+    uint64_t previous=0;
+    for (uint32_t i=0;i<frames;++i) {
+        uint32_t n,op,size;
+        uint64_t deadline,seq;
+        if (read_bytes(file,&n,sizeof n)!=1 || n<24 || n>=sizeof response ||
+            read_bytes(file,response+1,n)!=1 || memcmp(response+1,"WRJ1",4) ||
+            read_bytes(fd,h,sizeof h)!=1 || memcmp(h,"WRSPEER1",8) ||
+            memcmp(h+8,contract,sizeof contract)) return 0;
+        memcpy(&op,h+40,4); memcpy(&size,h+44,4);
+        memcpy(&deadline,h+48,8); memcpy(&seq,h+56,8);
+        if (op!=1 || size || seq<=previous || deadline!=INT64_MAX || deadline<=now_ns()) return 0;
+#ifdef WROS_MATRIX_TIMINGS
+        if (!i) first_request=now_ns();
+#endif
+        previous=seq;
+        op|=0x80000000; size=n+1;
+        memcpy(h+40,&op,4); memcpy(h+44,&size,4);
+        if (!write_bytes(fd,h,64) || !write_bytes(fd,response,size)) return 0;
+#ifdef WROS_MATRIX_TIMINGS
+        ++relayed;
+        if (relayed==frames) last_reply=now_ns();
+#endif
+    }
+    return read_bytes(file,h,1)==0;
+}
+
+#ifndef WROS_MATRIX_SUPERVISED
+static int relay(int fd, unsigned index) {
+    char file[80];
+    snprintf(file,sizeof file,"/fixtures/%u.stream",index);
+    int f=open(file,O_RDONLY);
+    if (f<0) return 0;
+    int ok=relay_stream(fd,f);
+    close(f);
+    return ok;
+}
+#endif
+#else
 static int relay(int fd, unsigned index) {
     unsigned char h[64], response[16000];
     char file[80];
@@ -68,6 +118,39 @@ static int relay(int fd, unsigned index) {
     return write_bytes(fd,h,64)&&write_bytes(fd,response+32,size);
 }
 
+#endif
+
+#if defined(WROS_MATRIX_SIGNED_STATE) || defined(WROS_MATRIX_SUPERVISED)
+/* Only the disposable test disk has this clock fixture. Some ARM kernels
+   have no RTC. Never change a running clock to fit a certificate window. */
+static int prepare_clock(void) {
+    long long host;
+    FILE *sample = fopen("/fixtures/host-utc", "r");
+    if (!sample || fscanf(sample, "%lld", &host) != 1 || host < 1577836800 || fclose(sample)) return 0;
+    struct timespec up, utc;
+    if (clock_gettime(CLOCK_BOOTTIME, &up) || clock_gettime(CLOCK_REALTIME, &utc)) return 0;
+    if (utc.tv_sec >= 0 && utc.tv_sec <= up.tv_sec + 2 && access("/sys/class/rtc/rtc0", F_OK) != 0) {
+        struct timespec initial = {(time_t)(host + up.tv_sec), up.tv_nsec};
+        if (clock_settime(CLOCK_REALTIME, &initial) || clock_gettime(CLOCK_REALTIME, &utc)) return 0;
+    }
+    return utc.tv_sec >= host && utc.tv_sec <= host + up.tv_sec + 60;
+}
+
+#endif
+
+#ifdef WROS_MATRIX_SUPERVISED
+#include "supervised_state_guest.h"
+#else
+#ifdef WROS_MATRIX_SIGNED_STATE
+static int prepare_state(unsigned index) {
+    char dir[80], file[96];
+    snprintf(dir, sizeof dir, "/cell/digit/%u/state", index);
+    snprintf(file, sizeof file, "%s/state", dir);
+    return !chmod(dir, 0700) && !chown(dir, 1000, 1000) &&
+           !chmod(file, 0600) && !chown(file, 1000, 1000);
+}
+#endif
+
 static int run_case(unsigned index, const char *engine, const char *key) {
     int pair[2];
     if (socketpair(AF_UNIX,SOCK_STREAM,0,pair)) return 120;
@@ -84,7 +167,13 @@ static int run_case(unsigned index, const char *engine, const char *key) {
         if (log<0 || null<0 || dup2(log,1)<0 || dup2(log,2)<0 || dup2(null,0)<0) _exit(122);
         close(log); close(null);
         if (setenv("WROS_TEST_AIMDK_PEER_FD",fd,1) || setgid(1000) || setuid(1000)) _exit(123);
+#ifdef WROS_MATRIX_SIGNED_STATE
+        char policy[80];
+        snprintf(policy, sizeof policy, "/cell/digit/%u/main.policy", index);
+        execl("/opt/provisioner","provisioner","/opt/vm","/opt/driver",image,"success",option,key,policy,(char*)0);
+#else
         execl("/opt/provisioner","provisioner","/opt/vm","/opt/driver",image,"success",option,key,(char*)0);
+#endif
         perror("exec provisioner"); _exit(124);
     }
     close(pair[1]);
@@ -103,7 +192,10 @@ static int run_case(unsigned index, const char *engine, const char *key) {
     return 0;
 }
 
+#endif
+
 int main(void) {
+    if (getpid() != 1 || geteuid() != 0) return 1;
     mount("proc","/proc","proc",0,NULL);
     mount("sysfs","/sys","sysfs",0,NULL);
     struct statfs device_fs;
@@ -130,25 +222,51 @@ int main(void) {
     close(timefd);
 
     for(char **v=(char *[]){"TMPDIR","TEMP","TMP","HOME",NULL};*v;++v)setenv(*v,"/work",1);
-    chdir("/work");
+    if (chdir("/work")) return 1;
     setenv("WROS_TEST_SYSTEM_QEMU","1",1);
+#ifdef WROS_MATRIX_SUPERVISED
+    if (!prepare_clock() || chmod("/work", 0700)) return 1;
+    printf("RESULT %d\n", deploy());
+#else
 #ifdef WROS_MATRIX_AOT_POLICY
     if (setenv("WROS_TEST_STATE_AOT_POLICY", WROS_MATRIX_AOT_POLICY, 1)) return 1;
     printf("AOT_POLICY %s\n", WROS_MATRIX_AOT_POLICY);
+#endif
+#ifdef WROS_MATRIX_SIGNED_STATE
+    if (!prepare_clock()) return 1;
+    puts("WSEA_SIGNED_STATE");
 #endif
     FILE *list=fopen("/fixtures/index","r");
     char key[256],tag[128];
     unsigned index,count=0;
     while(list && fscanf(list,"%u %255s %127s",&index,key,tag)==3) {
+#ifdef WROS_MATRIX_SIGNED_STATE
+        if (!prepare_state(index)) return 1;
+#endif
         for(int aot=0;aot<2;aot++) {
             const char *engine=aot?"aot":"int";
+#ifdef WROS_MATRIX_TIMINGS
+            first_request=last_reply=0;
+            relayed=0;
+            uint64_t start=now_ns();
+#endif
             int code=run_case(index,engine,key);
+#ifdef WROS_MATRIX_TIMINGS
+            uint64_t finish=now_ns();
+            /* Print only after waitpid so serial I/O cannot delay the exchange. */
+            if (!code && (!start || !relayed || start>first_request ||
+                          first_request>last_reply || last_reply>finish)) code=127;
+            printf("TIMING %u %s %u %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
+                   index,engine,relayed,first_request?first_request-start:0,
+                   last_reply?last_reply-start:0,finish-start);
+#endif
             if(code){printf("DRIVER_FAIL %u %s %s %d\n",index,engine,tag,code);goto done;}
             printf("PASS %u %s %s\n",index,engine,tag);++count;
         }
     }
     printf("STATE_DONE %u\n",count);
 done:
+#endif
     fflush(stdout); tcdrain(1); usleep(300000); sync(); reboot(RB_POWER_OFF);
     return 0;
 }

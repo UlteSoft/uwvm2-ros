@@ -60,7 +60,17 @@ namespace uwvm2::imported::ros::scene::agibot
             // Do not consume any data or suppress a receive error on this path.
             if(state_complete && channel.peer_exited())return 0;
             auto received=channel.receive(input,used);
-            if(received==driver_error::again){std::this_thread::sleep_for(std::chrono::microseconds(50));continue;}
+            if(received==driver_error::again)
+            {
+                // The state observer has no device watchdog. Sleep through VM
+                // startup and compilation without polling the idle carrier.
+                if(read_only_state && config.session_until_ns==INT64_MAX)
+                {
+                    if(!channel.wait_retry(false))return 13;
+                }
+                else std::this_thread::sleep_for(std::chrono::microseconds(50));
+                continue;
+            }
             if(received!=driver_error::success)return 13;
             state_complete=false;
             proto::header h{};wire::bytes data;
@@ -123,7 +133,11 @@ namespace uwvm2::imported::ros::scene::agibot
                 auto sent=channel.send(header,std::span{output}.first(length));
                 if(sent==driver_error::success)break;
                 if(sent!=driver_error::again)return 13;
-                std::this_thread::yield();
+                if(read_only_state && send_until==INT64_MAX)
+                {
+                    if(!channel.wait_retry(true))return 13;
+                }
+                else std::this_thread::yield();
             }
             if(observation_fd>=0 && h.type==proto::kind::result)
             {

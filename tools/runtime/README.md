@@ -92,3 +92,35 @@ the argument array. Paths must exist in the environment where the installed VM
 runs. The installer adds no grants or native gateway, and does not install ROS
 providers. A native ROS deployment and its policies need their own compatible
 producer, installation and execution evidence.
+
+## Compact an unsigned Linux ELF before signing
+
+Keep the original linked ELF and its build provenance in the symbol archive.
+For a fully linked runtime, native provider or deployer built with local symbols,
+the packaging step can reduce the amount of data hashed during each approval.
+Run it on each unsigned artifact in a fresh output directory.
+
+```sh
+python3 tools/runtime/compact_linux_elf.py \
+  --image /producer/uwvm2-ros \
+  --sha256 <approved-unsigned-image-sha256> \
+  --objcopy /usr/bin/llvm-objcopy \
+  --output /producer/compact-runtime
+```
+
+The tool checks a pinned copy, runs the selected objcopy with
+`--strip-unneeded`, and compares the canonical ELF header, program headers and
+file bytes in every segment. The section table location and numbering may change.
+An existing GNU debug link must match exactly. The output contains
+`compact.elf` and `compact-receipt.json`. The receipt records both digests and
+sizes, the loader fingerprint and the tool digest. A Linux appended module
+signature on the input is refused. Check any external signing or provenance
+requirements before changing an artifact.
+
+Sign the resulting executable with the site signing process and issue a
+producer receipt for the final bytes. Check the installation size limit again
+after appending the signature. Retain the original for offline symbolization.
+Install the signed image, update the pinned hashes and obtain fresh approval
+before activation. The intermediate receipt only describes packaging. It
+carries no execution authorization. Keep the runtime and provider signature
+verification, policy, audit and isolation checks enabled.

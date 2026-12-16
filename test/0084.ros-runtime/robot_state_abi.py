@@ -98,7 +98,7 @@ def exercise(args, api, index, engine):
     print("PASS", index, engine, api.route["profile"], flush=True)
 
 
-def attach(host, guest, api, engine, peer, rust_target=None):
+def attach(host, guest, api, engine, peer, rust_target=None, *, policy=None):
     from robot_state.peer import serve
     a, b = socket.socketpair()
     with ThreadPoolExecutor(max_workers=1) as pool, a, b:
@@ -110,7 +110,7 @@ def attach(host, guest, api, engine, peer, rust_target=None):
             env["WROS_TEST_STATE_RUST_TARGET"] = rust_target
         proc = subprocess.run([host / "attachment-provisioner", host / "uwvm2-ros",
                                host / "state-driver", guest, "success", "--runtime-" + engine,
-                               api.route["key"]], env=env,
+                               api.route["key"], *([policy] if policy is not None else [])], env=env,
                               pass_fds=[fd], timeout=100)
         b.close()
         task.result(timeout=5)

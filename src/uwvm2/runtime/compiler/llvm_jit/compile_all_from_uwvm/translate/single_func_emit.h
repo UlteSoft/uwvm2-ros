@@ -5043,7 +5043,7 @@ template<bool Address64>
 using llvm_jit_bulk_address_t = ::std::conditional_t<Address64, runtime_wasm_i64, runtime_wasm_i32>;
 
 template<typename Integer>
-[[nodiscard]] inline constexpr ::std::uint_least64_t llvm_jit_bulk_unsigned(Integer value) noexcept
+[[nodiscard]] UWVM_ALWAYS_INLINE inline constexpr ::std::uint_least64_t llvm_jit_bulk_unsigned(Integer value) noexcept
 { return static_cast<::std::make_unsigned_t<Integer>>(value); }
 
 [[nodiscard]] inline constexpr ::std::size_t llvm_jit_bulk_diagnostic_length(::std::uint_least64_t length) noexcept
@@ -5052,53 +5052,39 @@ template<typename Integer>
     return length > maximum ? maximum : static_cast<::std::size_t>(length);
 }
 
+// Only native mmap objects reach this bridge. Their bases are stable while
+// the module is live. Growth publishes a larger length with release semantics.
+// Acquire each size once and keep the full offsets until both ranges pass.
+// Local providers can relocate and must keep their provider-owned transfer.
+UWVM_ALWAYS_INLINE inline void llvm_jit_mapped_memory_copy(
+    ::std::uintptr_t destination_address, ::std::uintptr_t source_address,
+    ::std::uint_least64_t destination, ::std::uint_least64_t source, ::std::uint_least64_t length) noexcept
+{
+    namespace wide = ::uwvm2::runtime::compiler::shared::wasm_memory64;
+    using ::uwvm2::object::memory::linear::published_memory_length;
+    static_assert(runtime_native_memory_t::can_mmap);
+    auto const dst{reinterpret_cast<runtime_native_memory_t const*>(destination_address)};
+    auto const src{reinterpret_cast<runtime_native_memory_t const*>(source_address)};
+    if(dst == nullptr || src == nullptr) [[unlikely]] { llvm_jit_memory_bridge_trap(); }
+    auto const source_size{published_memory_length(*src)};
+    auto const destination_size{dst == src ? source_size : published_memory_length(*dst)};
+    if(length != 0u && (!dst->memory_begin || !src->memory_begin)) [[unlikely]] { llvm_jit_memory_bridge_trap(); }
+    auto const status{wide::copy(dst->memory_begin, destination_size, src->memory_begin, source_size, destination, source, length)};
+    if(status != wide::bulk_error::none) [[unlikely]]
+    {
+        bool const source_failed{status == wide::bulk_error::source};
+        llvm_jit_memory_bridge_trap(0uz, 0u, {source_failed ? source : destination, false},
+            source_failed ? source_size : destination_size, llvm_jit_bulk_diagnostic_length(length));
+    }
+}
+
 template<bool Destination64, bool Source64>
 inline void llvm_jit_memory64_copy_bridge(::std::uintptr_t destination_address, ::std::uintptr_t source_address,
     llvm_jit_bulk_address_t<Destination64> destination_value, llvm_jit_bulk_address_t<Source64> source_value,
     llvm_jit_bulk_address_t<Destination64 && Source64> length_value) noexcept
 {
-    namespace wide = ::uwvm2::runtime::compiler::shared::wasm_memory64;
-    // Native memory objects come from validated relocation records. Wasm
-    // operands below are byte offsets, never interpreted as native object pointers.
-    // [live runtime memory object] or null, checked before a snapshot is acquired.
-    auto const destination_memory{reinterpret_cast<runtime_native_memory_t*>(destination_address)};
-    auto const source_memory{reinterpret_cast<runtime_native_memory_t*>(source_address)};
-    if(destination_memory == nullptr || source_memory == nullptr) [[unlikely]] { llvm_jit_memory_bridge_trap(); }
-    auto const destination{llvm_jit_bulk_unsigned(destination_value)};
-    auto const source{llvm_jit_bulk_unsigned(source_value)};
-    auto const length{llvm_jit_bulk_unsigned(length_value)};
-    auto const transfer{[&](::std::byte* destination_begin, ::std::size_t destination_size,
-                           ::std::byte* source_begin, ::std::size_t source_size) noexcept
-    {
-        auto const status{wide::copy(destination_begin, destination_size, source_begin, source_size,
-                                     destination, source, length)};
-        if(status != wide::bulk_error::none) [[unlikely]]
-        {
-            bool const source_failed{status == wide::bulk_error::source};
-            llvm_jit_memory_bridge_trap(0uz, 0u, {source_failed ? source : destination, false},
-                source_failed ? source_size : destination_size, llvm_jit_bulk_diagnostic_length(length));
-        }
-        return true;
-    }};
-    if(destination_memory == source_memory)
-    {
-        static_cast<void>(llvm_jit_with_bulk_memory_snapshot(*destination_memory,
-            [&](::std::byte* begin, ::std::size_t size) noexcept { return transfer(begin, size, begin, size); }));
-        return;
-    }
-    bool const destination_first{destination_address < source_address};
-    auto& first{destination_first ? *destination_memory : *source_memory};
-    auto& second{destination_first ? *source_memory : *destination_memory};
-    static_cast<void>(llvm_jit_with_bulk_memory_snapshot(first, [&](::std::byte* first_begin, ::std::size_t first_size) noexcept
-    {
-        return llvm_jit_with_bulk_memory_snapshot(second, [&](::std::byte* second_begin, ::std::size_t second_size) noexcept
-        {
-            // [two pinned/stable allocations]; the transfer forms byte pointers
-            // only after checking both complete full-width ranges.
-            return destination_first ? transfer(first_begin, first_size, second_begin, second_size) :
-                                       transfer(second_begin, second_size, first_begin, first_size);
-        });
-    }));
+    llvm_jit_mapped_memory_copy(destination_address, source_address, llvm_jit_bulk_unsigned(destination_value),
+                                llvm_jit_bulk_unsigned(source_value), llvm_jit_bulk_unsigned(length_value));
 }
 
 template<bool Address64>
@@ -5170,8 +5156,7 @@ inline constexpr void llvm_jit_memory_copy_bridge(::std::uintptr_t memory_addres
 }
 
 
-// A distinct source/destination pair keeps both allocations stable in total object-address order.
-// The alias case reuses the one-lock bridge. Both ranges are checked before a byte is written.
+// Keep the single-memory path for aliased memory objects.
 inline constexpr void llvm_jit_cross_native_memory_copy_bridge(::std::uintptr_t destination_address,
     ::std::uintptr_t source_address, runtime_wasm_i32 dst_i32, runtime_wasm_i32 src_i32, runtime_wasm_i32 len_i32) noexcept
 {
@@ -5180,38 +5165,8 @@ inline constexpr void llvm_jit_cross_native_memory_copy_bridge(::std::uintptr_t 
         llvm_jit_memory_copy_bridge(destination_address, dst_i32, src_i32, len_i32);
         return;
     }
-    // Host object addresses are relocation records emitted from the validated module graph, never Wasm addresses.
-    auto const destination{reinterpret_cast<runtime_native_memory_t*>(destination_address)};
-    auto const source{reinterpret_cast<runtime_native_memory_t*>(source_address)};
-    if(destination == nullptr || source == nullptr) { llvm_jit_memory_bridge_trap(); }
-    auto const dst{static_cast<::std::size_t>(llvm_jit_wasm_i32_bits_to_u32(dst_i32))};
-    auto const src{static_cast<::std::size_t>(llvm_jit_wasm_i32_bits_to_u32(src_i32))};
-    auto const len{static_cast<::std::size_t>(llvm_jit_wasm_i32_bits_to_u32(len_i32))};
-    bool const destination_first{destination_address < source_address};
-    auto& first{destination_first ? *destination : *source};
-    auto& second{destination_first ? *source : *destination};
-    static_cast<void>(llvm_jit_with_bulk_memory_snapshot(first, [&](::std::byte* first_begin, ::std::size_t first_length) constexpr noexcept
-    {
-        return llvm_jit_with_bulk_memory_snapshot(second, [&](::std::byte* second_begin, ::std::size_t second_length) constexpr noexcept
-        {
-            // Both snapshot pointers are protected by live access guards for the entire transfer.
-            auto const dst_begin{destination_first ? first_begin : second_begin};
-            auto const src_begin{destination_first ? second_begin : first_begin};
-            auto const dst_length{destination_first ? first_length : second_length};
-            auto const src_length{destination_first ? second_length : first_length};
-            if(llvm_jit_bulk_memory_range_oob(src, len, src_length))
-                { llvm_jit_memory_bridge_trap(0uz, 0u, {.offset = src, .offset_65_bit = false}, src_length, len); }
-            if(llvm_jit_bulk_memory_range_oob(dst, len, dst_length))
-                { llvm_jit_memory_bridge_trap(0uz, 0u, {.offset = dst, .offset_65_bit = false}, dst_length, len); }
-            if(len != 0uz)
-            {
-                if(dst_begin == nullptr || src_begin == nullptr) { llvm_jit_memory_bridge_trap(); }
-                // [dst, dst+len) and [src, src+len) are inside their respective guarded snapshots.
-                ::std::memmove(dst_begin + dst, src_begin + src, len);
-            }
-            return true;
-        });
-    }));
+    llvm_jit_mapped_memory_copy(destination_address, source_address, llvm_jit_bulk_unsigned(dst_i32),
+                                llvm_jit_bulk_unsigned(src_i32), llvm_jit_bulk_unsigned(len_i32));
 }
 
 // Host providers can relocate their allocations during grow. Retain no provider snapshot pointer:

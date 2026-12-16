@@ -130,6 +130,24 @@ namespace uwvm2::imported::ros::scene::drivers
             return false;
 #endif
         }
+        /** Native providers with no outstanding deadline may sleep after EAGAIN.
+            A wakeup only invites a retry. The normal receive/send paths still
+            check peer lifetime, credentials and the complete packet. */
+        bool wait_io(bool writing)const noexcept
+        {
+#if defined(__linux__)
+            if(fd_<0||peer_lifetime_<0||!same_process())return false;
+            ::pollfd watch[]{{fd_,static_cast<short>(writing?POLLOUT:POLLIN),0},{peer_lifetime_,POLLIN,0}};
+            int result;
+            do {result=::poll(watch,2,-1);} while(result<0 && errno==EINTR);
+            if(result<=0 || ((watch[0].revents|watch[1].revents)&POLLNVAL))return false;
+            // A peer exit wakes us even when another process holds the socket.
+            return (watch[1].revents&POLLIN)!=0 || (watch[0].revents&(watch[0].events|POLLERR|POLLHUP))!=0;
+#else
+            (void)writing;
+            return false;
+#endif
+        }
         /** Wait only after an authenticated terminal release. The pidfd was
             pinned at bind time. A socket EOF or a recycled PID is not proof. */
         bool wait_peer_exit()const noexcept

@@ -31,7 +31,7 @@ class ros_peer
         }
         return true;
     }
-    int call(unsigned op,s::wire::bytes input,std::span<std::uint8_t> out,std::size_t& length,std::uint64_t deadline)
+    int begin_call(unsigned op,s::wire::bytes input,std::size_t limit,std::size_t& length,std::uint64_t deadline)
     {
         std::array<std::uint8_t,64> header{};
         std::copy(magic.begin(),magic.end(),header.begin());
@@ -43,14 +43,29 @@ class ros_peer
         if(!transfer<false>(std::span<std::uint8_t>{reply},deadline))return 13;
         auto n=a::pages::integer(reply,44,4);
         number(header.data()+40,op|0x80000000u,4);number(header.data()+44,n,4);
-        if(header!=reply||n>out.size())return 13;
+        if(header!=reply||n>limit)return 13;
         length=static_cast<std::size_t>(n);
+        return 0;
+    }
+    int call(unsigned op,s::wire::bytes input,std::span<std::uint8_t> out,std::size_t& length,std::uint64_t deadline)
+    {
+        if(begin_call(op,input,out.size(),length,deadline))return 13;
         return transfer<false>(out.first(length),deadline)?0:13;
     }
 public:
     ros_peer(int fd,a::endpoint const& route):socket_{fd},digest_{route.digest}{}
     int transact(s::wire::bytes data,std::span<std::uint8_t> output,std::size_t& n,std::uint64_t until)
     {return call(1,data,output,n,until);}
+    // The authenticated route sets a ceiling, not the size of every snapshot.
+    // Check the echoed request and length before reserving any response bytes.
+    int transact_paged(s::wire::bytes data,std::vector<std::uint8_t>& output,std::size_t limit,std::uint64_t until)
+    {
+        std::size_t length{};
+        if(begin_call(1,data,limit,length,until))return 13;
+        if(length>output.capacity())output=std::vector<std::uint8_t>(length);
+        else output.resize(length);
+        return transfer<false>(std::span{output},until)?0:13;
+    }
     bool arm_device_watchdog(s::wire::bytes data,std::uint64_t until)
     {std::size_t n{};return call(2,data,{},n,until)==0;}
     void safe_stop() {std::size_t n{};(void)call(3,{},{},n,a::monotonic_ns()+100000000u);}

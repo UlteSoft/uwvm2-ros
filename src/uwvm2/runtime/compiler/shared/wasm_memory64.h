@@ -23,7 +23,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::shared::wasm_memory64
     // ranges have passed their native allocation proofs; adding two Wasm
     // addresses first would incorrectly accept a wrapping range.
     template<::std::unsigned_integral Native>
-    [[nodiscard]] inline constexpr bool range_valid(Native bound, ::std::uint_least64_t offset,
+    [[nodiscard]] UWVM_ALWAYS_INLINE inline constexpr bool range_valid(Native bound, ::std::uint_least64_t offset,
                                                      ::std::uint_least64_t length) noexcept
     {
         auto const wide_bound{static_cast<::std::uint_least64_t>(bound)};
