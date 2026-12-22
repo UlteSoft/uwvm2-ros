@@ -10,3 +10,4 @@ third-parties/fast_io/include/fast_io_legacy_impl/c/impl.h -text whitespace=trai
 
 third-parties/llvm-runtimes/upstream/** text=auto eol=lf
 tools/ci/llvm-runtimes-23.1.1/checked-jit-fde.patch -text whitespace=-blank-at-eol,-blank-at-eof
+test/0084.ros-runtime/indexed_clients/native_audit/*.diff -text whitespace=-blank-at-eol,-blank-at-eof

@@ -7,6 +7,8 @@
 
 每次桥接验证 memory 0、带 ADM16 和标签的共享 memory64、单字节页的 memory32。还会请求不存在的内存、带高位的 memory32 地址，以及越过内存末尾的读、写和长度回写。模块为不同内存放入不同数据，逐一检查输出、长度和哨兵。WASIp1 的读写只走 memory 0。测试覆盖一条真实的跨语言编码路径，其他接口的静态清单和 C/C++、Rust 全平台执行矩阵另行核对。
 
+机器人 SDK 的方法目录、32 种语言、字段和五架构验收见[最新复核报告](../../../documents/runtime/ros-confirm-1217/README.zh.md)。[复跑步骤](native_audit/README.zh.md)包括当前源码哈希核验。另保留[原始逐名称基线](../../../documents/runtime/ros-native-1216/README.zh.md)，便于核对原厂代码、接口边界、仅声明、调用失败和未匹配项。
+
 ## 运行
 
 从已有 64 GiB、禁用交换的测试 cgroup 进入项目磁盘上的 `.tmp`，将 HOME、TMPDIR、TMP、TEMP、工具链缓存和构建输出放在该目录下。测试使用 Linux 工具链。设置 VM、SDK、WORK 为 VM 源目录、SDK 源目录和本轮独立工作目录的绝对路径，RUNTIME 指向要验证的可执行文件。
@@ -30,6 +32,12 @@ python3 "$testdir/replay.py" --arch aarch64 --runtime "$ARM_VM" \
 | 脚本 | Lua、Ruby、Perl、PHP、Rscript、tclsh、SBCL、Python、Node 和 SDK 随附的 TypeScript 编译器。 |
 
 附加 MTE 用例由同级目录的 `run_ros_memory_types.py --backend arm-mte` 生成。Linux arm64 缺少 HWCAP2_MTE 时测试会立即退出。测试报告还需说明执行环境是 QEMU 还是实体处理器。
+
+多线程用例让两个 WASI 工作线程在原子屏障上汇合，收发 256 次后验证各自的数据和共享计数。每次等待均重新检查计数，若超过目标立即失败。AOT 可能在第一个线程就绪后才编译另一个线程，因此通过原子通知唤醒，由父进程的 `--runtime-timeout` 限制每个引擎的总执行时间。`--workers-only` 仅运行 24 个多线程模块的两个引擎，回执包含 `subset=workers`，不可作为全量内存测试回执。
+
+Spot 5.2.0 的离线测试区分 Python 构造时的后台心跳、手动续租、失败回调和归还。导航样本只固定本地时钟输入，验证原厂代码生成的时间戳与时钟标识。该版本的导航构造器没有把单独传入的 `leases` 写入请求。安装 `LeaseWallet` 处理器后另验序号推进和请求携带的租约。这些结果只适用于固定版本的离线存根。
+
+Elephant 的 `pymycobot@4.0.8` 通过 63 个原厂源码文件核对 5,187 个类限定名称的声明、参数种类、默认值、协程和属性。调用包装器后在内存中解码参数，另测 419 条周期调用路径。7 个同时接受任意位置和关键字参数的方法无法构成多传参数的反例。394 个无参查询单独使用原厂方法和帧生成器，检查帧字节、应答及异步标志。把捕获的帧作为响应编码样本，无真实传感器读数。签名核对、请求构造、厂商响应与实机行为应分别计数。
 
 ## 机器人状态流
 
@@ -118,3 +126,38 @@ python3 "$runner/verify_hosts.py" --sdk "$SDK" --groups carriers frames codecs d
 ```
 
 长任务可用 `--parts N --shard i` 分片，i 从 0 到 N−1，每片包含同一批模块的两种引擎。请为每个分片运行一次该命令并按可用资源限制并发。完整工作区若另有 `core` 和 `vm` 基线回执，可省略 `--groups`。重试记录须使用同一命令和模块，检查器只允许为收到 SIGALRM 的 Go AOT 用例补录独立的成功回执。
+
+### 离线服务和厂商用例
+
+默认 1,708 个选择器包括 1,054 个 ROS 服务和 654 个厂商协议入口。Leju 另有两个服务缺少上游消息依赖。只有显式开启 `allow_leju_compat=True` 才能使用同一版本下服务定义摘要相同的兼容布局。回执将它们单列，不能以此认定原始依赖已齐备。32 种语言的选择器测试检查函数名、编号及调度，服务请求和响应另用独立序列化器对照。Kortex 的 `--require-kortex` 要求固定版本客户端离线回执。它不建立机器人连接。
+
+每个宿主语言客户端在同一平台、同一引擎的一次 VM 运行中依次收发八条请求。测试逐条核对参数、状态与输出，结束时检查额外输出和退出码。跨架构回放保留了这些参数的来源摘要。它不能证明所有宿主语言运行时都在目标处理器上执行。
+
+### Linux 用户态 QEMU
+
+可以在已有的磁盘测试目录中复用 `prepare` 的输入和 `build/vm/<arch>/uwvm2-ros`。以下命令在屏蔽系统临时目录并进入指定 cgroup 后执行。用户态 QEMU 不启动来宾内核，回执以 `.linux-user.json` 结尾。整机验证默认不会接受这些回执。
+
+```sh
+python3 "$runner/host_matrix.py" run frames --sdk "$SDK" --host aarch64 \
+  --qemu-user "$QEMU_AARCH64" --qemu-prefix "$ARM64_SYSROOT" --jobs 2
+python3 "$runner/verify_hosts.py" --sdk "$SDK" --hosts aarch64 --groups frames \
+  --linux-user --output "$WORK/evidence/arm64-frames"
+```
+
+`--qemu-prefix` 在用户态模式下指向含有目标动态加载器的根目录。工具会核对 ELF 架构、32 位 ARM 浮点 ABI、模拟器和加载器摘要。`run_ros_memory_types.py` 同样接受这两个参数，选择 `--backend arm-mte` 时还会检查来宾的 HWCAP2_MTE 和对应的同步故障。模拟结果不代表芯片性能。
+
+用户态 QEMU 的 `run` 支持 `--linux-aot-policy debug` 等显式 LLVM 策略。解释器命令保持原样。选择策略后，运行器在 AOT 命令中加入 `--wasm-policy-global runtime.llvm.policy`，同时记录策略和最终命令表的 SHA-256。验收工具依据原始命令和策略重建命令表，校验摘要并在对应批次列出策略。`debug` 关闭 LLVM 优化，适合检验语义。比较发布性能应使用相同目标、构建和优化策略。
+
+### 会话内存与调用方边界
+
+在同一隔离目录中使用 `run_ros_indexed_sdk.py --state-workspaces`，同时传入 `--runtime`、`--sdk`、`--compiler` 和全新 `--output`。选项独立于 `--shared` 和 `--bridges`。每个 C 和 C++ 模块都同时包含普通指针对应的 memory 0、memory32、memory64、带忽略位的 memory64 和带标签及原子暂存的共享次级内存。C++ 使用独立来宾的 `-fno-exceptions -fno-rtti` 配置。
+
+`state_workspace_guest.c` 在同一偏移写入不同标记，轮换会话工作区，验证绑定快照、会话使用中拒绝切换、长度查询、字节往返、其他内存的标记及无效索引。另用 `run_ros_memory_indices.py` 检查带内存参数的导入项。`run_ros_memory_callers.py` 检查模块间的索引和授权隔离。在 64 位主机上加 `--wide` 可覆盖超过 4 GiB 的有效地址。
+
+### 安装清单与调用入口
+
+`packages` 阶段将共享目录的四个文件从本地 SDK 选择清单复制到每个扩展语言包中。它从各自目录执行生成器，并将接口片段和编号表与默认目录逐字节核对。`strict-all` 通过 `--require-packaged-services` 要求相应回执。这一步验证本地选择结果。发布仓库的安装还需要把目录文件随发布提交一起交付。
+
+慢速构建可以设置正整数环境变量 `RUNTIME_TIMEOUT`，单位为秒。它只调整 `typed` 与 `packages` 的单次 VM 运行时限。超过时限仍按失败处理。
+
+`run_matrix.sh` 在同一次运行的各阶段之间核对 VM 文件的 SHA-256。分次执行时，可以用环境变量 `RUNTIME_SHA256` 指定首次核对过的摘要。若读取的文件与该值不一致，本次检查将在调用测试前停止。摘要只能确认采样时的文件内容。

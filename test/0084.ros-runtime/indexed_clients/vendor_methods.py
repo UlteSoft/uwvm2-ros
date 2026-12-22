@@ -25,6 +25,7 @@ import numpy as np
 from rosbags.typesys import Stores, get_types_from_msg, get_typestore
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from elephant_contracts import check_contracts, local_broker
 from generic import WASI
 from relay import verify_output
 from run_scene_vm import sha, verify_gate
@@ -434,6 +435,108 @@ def check_agilex(args, accept):
     check_pinned_ros_msgs(args.interfaces, "agilexrobotics/scout_ros", "agilex", 1, accept)
 
 
+def elephant_query_cases():
+    """Expected no-argument read requests for the pinned pymycobot 4.0.8 API.
+
+    The command numbers are independent of the package's ProtocolCode table.
+    Keep mechanisms shared by multiple model names visible in the receipts.
+    """
+    common = {
+        "get_system_version": 0x02, "get_error_information": 0x07, "is_power_on": 0x12,
+        "is_all_servo_enable": 0x51, "get_angles": 0x20, "get_coords": 0x23,
+        "is_paused": 0x27, "is_moving": 0x2B,
+    }
+    basic = {"get_basic_version": 0xC1, "get_encoders": 0x3D}
+    legacy = common | basic
+    state = common | {
+        "get_fresh_mode": 0x17, "get_servo_speeds": 0xE1, "get_servo_status": 0xE4,
+        "get_reference_frame": 0x86, "get_end_type": 0x8A, "get_movement_type": 0x88,
+        "get_tool_reference": 0x82, "get_world_reference": 0x84,
+    }
+    telemetry = state | {
+        "get_angles_coords": 0xD5, "get_servo_voltages": 0xE3, "get_servo_temps": 0xE5,
+        "read_next_error": 0x15,
+    }
+    gripper = {"get_gripper_protect_current": 0x37, "get_HTS_gripper_torque": 0x36}
+    plan = {"get_angles_plan": 0xF6, "get_coords_plan": 0xF7}
+    position = {"get_gripper_value": 0x65, "is_gripper_moving": 0x69}
+    arm = telemetry | gripper | position | {"get_modify_version": 0x01, "get_reboot_count": 0xD8}
+    current = {"get_servo_currents": 0xE2, "get_atom_version": 0x09, "get_gripper_mode": 0x6E}
+    standard = arm | basic | plan
+    pallet = legacy | position | {"get_speed": 0x40}
+    large = telemetry | basic | current | plan | {
+        "is_controller_connected": 0x14, "get_reboot_count": 0xD8, "get_robot_status": 0x19,
+    }
+    mercury = state | current | {"get_robot_status": 0xA2}
+    rdk = arm | {"get_servo_currents": 0xE2}
+    models = {
+        "CommandGenerator": legacy, "MyCobot": legacy, "MyCobotSocket": legacy,
+        "MechArm": legacy, "MechArm270": standard, "MechArmSocket": standard,
+        "MyArm": telemetry | basic | gripper, "MyArmSocket": telemetry | basic | gripper,
+        "MyCobot280": standard, "MyCobot280Socket": standard,
+        "MyCobot280RDKX5": rdk, "MyCobot280RDKX5Socket": rdk,
+        "MyCobot320": large, "MyCobot320Socket": large,
+        "MyPalletizer": legacy, "MyPalletizer260": pallet, "MyPalletizerSocket": pallet,
+        "Mercury": mercury, "MercurySocket": mercury,
+    }
+    for model, commands in models.items():
+        for name, opcode in commands.items():
+            if model == "MyCobot" and name in ("get_angles", "get_coords", "is_power_on", "get_encoders"):
+                continue  # Exercised with the original MyCobot capture below.
+            crc = model.startswith("Mercury")
+            reply = not crc or name == "get_fresh_mode"
+            if model.startswith("MyCobot280RDKX5") and name in ("get_system_version", "get_modify_version"):
+                reply = False
+            extra = b""
+            if name == "get_gripper_value" and model in ("MyCobot280", "MyCobot280RDKX5", "MyCobot280RDKX5Socket"):
+                extra = b"\x01"
+            body = bytes((0xFE, 0xFE, 2 + len(extra) + int(crc), opcode)) + extra
+            if crc:
+                # CRC-16/MODBUS, transmitted high byte first by this model.
+                value = 0xFFFF
+                for octet in body:
+                    value ^= octet
+                    for _ in range(8):
+                        value = (value >> 1) ^ (0xA001 if value & 1 else 0)
+                trailer = value.to_bytes(2, "big")
+            else:
+                trailer = b"\xFA"
+            yield model, name, body + trailer, reply
+
+
+def check_elephant_queries(processor, calibration, accept, api, broker):
+    """Call real vendor methods up to the serial/socket boundary, without opening a device."""
+    modules = {"CommandGenerator": "generate", "MyCobot280RDKX5Socket": "mycobot280rdkx5"}
+    instances = {}
+    for model, name, expected, reply in elephant_query_cases():
+        if model not in instances:
+            module = importlib.import_module("pymycobot." + modules.get(model, model.lower()))
+            cls = getattr(module, model)
+            require(issubclass(cls, processor), model)
+            obj = object.__new__(cls)
+            obj.calibration_parameters = calibration
+            obj._mesg = processor._mesg.__get__(obj)
+            instances[model] = obj
+        method = getattr(instances[model], name)
+        selector = model + "/" + name
+        route = api._routes[api.version + ":call:" + api.native_method(selector)["route"]]
+        record = api.native_request(selector)
+        frame = api.encode(route["request"], record)
+        args, kwargs = broker.unpack_call(api, route, b"\0" + frame)
+        require((args, kwargs) == ([], {}), selector)
+        packet, has_reply, is_async = method(*args, **kwargs)
+        raw = bytes(packet)
+        label = model + "." + name
+        require(raw == expected and has_reply is reply and is_async is False, (label, raw.hex(), has_reply, is_async))
+        # Echo the captured transport tuple through the SDK response codec.
+        # It is a wire fixture, not a simulated sensor reading.
+        result = (raw, has_reply, is_async)
+        body = api.encode(route["response"], {"value": broker.pack(result)})
+        require(broker.unpack(api.decode(route["response"], body)["value"]) == result, selector)
+        accept("elephant", label, "pymycobot_query_frame", implementation=method.__module__ + "." + method.__qualname__,
+               request=raw.hex(), has_reply=has_reply, is_async=is_async)
+
+
 def check_elephant(args, accept):
     pkg = ModuleType("pymycobot")
     pkg.__path__ = [str(metadata.distribution("pymycobot").locate_file("pymycobot"))]
@@ -442,14 +545,17 @@ def check_elephant(args, accept):
     from pymycobot.error import calibration_parameters
     from pymycobot.mycobot import MyCobot
 
+    pkg.MyCobot = MyCobot  # MechArm inherits this class via the package root.
+    with local_broker(args.sdk) as (api, broker):
+        check_elephant_queries(DataProcessor, calibration_parameters, accept, api, broker)
     _, j, g, _ = capture(args, "elephant")
     elephant = object.__new__(MyCobot)
     elephant.calibration_parameters = calibration_parameters
     elephant._mesg = DataProcessor._mesg.__get__(elephant)
     for name, params, expected, reply in [
         ("send_angle", (j.servo_id, j.angle_mdeg / 1000, j.speed_pct), "fefe0621010bb832fa", True),
-        ("send_angles", ([0, 10, -10, 20, 0, 30], 40), None, True),
-        ("send_coords", ([120.0, -30.0, 210.0, 0.0, 90.0, 0.0], 35, 1), None, True),
+        ("send_angles", ([0, 10, -10, 20, 0, 30], 40), "fefe0f22000003e8fc1807d000000bb828fa", True),
+        ("send_coords", ([120.0, -30.0, 210.0, 0.0, 90.0, 0.0], 35, 1), "fefe102504b0fed408340000232800002301fa", False),
         ("power_on", (), "fefe0210fa", False),
         ("power_off", (), "fefe0211fa", False),
         ("is_power_on", (), "fefe0212fa", True),
@@ -457,22 +563,31 @@ def check_elephant(args, accept):
         ("get_coords", (), "fefe0223fa", True),
         ("get_radians", (), None, True),
         ("set_gripper_value", (g.gripper_value_u8, g.gripper_speed_pct), "fefe04672d3cfa", True),
-        ("set_gripper_state", (0, g.gripper_speed_pct), None, True),
-        ("get_encoders", (), None, True),
+        ("set_gripper_state", (0, g.gripper_speed_pct), "fefe0466003cfa", False),
+        ("get_encoders", (), "fefe023dfa", True),
         ("set_color", (0, 255, 128), "fefe056a00ff80fa", False),
         ("release_all_servos", (), "fefe0213fa", False),
         ("focus_all_servos", (), "fefe035700fa", False),
-        ("pause", (), None, False),
-        ("resume", (), None, False),
-        ("stop", (), None, False),
+        ("pause", (), "fefe0226fa", False),
+        ("resume", (), "fefe0228fa", False),
+        ("stop", (), "fefe0229fa", False),
     ]:
         if name == "get_radians":
-            # get_radians calls self.get_angles() and converts degrees -> radians
             orig = elephant._mesg
-            elephant._mesg = lambda *a, **k: [90.0, -90.0, 0.0, 45.0, -45.0, 180.0]
+            requests = []
+            angles = [90.0, -90.0, 0.0, 45.0, -45.0, 180.0]
+
+            def read_angles(*a, **k):
+                packet, has_reply, is_async = orig(*a, **k)
+                requests.append((bytes(packet), has_reply, is_async))
+                return angles.copy()
+
+            elephant._mesg = read_angles
             try:
                 rads = elephant.get_radians()
-                require(len(rads) == 6 and math.isclose(rads[0], math.pi / 2, abs_tol=1e-3), rads)
+                require(requests == [(bytes.fromhex("fefe0220fa"), True, False)], requests)
+                require(len(rads) == len(angles) and all(math.isclose(value, math.radians(degrees), abs_tol=1e-3)
+                        for value, degrees in zip(rads, angles)), rads)
             finally:
                 elephant._mesg = orig
             accept("elephant", "MyCobot.get_radians", "degree_to_radian_conversion")
@@ -480,9 +595,8 @@ def check_elephant(args, accept):
         packet, has_reply, is_async = getattr(elephant, name)(*params)
         raw = bytes(packet)
         require(raw[:2] == b"\xfe\xfe" and raw[-1:] == b"\xfa" and raw[2] == len(raw) - 3, (name, raw.hex()))
-        if expected is not None:
-            require((raw, has_reply, is_async) == (bytes.fromhex(expected), reply, False), (name, raw.hex()))
-        accept("elephant", "MyCobot." + name, "serial_frame")
+        require(raw == bytes.fromhex(expected) and has_reply is reply and is_async is False, (name, raw.hex()))
+        accept("elephant", "MyCobot." + name, "serial_frame", request=raw.hex(), has_reply=has_reply, is_async=is_async)
 
 
 def check_ufactory(args, accept):
@@ -1918,8 +2032,8 @@ def check_ros_bridge_and_srv_platforms(args, accept):
 def checks(args, scratch: Path):
     rows = []
 
-    def accept(platform, method, scope, n=1):
-        rows.append(dict(platform=platform, method=method, scope=scope, cases=n, status="PASS"))
+    def accept(platform, method, scope, n=1, **details):
+        rows.append(dict(platform=platform, method=method, scope=scope, cases=n, status="PASS", **details))
 
     check_robotis(args, accept)
     check_agilex(args, accept)
@@ -1958,7 +2072,11 @@ def main():
     out_file.parent.mkdir(parents=True, exist_ok=True)
     scratch = out_file.parent / (out_file.stem + "_work")
     scratch.mkdir(parents=True, exist_ok=True)
+    runtime = sha(a.runtime)
     receipts = checks(a, scratch)
+    package = Path(metadata.distribution("pymycobot").locate_file("pymycobot"))
+    contracts = check_contracts(a.sdk, package)
+    require(sha(a.runtime) == runtime, "VM changed during vendor tests")
     keys = [(r["platform"], r["method"]) for r in receipts]
     require(len(keys) == len(set(keys)), "duplicate platform/method")
     registry = set(json.loads((a.sdk / "src/platform/platform_contracts.json").read_bytes())["platforms"])
@@ -1968,7 +2086,8 @@ def main():
         versions=VERSIONS,
         unitree=UNITREE_REV,
         source=PINNED,
-        vm=sha(a.runtime),
+        vm=runtime,
+        elephant_contracts=contracts,
         contracts=sha(a.sdk / "src/platform/platform_contracts.json"),
         platforms_covered=len(covered),
         total_methods=len(receipts),

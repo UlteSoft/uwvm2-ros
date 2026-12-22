@@ -10,7 +10,7 @@ import traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from run import LANGUAGES, SCRIPT_LANGS, compiled, direct, scripts
-from relay import generate, operation, serve, verify_output
+from relay import EXPECTED, generate, operation, serve_streamed, verify_output
 from run_scene_vm import sha, verify_gate
 
 
@@ -39,11 +39,11 @@ def execute(args, entry, lang, guest):
                 lang, folder, args.sdk, env, args.runtime, guest, args.go_frontend, entry
             )
         else:
-            info.update(route="carrier", relay=sha(guest))
+            info.update(route="carrier", relay=sha(guest), calls_per_instance=len(EXPECTED))
             builder = scripts if lang in SCRIPT_LANGS else compiled
             argv = builder.build(lang, folder, args.sdk, env, entry)
             info["runs"] = [
-                dict(engine=engine, calls=serve(argv, env, folder, args.runtime, guest, engine, entry=entry))
+                dict(engine=engine, calls=serve_streamed([(argv, env, folder)], args.runtime, guest, engine, entry)[0])
                 for engine in ("int", "aot")
             ]
         if {x["engine"] for x in info["runs"]} != {"int", "aot"}:
@@ -84,8 +84,13 @@ def main():
         entry = data[name]
         if name != entry["platform"]:
             raise ValueError(name)
-        guest = generate(args.sdk, args.output / name / "relay", entry=entry)
-        jobs.extend((args, entry, lang, guest) for lang in args.languages)
+        directory = args.output / name
+        guest = generate(args.sdk, directory / "relay", entry=entry)
+        stream = None
+        if set(args.languages) - set(direct.LANGUAGES):
+            stream = generate(args.sdk, directory / "stream", repeats=len(EXPECTED), entry=entry)
+        jobs.extend((args, entry, lang, guest if lang in direct.LANGUAGES else stream)
+                    for lang in args.languages)
     with ThreadPoolExecutor(args.jobs) as pool:
         results = list(pool.map(lambda params: execute(*params), jobs))
     if args.vm_hash != sha(args.runtime):

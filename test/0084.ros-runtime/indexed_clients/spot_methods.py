@@ -14,6 +14,8 @@ from pathlib import Path
 import struct
 import sys
 from types import SimpleNamespace
+from threading import Event, current_thread
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from relay import verify_output
@@ -279,7 +281,7 @@ def evaluate(args):
         client._stub = SimpleNamespace(**{method: stub})
         return stub
 
-    # Complete all 16 embedded Spot catalog services/methods offline.
+    # Exercise the pinned Python SDK. Its constructor is not a C++ Start method.
     acquire = lease_pb2.AcquireLeaseResponse(status=lease_pb2.AcquireLeaseResponse.STATUS_OK)
     acquire.lease.CopyFrom(item.lease)
     rpc = bind(ls, "AcquireLease", lease_pb2.AcquireLeaseRequest, acquire)
@@ -299,15 +301,61 @@ def evaluate(args):
     ls.lease_wallet.add(value)
     retain_resp = lease_pb2.RetainLeaseResponse()
     retain_resp.lease_use_result.status = lease_pb2.LeaseUseResult.STATUS_OK
-    rpc = bind(ls, "RetainLease", lease_pb2.RetainLeaseRequest, retain_resp)
-    lka = lease.LeaseKeepAlive(ls, resource="body", rpc_interval_seconds=60)
+    retain_resp.header.error.code = ok
+    held = ls.lease_wallet.get_lease("body").lease_proto
+    started = Event()
+    caller = current_thread()
+    senders = []
+    failures = []
+
+    def retain(request):
+        senders.append(current_thread())
+        started.set()
+        return retain_resp
+
+    # Wait for the actual background RPC before issuing an explicit one.
+    # Calling _check_in immediately can race with the newly started thread.
+    rpc = bind(ls, "RetainLease", lease_pb2.RetainLeaseRequest, retain)
+    returned = Rpc("ReturnLease", lease_pb2.ReturnLeaseRequest, ret)
+    ls._stub.ReturnLease = returned
+    lka = lease.LeaseKeepAlive(ls, resource="body", rpc_interval_seconds=300,
+                               on_failure_callback=failures.append, return_at_exit=True)
     try:
-        checked(lka.is_alive(), "lease keepalive alive")
+        checked(started.wait(20) and lka.is_alive() and rpc.calls == 1 and senders[0] is not caller
+                and rpc.last_request.lease == held, "automatic lease retention")
+        passed("LeaseKeepAlive.__init__", "background-retain", rpc.last_request)
         lka._check_in()
-        checked(rpc.calls >= 2 and rpc.last_request.lease.resource == "body", "retain lease")
+        checked(rpc.calls == 2 and senders[-1] is caller and rpc.last_request.lease == held, "manual retention")
         passed("LeaseKeepAlive._check_in", "retain", rpc.last_request)
     finally:
         lka.shutdown()
+    lka.shutdown()
+    checked(not lka.is_alive() and not failures and rpc.calls == 2 and returned.calls == 1
+            and returned.last_request.lease == held, "shutdown returns the held lease once")
+    passed("LeaseKeepAlive.shutdown", "return-once", returned.last_request)
+
+    # The SDK must deliver a background transport failure to its callback.
+    ls.lease_wallet.add(value)
+    notified = Event()
+    timeout = TimeoutError("offline lease transport timeout")
+
+    def fail_retain(request):
+        raise timeout
+
+    def failed(error):
+        failures.append(error)
+        notified.set()
+
+    rpc = bind(ls, "RetainLease", lease_pb2.RetainLeaseRequest, fail_retain)
+    lka = lease.LeaseKeepAlive(ls, resource="body", rpc_interval_seconds=300,
+                               on_failure_callback=failed, warnings=False)
+    try:
+        checked(notified.wait(20), "retain failure not delivered")
+    finally:
+        lka.shutdown()
+    checked(failures == [timeout] and rpc.calls == 1 and not lka.is_alive()
+            and rpc.last_request.lease == ls.lease_wallet.get_lease("body").lease_proto, "failure callback")
+    passed("LeaseKeepAlive.__init__", "failure-callback", rpc.last_request)
 
     # EstopClient.register, EstopEndpoint.force_simple_setup, EstopKeepAlive._check_in
     ec = estop.EstopClient()
@@ -514,14 +562,37 @@ def evaluate(args):
     checked(client._stub.DownloadGraph.calls == 1 and value.waypoints[0].id == "fixture", "graph")
     passed("GraphNavClient.download_graph", "unary", value)
 
-    nav_id = client.navigate_to("fixture", 2.0, leases=[item.lease], timesync_endpoint=ts_ep)
+    # Fix only the input clock. The SDK computes the deadline and converts it to robot time.
+    with patch.object(graph_nav, "now_sec", return_value=100.5):
+        nav_id = client.navigate_to("fixture", 2.0, leases=[item.lease], timesync_endpoint=ts_ep)
+    nav = client._stub.NavigateTo.last_request
     checked(
         nav_id == 77
         and client._stub.NavigateTo.calls == 1
-        and client._stub.NavigateTo.last_request.destination_waypoint_id == "fixture",
+        and nav.destination_waypoint_id == "fixture"
+        and nav.clock_identifier == "spot-clock-1"
+        and (nav.end_time.seconds, nav.end_time.nanos) == (102, 500_000_000)
+        # The 5.2.0 builder does not populate leases from this argument.
+        and not nav.leases,
         "navigate_to",
     )
-    passed("GraphNavClient.navigate_to", "waypoint", client._stub.NavigateTo.last_request)
+    passed("GraphNavClient.navigate_to", "waypoint", nav)
+
+    # A proper wallet processor must advance and attach the body lease.
+    wallet = lease.LeaseWallet()
+    wallet.add(lease.Lease(item.lease))
+    initial = wallet.get_lease().lease_proto
+    lease.add_lease_wallet_processors(client, wallet)
+    with patch.object(graph_nav, "now_sec", return_value=100.5):
+        nav_id = client.navigate_to("fixture", 2.0, timesync_endpoint=ts_ep)
+    nav = client._stub.NavigateTo.last_request
+    current = wallet.get_lease().lease_proto
+    checked(nav_id == 77 and client._stub.NavigateTo.calls == 2
+            and current != initial and list(nav.leases) == [current]
+            and nav.destination_waypoint_id == "fixture"
+            and (nav.end_time.seconds, nav.end_time.nanos) == (102, 500_000_000),
+            "navigate_to wallet lease")
+    passed("GraphNavClient.navigate_to", "wallet-lease", nav)
 
     return dict(
         versions=versions,

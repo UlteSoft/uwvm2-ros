@@ -142,7 +142,7 @@ def ros_store(obs, files):
             continue
         base = Path(path).stem
         key = name if base == name.split("/")[-1] else std.get(base, pkg) + "/msg/" + base
-        defs = get_types_from_msg(body.decode("utf-8-sig"), key)
+        defs = get_types_from_msg(body.decode("utf-8-sig").replace("\r\n", "\n"), key)
         if key in types:
             checked(types[key] == defs[key], key)
         types.update(defs)

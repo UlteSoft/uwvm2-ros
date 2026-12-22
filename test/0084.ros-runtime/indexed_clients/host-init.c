@@ -117,6 +117,14 @@ int main(void) {
             ok = ok && strstr(buf, target) && strstr(buf, "Exit status: 122") &&
                  strstr(buf, "[crash] memory-protection");
         }
+        if (!strncmp(key, "state-tag-", 10)) {
+            const char *addr = !strncmp(key + 10, "32-", 3) ?
+                "Pointer: 251659273\n" : "Pointer: 1152640029630137353\n";
+            ok = ok && expected == 122 && strstr(buf, "Reason: memory tag mismatch\n") &&
+                 strstr(buf, "Memory index: 1\n") && strstr(buf, addr) &&
+                 strstr(buf, "Granule: 1040\n") && strstr(buf, "Pointer tag: 0\n") &&
+                 strstr(buf, "Allocation tag: 1\n");
+        }
         if (wasi) {
             if (strstr(key, "-0-"))
                 ok = ok && n == 8 && !memcmp(buf, "MT-WASI\n", 8);

@@ -1,0 +1,153 @@
+--- native.py
++++ native.py
+@@ -85 +85 @@
+-    signature = inspect.Signature(inspect.Parameter(name, kinds[kind],
++    return inspect.Signature(inspect.Parameter(name, kinds[kind],
+@@ -88,15 +87,0 @@
+-    # Fast path only for valid calls with no keywords. Keep Signature.bind
+-    # for every error so positional-only, duplicate and missing arguments
+-    # have the same diagnostics as before.
+-    low = high = 0
+-    for _, kind, default in parameters:
+-        if kind in ("pos", "posonly"):
+-            high += 1
+-            if default is None:
+-                low += 1
+-        elif kind == "args":
+-            high = sys.maxsize
+-        elif kind == "kw" and default is None:
+-            high = -1
+-            break
+-    return signature, low, high
+@@ -106,2 +91 @@
+-    if type(args) not in (list,tuple) or type(kwargs) is not dict or (
+-            kwargs and not all(type(k) is str for k in kwargs)):
++    if type(args) not in (list,tuple) or type(kwargs) is not dict or not all(type(k) is str for k in kwargs):
+@@ -109,4 +93 @@
+-    signature, low, high = _argument_signature(tuple(map(tuple, desc["parameters"])))
+-    if not kwargs and low <= len(args) <= high:
+-        return
+-    signature.bind(*args, **kwargs)
++    _argument_signature(tuple(map(tuple, desc["parameters"]))).bind(*args, **kwargs)
+@@ -123 +104 @@
+-            if value.ndim > 8 or not value.c_contiguous or value.format not in "bBhHiIlLqQfdc?" or len(value.format)!=1:
++            if not value.c_contiguous or value.format not in "bBhHiIlLqQfdc?" or len(value.format)!=1:
+@@ -130,9 +111 @@
+-    if isinstance(value,array.array):
+-        if value.typecode not in "bBhHiIlLqQfd":
+-            raise ValueError("invalid array element type")
+-        if depth == MAX_DEPTH and value:
+-            raise ValueError("native argument nesting limit")
+-        items = value.tolist()
+-        if value.typecode in "fd" and not all(map(math.isfinite,items)):
+-            raise ValueError("non-finite native scalar")
+-        return {"$array":[value.typecode,items]}
++    if isinstance(value,array.array):return {"$array":[value.typecode,[_encode(x,session,depth+1) for x in value]]}
+@@ -165,3 +138,2 @@
+-    key = next(iter(value)) if len(value)==1 else None
+-    if key in ("$bytes","$bytearray"):
+-        raw=base64.b64decode(value[key],validate=True)
++    if set(value) in ({"$bytes"},{"$bytearray"}):
++        key=next(iter(value));raw=base64.b64decode(value[key],validate=True)
+@@ -170 +142 @@
+-    if key=="$memoryview":
++    if set(value)=={"$memoryview"}:
+@@ -180,2 +152,2 @@
+-    if key=="$tuple":return tuple(_decode(v,session,depth+1) for v in value["$tuple"])
+-    if key=="$array":
++    if set(value)=={"$tuple"}:return tuple(_decode(v,session,depth+1) for v in value["$tuple"])
++    if set(value)=={"$array"}:
+@@ -184,9 +156,2 @@
+-        if type(items) is not list:
+-            raise ValueError("invalid array payload")
+-        if depth == MAX_DEPTH and items:
+-            raise ValueError("native argument nesting limit")
+-        result = array.array(code,items)
+-        if code in ("f","d") and not all(map(math.isfinite,result)):
+-            raise ValueError("non-finite native scalar")
+-        return result
+-    if key=="$ndarray":
++        return array.array(code,(_decode(v,session,depth+1) for v in items))
++    if set(value)=={"$ndarray"}:
+@@ -202 +167 @@
+-    if key=="$ref":
++    if set(value)=={"$ref"}:
+@@ -211,4 +176 @@
+-    key=api.version+":call:/body/"+desc["group"]+"/"+desc["category"]
+-    if not args and not kwargs and not capture:
+-        return key,{"operation":operation,"arguments":'{"args":[],"kwargs":{}}'}
+-    data={"args":_encode(args if type(args) is list else list(args)),"kwargs":_encode(kwargs)}
++    data={"args":_encode(list(args)),"kwargs":_encode(kwargs)}
+@@ -219,2 +181,2 @@
+-    # json.dumps uses ensure_ascii=True, so character count equals wire length.
+-    if len(text)>MAX_ARGUMENT_BYTES:raise ValueError("native argument capacity exceeded")
++    if len(text.encode())>MAX_ARGUMENT_BYTES:raise ValueError("native argument capacity exceeded")
++    key=api.version+":call:/body/"+desc["group"]+"/"+desc["category"]
+@@ -273,2 +234,0 @@
+-        # A call can expire while waiting for the single driver thread.
+-        if time.monotonic_ns()>=deadline:raise TimeoutError("native deadline expired")
+@@ -282 +241,0 @@
+-        if time.monotonic_ns()>=deadline:raise TimeoutError("native deadline expired")
+@@ -284 +242,0 @@
+-        if time.monotonic_ns()>=deadline:raise TimeoutError("native deadline expired")
+@@ -289 +246,0 @@
+-            if time.monotonic_ns()>=deadline:raise TimeoutError("native deadline expired")
+@@ -291 +247,0 @@
+-            if time.monotonic_ns()>=deadline:raise TimeoutError("native deadline expired")
+@@ -293 +249 @@
+-            if len(encoded)>MAX_ARGUMENT_BYTES:raise ValueError("native response capacity exceeded")
++            if len(encoded.encode())>MAX_ARGUMENT_BYTES:raise ValueError("native response capacity exceeded")
+@@ -297 +252,0 @@
+-        if time.monotonic_ns()>=deadline:raise TimeoutError("native deadline expired")
+@@ -310 +264,0 @@
+-            if time.monotonic_ns()>=deadline:raise TimeoutError("native deadline expired")
+@@ -312,6 +266 @@
+-        if inspect.isawaitable(result):
+-            if time.monotonic_ns()>=deadline:
+-                if inspect.iscoroutine(result):result.close()
+-                raise TimeoutError("native deadline expired")
+-            result=asyncio.run(result)
+-        if time.monotonic_ns()>=deadline:raise TimeoutError("native deadline expired")
++        if inspect.isawaitable(result):result=asyncio.run(result)
+@@ -321 +270 @@
+-        if len(encoded)>MAX_ARGUMENT_BYTES:raise ValueError("native response capacity exceeded")
++        if len(encoded.encode())>MAX_ARGUMENT_BYTES:raise ValueError("native response capacity exceeded")
+--- native_worker.py
++++ native_worker.py
+@@ -69 +69 @@
+-def packet_bytes(obj):
++def write_packet(sock, obj):
+@@ -73,4 +73 @@
+-    return struct.pack("!I", len(raw)) + raw
+-
+-def write_packet(sock, obj):
+-    sock.sendall(packet_bytes(obj))
++    sock.sendall(struct.pack("!I", len(raw)) + raw)
+@@ -86,8 +83 @@
+-        if deadline <= now():
+-            raise IOError("native worker deadline expired")
+-        seq = self.sequence + 1
+-        packet = packet_bytes({"sequence": seq, "key": self.key, "digest": self.digest,
+-                               "deadline": deadline, "owner": desc["owner"], "method": desc["method"],
+-                               "declared": desc["declared"], "kind": desc["kind"], "data": data})
+-        # A timeout or serialization error before send must leave both peers
+-        # at the same sequence. A partial send still invalidates the stream.
++        self.sequence += 1
+@@ -99,2 +89,3 @@
+-            self.sock.sendall(packet)
+-            self.sequence = seq
++            write_packet(self.sock, {"sequence": self.sequence, "key": self.key, "digest": self.digest,
++                         "deadline": deadline, "owner": desc["owner"], "method": desc["method"],
++                         "declared": desc["declared"], "kind": desc["kind"], "data": data})
+@@ -135,6 +126 @@
+-            if type(values) is not list or (depth == 24 and values):
+-                raise ValueError("invalid array payload")
+-            result = array.array(str(fmt), values)
+-            if fmt in ("f", "d") and any(math.isinf(x) or math.isnan(x) for x in result):
+-                raise ValueError("non-finite native array")
+-            return result
++            return array.array(str(fmt), values)
+@@ -261 +246,0 @@
+-            if now()>=deadline:raise IOError("native deadline expired")
+@@ -278 +262,0 @@
+-                if now()>=deadline:raise IOError("native deadline expired")

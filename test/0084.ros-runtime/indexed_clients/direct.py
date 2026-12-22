@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from as_toolchain import stage_compiler
+
 import run_ros_indexed_rust as rust
 import run_ros_indexed_sdk as cc
 from relay import EXPECTED, MODULE, invoke, platform_cases
@@ -190,8 +192,7 @@ def run(lang, d, sdk, env, vm, relay, go_frontend="standard", entry=None):
         (d / "uwrosv2").mkdir()
         shutil.copyfile(platform / "as/robot.ts", d / "uwrosv2/robot.ts")
         stage("input.ts")
-        shutil.copyfile(src / "compile.mjs", d / "compile.mjs")
-        (d / "node_modules").symlink_to(src / "compiler", target_is_directory=True)
+        stage_compiler(src, d)
         for width in (32, 64):
             binary = d / f"as{width}.wasm"
             execute(

@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import hashlib
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -72,6 +73,9 @@ def plan(args, api, tree, platform, language):
     if "tools/secondary_memories.py" not in files:
         raise ValueError("missing memory tool")
     if platform not in ("generic", "robot_state"):
+        for component in SERVICE_FILES:
+            if "include/u2rosv2/platform/shared/" + component not in files:
+                raise ValueError((platform, name, "missing service dependency", component))
         example = f"src/examples/{platform}/{name}"
         for filename in ("xmake.lua", "build.py", "README.md"):
             if f"{example}/{filename}" not in files:
@@ -91,6 +95,56 @@ def plan(args, api, tree, platform, language):
     blob = json.dumps(files, sort_keys=True, indent=2).encode()
     (output / "files.json").write_bytes(blob)
     return dict(files=len(files), manifest=hashlib.sha256(blob).hexdigest())
+
+
+SHARED = Path("include/u2rosv2/platform/shared")
+SERVICE_FILES = ("service_bindings.py", "ros_services.py", "ros_services.json", "vendor_methods.json")
+
+
+def check_services(args, platform, language, expected, fragment):
+    """Execute the packaged CLI without importing modules from the SDK checkout."""
+    verify_gate()
+    name = "cpp" if language == "c++" else language
+    root = args.output / platform / name
+    manifest = json.loads((root / "files.json").read_text())
+    local = root / SHARED
+    local.mkdir(exist_ok=True, parents=True)
+    for filename in SERVICE_FILES:
+        target = local / filename
+        if not target.exists():
+            shutil.copyfile(args.sdk / SHARED / filename, target)
+        if sha(target) != manifest[(SHARED / filename).as_posix()]:
+            raise ValueError((platform, name, filename))
+    output = root / "service.inc"
+    command = [sys.executable, "-B", "-E", "-s", local / "service_bindings.py",
+               "--platform", platform, "--language", name, "--out", output]
+    subprocess.run(command, cwd=root, check=True, timeout=120, env=dict(os.environ, PYTHONPATH=""))
+    index = root / "service.inc.json"
+    catalog = json.loads(index.read_text())
+    if not catalog or catalog != {str(k): v for k, v in expected.items()} or output.read_bytes() != fragment:
+        raise ValueError((platform, name, "packaged services"))
+    return dict(platform=platform, language=language, methods=len(catalog),
+                catalog=sha(index), fragment=sha(output), manifest=sha(root / "files.json"))
+
+
+def package_services(args, registry):
+    sys.path.insert(0, str(args.sdk / SHARED))
+    try:
+        from service_bindings import describe_all, emit
+    finally:
+        sys.path.pop(0)
+    entries = describe_all()
+    if len(entries) != 1708 or {v["base_platform"] for v in entries.values()} != set(registry):
+        raise ValueError("service catalog coverage")
+    jobs = []
+    for platform in sorted(registry):
+        rows = {k: v for k, v in entries.items() if v["base_platform"] == platform}
+        for lang in LANGUAGES:
+            jobs.append((args, platform, lang, rows, emit(lang, rows).encode()))
+    with ThreadPoolExecutor(args.jobs) as pool:
+        checks = list(pool.map(lambda job: check_services(*job), jobs))
+    (args.output / "service-packages.json").write_text(json.dumps(checks, indent=1) + "\n")
+    print(len(checks), "service packages", sum(r["methods"] for r in checks), "named calls", flush=True)
 
 
 def run(args, registry, platform, lang, target):
@@ -149,7 +203,7 @@ def run(args, registry, platform, lang, target):
                     binary,
                 ]
             result["runs"][engine] = subprocess.run(
-                [args.runtime, *argv], stdout=log, stderr=log, timeout=100
+                [args.runtime, *argv], stdout=log, stderr=log, timeout=args.runtime_timeout
             ).returncode
     return result
 
@@ -159,9 +213,14 @@ def main():
     for k in ("sdk", "runtime", "output", "compiler"):
         parser.add_argument("--" + k, type=lambda p: Path(p).resolve(), required=True)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--runtime-timeout", type=int, default=100)
+    parser.add_argument("--check-services", action="store_true",
+                        help="also generate all default named service calls from the packaged files")
     args = parser.parse_args()
     verify_gate()
     verify_output(args.output)
+    if args.runtime_timeout < 1 or args.jobs < 1:
+        parser.error("positive --runtime-timeout and --jobs required")
     args.output.mkdir(parents=True, exist_ok=False)
     api = runpy.run_path(str(args.sdk / "install/install.py"))
     registry = json.loads((args.sdk / "src/platform/platform_contracts.json").read_text())["platforms"]
@@ -185,6 +244,8 @@ def main():
                 print("PACKAGE", platform, lang, repr(exc), flush=True)
             plans.append(row)
     (args.output / "plans.json").write_text(json.dumps(plans, indent=2) + "\n")
+    if args.check_services:
+        package_services(args, registry)
     with ThreadPoolExecutor(args.jobs) as pool:
         rows = list(pool.map(lambda case: run(args, registry, *case), cases))
     if vm != sha(args.runtime):

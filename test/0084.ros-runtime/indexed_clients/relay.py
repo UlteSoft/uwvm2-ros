@@ -213,7 +213,7 @@ def serve(argv, env, folder, vm, binary, engine, dispatch=invoke, logdir=None, e
                 if want != actual:
                     raise ValueError((argv, actual, want))
                 code = (
-                    invoke(vm, binary, engine, actual, entry["extension_module"])
+                    dispatch(vm, binary, engine, actual, entry["extension_module"])
                     if entry
                     else dispatch(vm, binary, engine, actual)
                 )
@@ -229,3 +229,41 @@ def serve(argv, env, folder, vm, binary, engine, dispatch=invoke, logdir=None, e
             if proc.poll() is None:
                 proc.kill()
     return output
+
+
+def serve_streamed(clients, vm, binary, engine, entry):
+    """Feed one platform and engine. Each client still waits for the VM's actual response."""
+    if not clients:
+        raise ValueError("no clients")
+    module = entry["extension_module"]
+    args = flags(module, str(binary), engine)
+    command = [vm, *args[:-2], *WASI, *args[-2:]]
+    logdir = clients[0][2] if len(clients) == 1 else binary.parent
+    with (logdir / (engine + ".vm.stderr")).open("wb") as errors, subprocess.Popen(
+        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, bufsize=0
+    ) as child, selectors.DefaultSelector() as ready:
+        ready.register(child.stdout, selectors.EVENT_READ)
+
+        def exchange(runtime, guest, mode, words, target):
+            if (runtime, guest, mode, target) != (vm, binary, engine, module):
+                raise ValueError("stream is bound to a different runtime or platform")
+            request = struct.pack("<QI5Q", *words)
+            if child.stdin.write(request) != len(request):
+                raise RuntimeError("short relay request")
+            if not ready.select(120):
+                raise TimeoutError((module, engine, words))
+            reply = child.stdout.read(4)
+            if len(reply) != 4:
+                raise RuntimeError((module, engine, "short response", reply))
+            return struct.unpack("<I", reply)[0]
+
+        try:
+            outputs = [serve(argv, env, folder, vm, binary, engine, dispatch=exchange, entry=entry)
+                       for argv, env, folder in clients]
+            child.stdin.close()
+            if child.wait(timeout=60) or child.stdout.read():
+                raise RuntimeError((module, engine, "incomplete or extra VM output"))
+            return outputs
+        finally:
+            if child.poll() is None:
+                child.kill()

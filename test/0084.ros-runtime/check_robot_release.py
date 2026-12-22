@@ -67,13 +67,19 @@ def exercise(args):
     sys.path.insert(0, str(args.sdk / "platform"))
     from robot_state import RobotState, ROUTES, MAX_FRAME
     args.output.mkdir(exist_ok=True, parents=True)
+    extra = []
+    if args.workspace:
+        extra = ["-mmultimemory", "-madm", "-mmte", "-include",
+                 Path(__file__).with_name("state_probe_workspace.h"), "-I", args.sdk / "platform/robot_state"]
+        if args.workspace == "shared":
+            extra += ["-matomics", "-DSHARED_WORKSPACE=1"]
     for tag, route in sorted(ROUTES.items()):
         if route["source"] == "mujoco":
             continue
         api = RobotState(tag)
         for target in ("wasm32", "wasm64", "wasm64_adm16"):
             guest = args.output / (route["name"] + "-" + target + ".wasm")
-            subprocess.run([args.compiler, target, f"-DWROS_SITE_PROFILE={route['id']}u",
+            subprocess.run([args.compiler, target, *extra, f"-DWROS_SITE_PROFILE={route['id']}u",
                             f"-DWROS_SITE_FRAME_BYTES={MAX_FRAME}",
                             args.sdk / "platform/robot_state/examples/site_probe.c", "-o", guest],
                            timeout=90, check=True)
@@ -97,7 +103,11 @@ def main():
     parser.add_argument("--runtime", type=Path, help="separate VM ELF for binary-only checks")
     for name in ("compiler", "output", "samples", "sdk"):
         parser.add_argument("--" + name, type=Path)
+    parser.add_argument("--workspace", choices=("private", "shared"),
+                        help="build the site probe with a tagged memory64 workspace at local index 1")
     args = parser.parse_args()
+    if args.workspace and not args.compiler:
+        parser.error("--workspace requires a site probe build")
     if args.compiler and (args.runtime or not all((args.output, args.samples, args.sdk))):
         parser.error("guest checks need all of --output, --samples and --sdk, with the VM in --host")
     binaries = {n: args.host / n for n in ("uwvm2-ros", "state-driver", "wros-deployer")}

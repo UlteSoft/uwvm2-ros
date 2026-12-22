@@ -112,6 +112,37 @@ def packages(build, registry, sdk, vm):
     return {key(r): r["manifest"] for r in plans}, len(known), len(examples["rows"])
 
 
+def service_packages(build, sdk, registry):
+    from packaged_examples import SERVICE_FILES, SHARED
+
+    shared = sdk / SHARED
+    sys.path.insert(0, str(shared))
+    try:
+        from service_bindings import describe_all, emit
+    finally:
+        sys.path.pop(0)
+    entries = describe_all(shared / "ros_services.json", shared / "vendor_methods.json")
+    check(len(entries) == 1708 and {v["base_platform"] for v in entries.values()} == set(registry),
+          "installed service coverage")
+    selected = {p: {k: item for k, item in entries.items() if item["base_platform"] == p} for p in registry}
+    root = build / "examples"
+    checks = load(root / "service-packages.json")
+    exact(map(key, checks), product(registry, LANGUAGES), "packaged service clients")
+    components = {f: sha(shared / f) for f in SERVICE_FILES}
+    for row in checks:
+        p, lang = key(row)
+        d = root / p / package_lang(lang)
+        fragment, index = d / "service.inc", d / "service.inc.json"
+        manifest = load(d / "files.json")
+        for f, digest in components.items():
+            check(manifest.get((SHARED / f).as_posix()) == sha(d / SHARED / f) == digest, (d, f))
+        check(fragment.read_bytes() == emit(lang, selected[p]).encode(), fragment)
+        check(index.read_bytes() == (json.dumps(selected[p], indent=1) + "\n").encode(), index)
+        check(row == dict(platform=p, language=lang, methods=len(selected[p]), catalog=sha(index),
+                          fragment=sha(fragment), manifest=sha(d / "files.json")), d)
+    return checks
+
+
 def bundles(build, registry, vm):
     for label, layouts, languages in (
         ("c", ("private", "shared"), ("c", "c++")),
@@ -212,6 +243,9 @@ def extension_results(build, registry, vm, contract):
                 for r in runs:
                     check(r["sha256"] == sha(relay if l == "wat" else folder / r["file"]), folder)
             else:
+                if "calls_per_instance" in row:
+                    check(row["calls_per_instance"] == len(EXPECTED), folder)
+                    relay = root / p / "stream/relay.wasm"
                 check(row["route"] == "carrier" and row["relay"] == sha(relay), folder)
                 exact((r["engine"] for r in runs), ENGINES, folder)
                 calls = [
@@ -520,7 +554,8 @@ def method_evidence(build, sdk, registry, vm, contract, methods):
                 if lang == "typescript":
                     location = location.parent / "js"
                 f = location / (lang + ".out")
-                check(sha(f) == row["capture"], f)
+                digest = sha(f)
+                check(digest == row["capture"], f)
                 observed = [line.split() for line in f.read_text().splitlines() if line.strip()]
                 packets = []
                 for sub, _, payload in domain_commands(registry[p]):
@@ -531,18 +566,20 @@ def method_evidence(build, sdk, registry, vm, contract, methods):
                 mode = "script_capture"
             elif lang == "wat":
                 f = location / "guest.wasm"
-                check(sha(f) == row["guest"] and row["engines"] == list(ENGINES), f)
+                digest = sha(f)
+                check(digest == row["guest"] and row["engines"] == list(ENGINES), f)
                 mode = "wat_int_aot_capture"
             elif lang in field_clients.WASM:
                 f = location / "probe.wasm"
-                check(sha(f) == row["guest"], f)
+                digest = sha(f)
+                check(digest == row["guest"], f)
                 mode = "wasm_node_capture"
             else:
                 binary = "receiver.so" if lang in (*field_clients.JVM, *field_clients.DOTNET) else "probe"
                 f = location / ("check" if lang in method_clients.LANGS else binary)
-                check(sha(f) == row["binary"], f)
+                digest = sha(f)
+                check(digest == row["binary"], f)
                 mode = "moonbit_capture" if lang == "moonbit" else "native_capture"
-            digest = sha(f)
             for name in names:
                 add(p, lang, name, mode, digest)
     exact(
@@ -582,6 +619,8 @@ def spot_evidence(build, contract):
         "LeaseClient.list_leases": ["local-response"],
         "LeaseClient.acquire": ["local-response"],
         "LeaseClient.return_lease": ["echo"],
+        "LeaseKeepAlive.__init__": ["background-retain", "failure-callback"],
+        "LeaseKeepAlive.shutdown": ["return-once"],
         "LeaseKeepAlive._check_in": ["retain"],
         "EstopClient.register": ["endpoint"],
         "EstopEndpoint.force_simple_setup": ["simple-config"],
@@ -595,7 +634,7 @@ def spot_evidence(build, contract):
         "RobotCommandClient.clear_behavior_fault": ["fault-id"],
         "LocalGridClient.get_local_grids": ["ordering"],
         "GraphNavClient.download_graph": ["unary"],
-        "GraphNavClient.navigate_to": ["waypoint"],
+        "GraphNavClient.navigate_to": ["waypoint", "wallet-lease"],
         "Lease.create_newer": ["copy"],
         "Lease.compare": ["ordering"],
         "RobotStateClient.get_robot_state": ["local-response", "invalid-request"],
@@ -605,71 +644,144 @@ def spot_evidence(build, contract):
         ((k, v) for k, values in expected.items() for v in values),
         "Spot cases",
     )
+    check(fingerprint(report["cases"], ("method", "case", "protobuf", "sha256")) ==
+          "2a4cd4c4ee60707c01c71f812c7e9689c141a375d3f0d87cd1425a093b121a53", "Spot protobuf cases")
     for r in report["cases"]:
         check(r["protobuf"].startswith("bosdyn.api.") and re.fullmatch("[0-9a-f]{64}", r["sha256"]), r)
     return report
 
 
-def spot_rpc_evidence(build):
+def fingerprint(rows, keys):
+    """Pin the unordered set of independent observations, including duplicates."""
+    values = sorted(tuple(row[k] for k in keys) for row in rows)
+    return hashlib.sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
+
+
+def spot_rpc_evidence(build, sdk):
+    routes = [r for r in load(sdk / "platform/boston_dynamics/routes.json").values()
+              if r["version"] == "spot-sdk@5.2.0"]
+    rows = load(build / "spot-rpc.json")
+    by_path = {r["endpoint"]: r for r in routes}
+    check(len(routes) == len(by_path) == 264, "Spot route catalog")
+    exact((r["path"] for r in rows), by_path, "Spot RPC paths")
+    for r in rows:
+        route = by_path[r["path"]]
+        expected = "DENIED_OPERATOR" if route["policy"] == "operator" else "STUB_ROUNDTRIP"
+        check(all(r[k] == route[k] for k in ("request", "response", "policy"))
+              and r["cardinality"] == route["stream"] and r["status"] == expected, r["path"])
+    # Pinned 5.2.0 protobuf requests and replies from spot_rpc.message, including unknown fields.
+    check(fingerprint(rows, ("path", "digest")) ==
+          "1af11adef25709ad19f4581356e64ebe63eeaa6ae3fe39fbd03e5d9a171d1b06", "Spot messages")
+    denied = sum(r["status"] == "DENIED_OPERATOR" for r in rows)
+    check(denied == 26, "Spot operator-only count")
+    return dict(total=len(rows), stub_roundtrip=len(rows) - denied, denied_operator=denied)
+
+
+def kortex_evidence(build, sdk):
     from collections import Counter
 
-    rows = load(build / "spot-rpc.json")
-    check(
-        len(rows) == 264
-        and Counter(r["status"] for r in rows) == {"STUB_ROUNDTRIP": 238, "DENIED_OPERATOR": 26},
-        "Spot RPC stubs",
-    )
-    for r in rows:
-        check(r["path"].startswith("/bosdyn.api.") and re.fullmatch("[0-9a-f]{64}", r["digest"]), r)
-    return dict(
-        total=len(rows),
-        stub_roundtrip=238,
-        denied_operator=26,
-    )
+    base = sdk / "platform/kinova"
+    releases = load(base / "native_api.json")
+    routes = load(base / "routes.json")
+    root = build / "kortex"
+    exact((path.stem for path in root.glob("*.json")), releases, "Kortex versions")
+    summary = {}
+    totals = Counter()
+    for version, api in releases.items():
+        runs = load(root / (version + ".json"))
+        check(runs["version"] == version and runs["wheel"] == api["wheel"]["sha256"]
+              and runs["protobuf"] == ("5.27.2" if version == "3.4.0" else "3.20.0"), version)
+        expected = {k: r["native"] for k, r in routes.items() if r["version"] == "kortex@" + version}
+        rows = runs["routes"]
+        exact((r["route"] for r in rows), expected, (version, "routes"))
+        exact((r["method"] for r in rows if r["mode"] == "invoke"), api["methods"], (version, "methods"))
+        for r in rows:
+            native = expected[r["route"]]
+            check(native["wheel_sha256"] == runs["wheel"] and r["mode"] == native["mode"], r["route"])
+            if r["mode"] == "alive":
+                continue
+            name = native["service"] + "/" + native["method"]
+            check(r["method"] == name and r["uid"] == native["uid"] == api["methods"][name]["uid"]
+                  and r["service_version"] == 1 and r["calls"] == {"invoke": 2, "event": 1}[r["mode"]],
+                  r["route"])
+            for field in ("request_sha256", "response_sha256"):
+                check(re.fullmatch("[0-9a-f]{64}", r[field]), r["route"])
+            if r["mode"] == "event":
+                check(api["methods"][name]["notification"] and
+                      re.fullmatch("[0-9a-f]{64}", r["notification_sha256"]), r["route"])
+        counts = Counter(r["mode"] for r in rows)
+        summary[version] = dict(counts, wheel=runs["wheel"], protobuf=runs["protobuf"])
+        totals.update(counts)
+    check(len(releases) == 11 and totals == {"invoke": 3143, "event": 271, "alive": 79}, "Kortex coverage")
+    return dict(versions=summary, totals=dict(totals), scope="OFFLINE_CLIENT")
 
 
 def services_evidence(build, sdk, registry):
-    srv = load(build / "services.json")
-    catalog_sha = sha(sdk / "include/u2rosv2/platform/shared/ros_services.json")
-    summary = srv["summary"]
-    check(
-        summary["passed"] == 1054
-        and summary["total"] == 1056
-        and summary["cases"] >= 2666
-        and summary["catalog_sha256"] == catalog_sha,
-        "ROS service matrix",
-    )
-    for r in srv["methods"]:
-        if r["status"] == "MISSING_DEPENDENCY":
-            check(
-                r["platform"] == "leju"
-                and r["name"] in ("kuavo_sdk/srv/fkSrvFree", "kuavo_sdk/srv/twoArmHandPoseCmdFreeSrv"),
-                r,
-            )
-        else:
-            check(r["status"] == "PASS" and r["cases"] >= 2 and re.fullmatch("[0-9a-f]{64}", r["signature"]), r)
+    import service_clients
 
-    clients = load(build / "service-clients/results.json")
-    selected = load(build / "service-clients/selected.json")
-    check(
-        len(selected) == 1708
-        and {v["base_platform"] for v in selected.values()} == set(registry),
-        "36-platform named dispatch catalog",
-    )
+    shared = sdk / "include/u2rosv2/platform/shared"
+    sys.path.insert(0, str(shared))
+    try:
+        from service_bindings import describe_all, emit
+    finally:
+        sys.path.pop(0)
+
+    src = shared / "ros_services.json"
+    vendor = shared / "vendor_methods.json"
+    catalog = load(src)
+    strict = describe_all(src, vendor)
+    entries = describe_all(src, vendor, allow_leju_compat=True)
+    check(len(strict) == 1708 and len(entries) == 1710
+          and all(entries.get(k) == v for k, v in strict.items())
+          and {v["base_platform"] for v in entries.values()} == set(registry), "dispatch catalog")
+    srv = load(build / "services.json")
+    rows = srv["methods"]
+    services = {k: v for k, v in entries.items() if "protocol" not in v}
+    exact((r["selector"] for r in rows), services, "ROS selectors")
+    exact(((r["platform"], r["name"]) for r in rows),
+          ((p, n) for p, group in catalog.items() for n in group["methods"]), "ROS services")
+    for r in rows:
+        item = services[r["selector"]]
+        p, n = r["platform"], r["name"]
+        group = catalog[p]
+        ros = group["methods"][n][0]
+        check(all(r[k] == item[k] for k in ("platform", "name", "sha256", "revision"))
+              and ros in (1, 2) and r["cases"] == 2 * ros, (p, n))
+        if r["selector"] in strict:
+            check(r["status"] == "PASS" and "layout" not in r and "strict" not in r, (p, n))
+        else:
+            layout = item["compatibility_layout"]
+            check(p == "leju" and n in ("kuavo_sdk/srv/fkSrvFree", "kuavo_sdk/srv/twoArmHandPoseCmdFreeSrv")
+                  and r["status"] == "COMPAT_PASS" and r["strict"] == "MISSING_DEPENDENCY"
+                  and r["layout"] == layout and group["methods"][layout][2] == r["sha256"], (p, n))
+    # These digests cover the individual independent rosbags byte comparisons, not just counts.
+    check(fingerprint(rows, ("platform", "name", "signature")) ==
+          "c88f49bd810b960f41b5e557f5cb09fcf4aee42d6e72205c22873f7ac705372c", "ROS request/response bytes")
+    check(srv["summary"] == dict(passed=1054, compatibility=2, total=1056, cases=2670, catalog_sha256=sha(src))
+          and len(rows) == 1056 and sum(r["cases"] for r in rows) == 2670, "ROS service totals")
+
+    root = build / "service-clients"
+    selected = root / "selected.json"
+    check(selected.read_bytes() == (json.dumps(entries, sort_keys=True) + "\n").encode(), "selected bindings")
+    selected_sha = sha(selected)
+    harness = sha(Path(service_clients.__file__))
+    clients = load(root / "results.json")
     exact((r["language"] for r in clients), LANGUAGES, "service client languages")
     for r in clients:
-        folder = build / "service-clients" / r["language"]
-        check(
-            r["status"] == "PASS"
-            and r["methods"] == 1708
-            and r["platforms"] == len(registry)
-            and r["bindings"] == sha(folder / "bindings"),
-            r,
-        )
+        lang = r["language"]
+        folder = root / lang
+        bindings = emit(lang, entries)
+        file = service_clients.FORM[lang][0]
+        check((folder / "bindings").read_bytes() == bindings.encode() and
+              (folder / file).read_bytes() == service_clients.render(lang, entries, bindings).encode(), lang)
+        check(r == load(folder / "receipt.json") == dict(
+            language=lang, status="PASS", methods=len(entries), strict_methods=len(strict), platforms=len(registry),
+            bindings=sha(folder / "bindings"), harness=harness, selected=selected_sha, source=sha(folder / file)), lang)
     return srv, clients
 
 
-def vendor_methods_evidence(build, registry, vm, contract):
+
+def vendor_methods_evidence(build, registry, vm, contract, sdk):
     data = load(build / "vendor-methods/vendor_methods.json")
     check(
         data["vm"] == vm
@@ -679,10 +791,32 @@ def vendor_methods_evidence(build, registry, vm, contract):
     )
     methods = data["methods"]
     check(
-        len(methods) == data["total_methods"] >= 880
-        and sum(r["cases"] for r in methods) == data["total_cases"],
+        len(methods) == data["total_methods"] == 1277
+        and sum(r["cases"] for r in methods) == data["total_cases"] == 2306
+        and fingerprint(methods, ("platform", "method", "scope", "cases")) ==
+        "826bd71cbcfce63bd90db1714a6c812be1a8d6d4b6f678fec1b9e3a22914a8ed",
         "vendor methods counts",
     )
+    queries = [r for r in methods if r["scope"] == "pymycobot_query_frame"]
+    serial = [r for r in methods if r["platform"] == "elephant" and r["scope"] == "serial_frame"]
+    check(data["versions"]["pymycobot"] == "4.0.8" and len(queries) == 394 and len(serial) == 17,
+          "pymycobot version and case counts")
+    check(fingerprint(queries, ("method", "implementation", "request", "has_reply", "is_async")) ==
+          "6154894dee5be5a883d2868f898633f640c5e8a76cbda383a5d8aa0b2351ddd2", "pymycobot queries")
+    check(fingerprint(serial, ("method", "request", "has_reply", "is_async")) ==
+          "ca62c2181a6d1def325a23a60eebd3e0245cbb5913aaac721537e6c4da3c514e", "MyCobot frames")
+    audit = data["elephant_contracts"]
+    root = sdk / "platform/elephant"
+    check(audit["release"] == "pymycobot@4.0.8" and audit["scope"] == "signature_and_argument_transport",
+          "Elephant contract scope")
+    files = ("elephant.py", "native_backend.py", "native_api.json", "catalog.json", "routes.json")
+    check(audit["sdk"] == {name: sha(root / name) for name in files}, "Elephant SDK sources")
+    check(hashlib.sha256(json.dumps(audit["source_files"], sort_keys=True).encode()).hexdigest() ==
+          "52ce4e5bd2f03c4e629f5be5d3af9fb290575c207d24f5e6609482ba087e0ec2", "pymycobot source files")
+    catalog = load(root / "native_api.json")[audit["release"]]["methods"]
+    exact((r["name"] for r in audit["rows"]), catalog, "pymycobot signatures")
+    check(fingerprint(audit["rows"], ("name", "source", "cycle", "rejected", "wire")) ==
+          "b5092e42725b0becf943cd602bb545dac0a663c4432077bfe09f20deb4b0761c", "Elephant argument transport")
     exact({r["platform"] for r in methods}, registry, "vendor methods 36-platform coverage")
     exact(((r["platform"], r["method"]) for r in methods), {(r["platform"], r["method"]) for r in methods}, "vendor methods unique")
     for r in methods:
@@ -700,7 +834,9 @@ def main():
     parser.add_argument("--require-native-messages", action="store_true")
     parser.add_argument("--require-methods", action="store_true")
     parser.add_argument("--require-spot", action="store_true")
+    parser.add_argument("--require-kortex", action="store_true")
     parser.add_argument("--require-services", action="store_true")
+    parser.add_argument("--require-packaged-services", action="store_true")
     parser.add_argument("--require-vendor-methods", action="store_true")
     args = parser.parse_args()
     verify_gate()
@@ -751,12 +887,13 @@ def main():
         method_evidence(build, sdk, registry, vm, contract, methods) if args.require_methods else ([], [])
     )
     spot = spot_evidence(build, contract) if args.require_spot else None
-    spot_rpc = spot_rpc_evidence(build) if (args.require_spot and (build / "spot-rpc.json").exists()) or args.require_vendor_methods else None
+    spot_rpc = spot_rpc_evidence(build, sdk) if (args.require_spot and (build / "spot-rpc.json").exists()) or args.require_vendor_methods else None
+    kortex = kortex_evidence(build, sdk) if args.require_kortex else None
     services, service_clients = (
         services_evidence(build, sdk, registry) if args.require_services else (None, None)
     )
     vendor = (
-        vendor_methods_evidence(build, registry, vm, contract) if args.require_vendor_methods else None
+        vendor_methods_evidence(build, registry, vm, contract, sdk) if args.require_vendor_methods else None
     )
     plans, files, examples = packages(build, registry, sdk, vm)
     check(vm == sha(args.runtime) and contract == sha(contracts), "inputs changed during verification")
@@ -880,13 +1017,24 @@ def main():
         totals["spot_rpc_roundtrip"] = spot_rpc["stub_roundtrip"]
         totals["spot_rpc_denied_operator"] = spot_rpc["denied_operator"]
         evidence.append("spot-rpc.json")
+    if kortex:
+        totals["kortex_client_routes"] = sum(kortex["totals"].values())
+        evidence.extend(f"kortex/{v}.json" for v in kortex["versions"])
+    if args.require_packaged_services:
+        packaged = service_packages(build, sdk, registry)
+        totals["service_packages"] = len(packaged)
+        totals["service_package_bindings"] = sum(r["methods"] for r in packaged)
+        evidence.append("examples/service-packages.json")
     if services:
         totals["ros_service_contracts"] = services["summary"]["passed"]
+        totals["ros_service_compatibility"] = services["summary"]["compatibility"]
         totals["ros_service_cases"] = services["summary"]["cases"]
+        totals["named_rpc_strict_bindings"] = service_clients[0]["strict_methods"]
+        totals["named_rpc_strict_language_pairs"] = sum(r["strict_methods"] for r in service_clients)
         totals["named_rpc_bindings"] = service_clients[0]["methods"]
         totals["named_rpc_platforms"] = service_clients[0]["platforms"]
         totals["named_rpc_language_pairs"] = sum(r["methods"] for r in service_clients)
-        evidence.extend(("services.json", "service-clients/results.json"))
+        evidence.extend(("services.json", "service-clients/results.json", "service-clients/selected.json"))
     if vendor:
         totals["vendor_offline_platforms"] = vendor["platforms_covered"]
         totals["vendor_offline_methods"] = vendor["total_methods"]
@@ -910,6 +1058,7 @@ def main():
             methods_sha256=sha(args.output / "methods.csv") if method_rows else None,
             spot=spot,
             spot_rpc=spot_rpc,
+            kortex=kortex,
             services=services,
             service_clients=service_clients,
             vendor_methods=vendor,

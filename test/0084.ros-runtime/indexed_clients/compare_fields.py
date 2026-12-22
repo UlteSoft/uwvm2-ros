@@ -18,7 +18,6 @@ from verify_matrix import load, check, exact, csv_file, save
 SPOT_METHODS = {
     "LeaseClient::AcquireLease": "LeaseClient.acquire",
     "LeaseClient::ReturnLease": "LeaseClient.return_lease",
-    "LeaseKeepAlive::Start": "LeaseKeepAlive._check_in",
     "EstopClient::RegisterEndpoint": "EstopClient.register",
     "EstopEndpoint::ForceSimpleSetup": "EstopEndpoint.force_simple_setup",
     "EstopKeepAlive::CheckIn": "EstopKeepAlive._check_in",
@@ -107,7 +106,7 @@ def resolve_executed_method(platform, label, spot_set, vendor_set, service_set):
         cand = "FlexivEndpoint." + label
         if (platform, cand) in vendor_set:
             return cand
-    if platform == "elephant" and label.startswith("MyCobot/"):
+    if platform == "elephant" and label.count("/") == 1:
         cand = label.replace("/", ".")
         if (platform, cand) in vendor_set:
             return cand

@@ -240,6 +240,26 @@ fun main(a:Array<String>){System.load(a[0]);check(KotlinUniversal.abi()==2 && Ko
             "bin",
         )
         return [dn, "bin/Test.dll"]
+    if lang == "ada" and env.get("GNAT1"):
+        # Use the same standalone GNAT frontend as the indexed probes. This
+        # imported, pure package needs neither elaboration nor a GNAT runtime.
+        write(
+            "probe.adb",
+            """with Uwrosv2; with Interfaces; with Interfaces.C;
+function Probe return Interfaces.C.int is
+ use type Interfaces.Unsigned_32;
+begin
+ if Uwrosv2.Wr_Abi /= 2 or else Uwrosv2.Wr_Abi /= 13 then return 1; end if;
+ return 0;
+end Probe;""",
+        )
+        write("main.c", "extern int _ada_probe(void); int main(void){return _ada_probe();}\n")
+        run(
+            env["GNAT1"], "-I" + env["ADA_INCLUDE"], "-I" + str(src),
+            "-gnat2022", "-gnatp", "-quiet", "probe.adb", "-o", "probe.s",
+        )
+        run("clang-22", "main.c", "probe.s", "transfer.o", "-o", "probe")
+        return [str(d / "probe")]
     if lang == "ada":
         write(
             "probe.adb",
@@ -604,7 +624,7 @@ def check(lang, args):
                     if client:
                         argv.extend(WASI)
                     proc = subprocess.run(
-                        [args.runtime, *argv, "--run", wasm], cwd=d, env=env, capture_output=True, timeout=180
+                        [args.runtime, *argv, "--run", wasm], cwd=d, env=env, capture_output=True, timeout=args.runtime_timeout
                     )
                     if client:
                         if proc.returncode or proc.stdout != expected.to_bytes(4, "little"):
@@ -649,7 +669,10 @@ def main():
         p.add_argument("--" + key, required=True, type=lambda v: Path(v).resolve())
     p.add_argument("--languages", nargs="+", choices=LANGUAGES, default=LANGUAGES)
     p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--runtime-timeout", type=int, default=180, help="seconds per permission and engine")
     args = p.parse_args()
+    if args.runtime_timeout <= 0:
+        p.error("--runtime-timeout must be positive")
     verify_gate()
     verify_output(args.output)
     args.output.mkdir(parents=True, exist_ok=False)

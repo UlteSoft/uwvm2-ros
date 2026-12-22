@@ -1,7 +1,8 @@
 """Prepare and replay SDK method, delivery and codec probes on disk-backed hosts.
 
 Run in an isolated project .tmp workspace, with a fresh build directory per run.
-ARM uses a complete Linux kernel with no network device and a regular ext4 disk.
+ARM defaults to a complete Linux kernel on a regular ext4 disk. Explicit --qemu-user
+uses the host kernel and writes distinct Linux-user receipts.
 The GO wrapper is selected by WRGO, as in the indexed SDK jobs.
 """
 
@@ -22,7 +23,7 @@ from run_ros_sdk_matrix import flags
 from generic import WASI
 from direct import go_flags
 from relay import verify_output
-from verify_hosts import HOSTS, catalog, guest_receipt
+from verify_hosts import HOSTS, LINUX_AOT_POLICIES, arm_elf, catalog, guest_receipt, linux_commands
 
 STAGES = ("delivery", "frames", "codecs", "dispatch", "carriers", "tagged")
 
@@ -188,17 +189,34 @@ def prepare(stage, sdk, jobs):
     print(len(rows), "inputs")
 
 
-def native(stage, host, jobs):
+def native(stage, host, jobs, *, qemu=None, prefix=None, case_timeout=None, aot_policy=None):
     base = Path("build") / "vm" / host
     folder = Path("build") / (stage + "-input")
     vm = (base / "uwvm2-ros").resolve()
     stamp = sha(vm)
+    manifest_sha = sha(folder / "manifest.json")
+    timeout = case_timeout or (1200 if qemu else 140)
+    runner = []
+    metadata = {}
+    if qemu:
+        arm_elf(vm, host)
+        qemu, prefix = qemu.resolve(strict=True), prefix.resolve(strict=True)
+        loader = prefix / "lib" / {"arm": "ld-linux.so.3", "armhf": "ld-linux-armhf.so.3",
+                                    "aarch64": "ld-linux-aarch64.so.1"}[host]
+        runner = [qemu, "-L", prefix, "-cpu", "max"]
+        metadata = dict(host=host, emulator=dict(mode="linux-user", cpu="max", binary=sha(qemu), loader=sha(loader)))
     manifest = json.loads((folder / "manifest.json").read_text())
     assert all(sha(folder / k) == v for k, v in manifest.items())
 
     def execute(line):
         key, rc, *args = line.split()
-        proc = subprocess.run([vm, *args], cwd=folder, capture_output=True, timeout=140)
+        verify_gate()
+        try:
+            proc = subprocess.run([*runner, vm, *args], cwd=folder, capture_output=True, timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            (base / (key + ".log")).write_bytes((error.stdout or b"") + (error.stderr or b""))
+            print("FAIL", key, "timeout", timeout, flush=True)
+            return (key, None, False)
         buf = proc.stderr
         ok = proc.returncode == int(rc)
         if rc == "122":
@@ -234,12 +252,27 @@ def native(stage, host, jobs):
         print("PASS" if ok else "FAIL", key, proc.returncode, flush=True)
         return (key, proc.returncode, ok)
 
+    commands = (folder / "argv").read_text().splitlines()
+    if aot_policy is not None:
+        if not qemu:
+            raise ValueError("an explicit AOT policy requires Linux-user")
+        commands, digest = linux_commands(commands, aot_policy)
+        metadata.update(aot_policy=aot_policy, commands_sha256=digest)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as e:
-        results = list(e.map(execute, (folder / "argv").read_text().splitlines()))
-    assert all(x[2] for x in results) and sha(vm) == stamp
-    (base / (stage + ".json")).write_text(
-        json.dumps(dict(runtime=stamp, manifest=sha(folder / "manifest.json"), cases=results), indent=1)
-    )
+        results = list(e.map(execute, commands))
+    if sha(vm) != stamp:
+        raise RuntimeError("VM changed during host tests")
+    if qemu and (sha(qemu) != metadata["emulator"]["binary"] or sha(loader) != metadata["emulator"]["loader"]):
+        raise ValueError("emulator or guest loader changed")
+    if sha(folder / "manifest.json") != manifest_sha or any(sha(folder / k) != v for k, v in manifest.items()):
+        raise ValueError("test inputs changed")
+    suffix = ".linux-user.json" if qemu else ".json"
+    receipt = dict(runtime=stamp, manifest=manifest_sha, cases=results, case_timeout=timeout, **metadata)
+    failed = [key for key, _, ok in results if not ok]
+    if failed:
+        (base / (stage + ".failed" + suffix)).write_text(json.dumps(receipt, indent=1))
+        raise RuntimeError((host, stage, "failed", len(failed), failed[:5]))
+    (base / (stage + suffix)).write_text(json.dumps(receipt, indent=1))
 
 
 def arm(args):
@@ -359,9 +392,13 @@ def main():
     p.add_argument("--host", choices=HOSTS)
     p.add_argument("--sdk", type=Path, required=True)
     p.add_argument("--jobs", type=int, default=2)
+    p.add_argument("--linux-aot-policy", choices=LINUX_AOT_POLICIES,
+                   help="override only Linux-user AOT invocations and record the executed commands digest")
+    p.add_argument("--case-timeout", type=int, help="seconds per native or Linux-user invocation")
     p.add_argument("--parts", type=int, default=1)
     p.add_argument("--shard", type=int, default=0)
     p.add_argument("--timeout", type=int, default=10000)
+    p.add_argument("--qemu-user", type=Path, help="QEMU Linux user-mode binary, requires target --qemu-prefix")
     for param in ("kernel", "sysroot", "cross-cc", "qemu-prefix"):
         p.add_argument("--" + param, type=Path)
     args = p.parse_args()
@@ -374,6 +411,8 @@ def main():
     build = Path("build").resolve()
     verify_output(build)
     sdk = args.sdk.resolve()
+    if args.linux_aot_policy and (args.action != "run" or not args.qemu_user):
+        p.error("--linux-aot-policy requires run and --qemu-user")
     if args.action == "prepare":
         prepare(args.stage, sdk, args.jobs)
     catalog(build, args.stage + "-input", sdk)
@@ -386,11 +425,20 @@ def main():
     root = (build / "vm" / args.host).resolve()
     verify_output(root)
     Path("logs").mkdir(exist_ok=True)
-    if args.host in HOSTS[:2]:
+    if args.jobs < 1 or (args.case_timeout is not None and args.case_timeout < 1):
+        p.error("--jobs and --case-timeout must be positive")
+    if args.qemu_user:
+        if args.host not in HOSTS[2:] or not args.qemu_prefix or args.parts != 1 or args.kernel or args.sysroot:
+            p.error("Linux-user requires one ARM batch, --qemu-prefix and no system guest options")
+        native(args.stage, args.host, args.jobs, qemu=args.qemu_user, prefix=args.qemu_prefix,
+               case_timeout=args.case_timeout, aot_policy=args.linux_aot_policy)
+    elif args.host in HOSTS[:2]:
         if args.parts != 1:
             p.error("native runs use --jobs")
-        native(args.stage, args.host, args.jobs)
+        native(args.stage, args.host, args.jobs, case_timeout=args.case_timeout)
     else:
+        if args.case_timeout is not None:
+            p.error("system guests use --timeout")
         arm(args)
 
 

@@ -5,12 +5,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from as_toolchain import stage_compiler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from field_matrix import TSC
@@ -206,6 +209,49 @@ FORM = {
 }
 
 
+def render(lang, entries, bindings):
+    """Build the exact source audited after compilation, including all call sites."""
+    _, pre, start, template, end = FORM[lang]
+    tests = []
+    for i, (k, r) in enumerate(entries.items(), 1):
+        name = r["symbol"].capitalize() if lang == "go" else r["symbol"]
+        if lang == "r":
+            check = f"stopifnot({name}({k}L)==0L,{name}({i}L)=={i - k}L)"
+        else:
+            check = (
+                template.replace("F(", name + "(")
+                .replace("(F ", "(" + name + " ")
+                .replace("[F ", "[" + name + " ")
+                .replace("$F ", "$" + name + " ")
+            )
+            check = re.sub(r"\b[KSE]\b", lambda m: str({"K": k, "S": i, "E": i - k}[m[0]]), check)
+        tests.append(check)
+    if lang in ("java", "kotlin", "csharp", "fsharp", "visual-basic"):
+        chunks = [tests[idx : idx + 250] for idx in range(0, len(tests), 250)]
+        helpers = []
+        calls = []
+        for idx, group in enumerate(chunks):
+            body = "\n".join(group)
+            if lang == "java":
+                helpers.append(f"static void step{idx}(){{\n{body}\n}}")
+                calls.append(f"step{idx}();")
+            elif lang == "kotlin":
+                helpers.append(f"fun step{idx}(){{\n{body}\n}}")
+                calls.append(f"step{idx}()")
+            elif lang == "csharp":
+                helpers.append(f"static int Step{idx}(){{\n{body}\nreturn 0;}}")
+                calls.append(f"if(Step{idx}()!=0)return 1;")
+            elif lang == "fsharp":
+                helpers.append(f"let step{idx} () =\n{body}")
+                calls.append(f"    step{idx} ()")
+            elif lang == "visual-basic":
+                helpers.append(f"Function Step{idx}() As Integer\n{body}\nReturn 0\nEnd Function")
+                calls.append(f"If Step{idx}()<>0 Then Return 1")
+        return "\n".join((pre, bindings, *helpers, start, *calls, end)) + "\n"
+    else:
+        return "\n".join((pre, bindings, start, *tests, end)) + "\n"
+
+
 def build(args, lang, entries):
     from service_bindings import emit
 
@@ -222,50 +268,10 @@ def build(args, lang, entries):
             subprocess.run(cmd, cwd=base, env=env, stdout=f, stderr=f, check=True, timeout=600)
 
     try:
-        filename, pre, start, template, end = FORM[lang]
+        file = FORM[lang][0]
         bindings = emit(lang, entries)
         (base / "bindings").write_text(bindings)
-        tests = []
-        for i, (k, r) in enumerate(entries.items(), 1):
-            name = r["symbol"].capitalize() if lang == "go" else r["symbol"]
-            if lang == "r":
-                check = f"stopifnot({name}({k}L)==0L,{name}({i}L)=={i - k}L)"
-            else:
-                check = (
-                    template.replace("F(", name + "(")
-                    .replace("(F ", "(" + name + " ")
-                    .replace("[F ", "[" + name + " ")
-                    .replace("$F ", "$" + name + " ")
-                )
-                import re
-
-                check = re.sub(r"\b[KSE]\b", lambda m: str({"K": k, "S": i, "E": i - k}[m[0]]), check)
-            tests.append(check)
-        if lang in ("java", "kotlin", "csharp", "fsharp", "visual-basic"):
-            chunks = [tests[idx : idx + 250] for idx in range(0, len(tests), 250)]
-            helpers = []
-            calls = []
-            for idx, group in enumerate(chunks):
-                body = "\n".join(group)
-                if lang == "java":
-                    helpers.append(f"static void step{idx}(){{\n{body}\n}}")
-                    calls.append(f"step{idx}();")
-                elif lang == "kotlin":
-                    helpers.append(f"fun step{idx}(){{\n{body}\n}}")
-                    calls.append(f"step{idx}()")
-                elif lang == "csharp":
-                    helpers.append(f"static int Step{idx}(){{\n{body}\nreturn 0;}}")
-                    calls.append(f"if(Step{idx}()!=0)return 1;")
-                elif lang == "fsharp":
-                    helpers.append(f"let step{idx} () =\n{body}")
-                    calls.append(f"    step{idx} ()")
-                elif lang == "visual-basic":
-                    helpers.append(f"Function Step{idx}() As Integer\n{body}\nReturn 0\nEnd Function")
-                    calls.append(f"If Step{idx}()<>0 Then Return 1")
-            (base / filename).write_text("\n".join((pre, bindings, *helpers, start, *calls, end)) + "\n")
-        else:
-            (base / filename).write_text("\n".join((pre, bindings, start, *tests, end)) + "\n")
-        file = filename
+        (base / file).write_text(render(lang, entries, bindings))
         cmd = ["./probe"]
         cc = "clang-22"
         if lang in ("c", "c++", "objc", "objcpp"):
@@ -417,8 +423,7 @@ def build(args, lang, entries):
                 run("wat2wasm", file, "-o", "result.wasm")
             else:
                 src = args.sdk / "src/compilers/as"
-                shutil.copyfile(src / "compile.mjs", base / "compile.mjs")
-                (base / "node_modules").symlink_to(src / "compiler", target_is_directory=True)
+                stage_compiler(src, base)
                 (base / "uwrosv2").mkdir()
                 run(
                     "node",
@@ -442,6 +447,9 @@ def build(args, lang, entries):
             bindings=sha(base / "bindings"),
             source=sha(base / file),
             methods=len(entries),
+            strict_methods=len(entries) - sum("compatibility_layout" in v for v in entries.values()),
+            harness=sha(Path(__file__)),
+            selected=sha(args.output / "selected.json"),
             platforms=len({v["base_platform"] for v in entries.values()}),
             status="PASS",
         )
@@ -471,10 +479,13 @@ def main():
     ros_entries = describe(Services())
     if len(ros_entries) != 1054:
         raise ValueError("incomplete ROS service catalog")
-    entries = describe_all()
+    strict = describe_all()
+    entries = describe_all(allow_leju_compat=True)
+    if len(strict) != 1708 or any(entries.get(k) != v for k, v in strict.items()):
+        raise ValueError("strict selector mismatch")
     registry = set(json.loads((args.sdk / "src/platform/platform_contracts.json").read_bytes())["platforms"])
     covered = {v["base_platform"] for v in entries.values()}
-    if len(entries) != 1708 or covered != registry:
+    if len(entries) != 1710 or covered != registry:
         raise ValueError(("incomplete 36-platform catalog", len(entries), registry ^ covered))
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "selected.json").write_text(json.dumps(entries, sort_keys=True) + "\n")

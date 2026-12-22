@@ -5,6 +5,9 @@ Use software tags by default or force the Arm MTE backend on supported Linux.
 All addresses use the immediate calling module's memory index space.
 """
 import argparse
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
+import re
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -258,17 +261,18 @@ class ArmMemory(Memory):
         return self.width - (8 if self.ignored >= 8 else 4)
 
 
-def arm_mte_cases(folder):
-    for imported in (False, True):
-        for shared in (False, True):
-            for width in (32, 64):
-                for adm in (4, 7, 8, 16):
-                    tagged = ArmMemory(width, adm, True, shared, adm == 16)
-                    name = f"arm-{int(imported)}-{int(shared)}-{width}-{adm}"
-                    for fault in (None, "input", "output", "length"):
-                        yield make_case(folder, f"{name}-{fault or 'ok'}", [Memory(96-width), tagged],
-                                        imported, fault, snapshots=fault is None)
-    yield from atomic_faults(folder, ArmMemory)
+def arm_mte_cases(folder, *, workers_only=False):
+    if not workers_only:
+        for imported in (False, True):
+            for shared in (False, True):
+                for width in (32, 64):
+                    for adm in (4, 7, 8, 16):
+                        tagged = ArmMemory(width, adm, True, shared, adm == 16)
+                        name = f"arm-{int(imported)}-{int(shared)}-{width}-{adm}"
+                        for fault in (None, "input", "output", "length"):
+                            yield make_case(folder, f"{name}-{fault or 'ok'}", [Memory(96-width), tagged],
+                                            imported, fault, snapshots=fault is None)
+        yield from atomic_faults(folder, ArmMemory)
     for width in (32, 64):
         for adm in (4, 7, 8, 16):
             for second, shared in ((False, True), (True, True), (True, False)):
@@ -315,6 +319,9 @@ def workers(folder, mem, second, calls=64):
          (drop (memory.atomic.notify {addr(p)} (i32.const 2)))"""
     def wait(p, goal):
         return f"(call $wait {addr(p)} (i32.const {goal}))"
+    # AOT can compile a child after the other child has already arrived.
+    # Wait for an actual notification, with the per-process deadline as the
+    # only timer. The compare-and-wait handles notification before enqueue.
     code = f'''(module
     {IMPORTS}
     (import "wasi" "thread-spawn" (func $spawn (param i32) (result i32)))
@@ -323,13 +330,12 @@ def workers(folder, mem, second, calls=64):
     {mem.wat(1) if second else ""}
     (export "memory" (memory 0))
     {CHECK}
-    (func $wait (param $p {word}) (param $goal i32) (local $seen i32) (local $tries i32)
+    (func $wait (param $p {word}) (param $goal i32) (local $seen i32)
       (loop $retry
         (local.set $seen (i32.atomic.load (local.get $p)))
         (if (i32.eq (local.get $seen) (local.get $goal)) (then return))
-        (local.set $tries (i32.add (local.get $tries) (i32.const 1)))
-        (call $check (i32.lt_u (local.get $tries) (i32.const 2000)))
-        (drop (memory.atomic.wait32 (local.get $p) (local.get $seen) (i64.const 10000000)))
+        (call $check (i32.lt_u (local.get $seen) (local.get $goal)))
+        (drop (memory.atomic.wait32 (local.get $p) (local.get $seen) (i64.const -1)))
         (br $retry)))
     (func (export "wasi_thread_start") (param $tid i32) (param $arg i32)
       (local $offset i64) (local $tick i64) (local $value i64)
@@ -394,9 +400,10 @@ def atomic_faults(folder, memory_type=Memory):
                            expect=122 if fault == "tag" else 121, fault=fault)
 
 
-def suite(folder):
-    yield from cases(folder)
-    yield from atomic_faults(folder)
+def suite(folder, *, workers_only=False):
+    if not workers_only:
+        yield from cases(folder)
+        yield from atomic_faults(folder)
     for width in (32, 64):
         for n, tagged in [(0, False), (7, False), (4, True), (12 if width == 32 else 16, True)]:
             for second, shared in [(False, True), (True, True), (True, False)]:
@@ -408,9 +415,38 @@ def main():
     parser.add_argument("--runtime", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--backend", choices=("software", "arm-mte"), default="software")
+    parser.add_argument("--qemu-user", type=Path, help="Linux user-mode QEMU executable")
+    parser.add_argument("--qemu-prefix", type=Path, help="target loader and libraries for QEMU -L")
+    parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--runtime-timeout", type=int, help="seconds per engine, including compilation")
+    parser.add_argument("--checkpoint-dir", type=Path, help="reuse successful cases from a trusted local run with identical inputs")
+    parser.add_argument("--workers-only", action="store_true", help="run only the WASI multi-threaded cases")
     args = parser.parse_args()
     verify_gate()
-    if args.backend == "arm-mte":
+    if args.jobs < 1 or bool(args.qemu_user) != bool(args.qemu_prefix):
+        parser.error("use positive --jobs and supply both QEMU arguments together")
+    if args.runtime_timeout is not None and args.runtime_timeout < 1:
+        parser.error("--runtime-timeout must be positive")
+    timeout = args.runtime_timeout or (1200 if args.qemu_user else 120)
+    runtime, out = args.runtime.resolve(), args.output.resolve()
+    runner = []
+    emulator = None
+    if args.qemu_user:
+        qemu = args.qemu_user.resolve(strict=True)
+        runner = [qemu, "-L", args.qemu_prefix.resolve(strict=True), "-cpu", "max"]
+        emulator = dict(mode="linux-user", cpu="max", binary=sha(qemu))
+        if args.backend == "arm-mte":
+            # Query the guest loader, not Python's x86 auxiliary vector. The VM
+            # must additionally observe synchronous MTE faults below.
+            probe = subprocess.run([*runner, "-E", "LD_SHOW_AUXV=1", runtime, "--version"],
+                                   capture_output=True, timeout=120, check=True)
+            aux = probe.stdout + probe.stderr
+            caps = re.search(rb"(?m)^AT_HWCAP2:\s+(0x[0-9a-fA-F]+)\s*$", aux)
+            if (not re.search(rb"(?m)^AT_PLATFORM:\s+aarch64\s*$", aux) or not caps
+                    or not int(caps[1], 16) & (1 << 18)):
+                parser.error("QEMU guest must report AArch64 HWCAP2_MTE")
+            emulator["hwcap2"] = caps[1].decode()
+    elif args.backend == "arm-mte":
         import ctypes
         import platform
         # Linux arm64 AT_HWCAP2 / HWCAP2_MTE. This checks guest capabilities.
@@ -418,15 +454,53 @@ def main():
         if (platform.system() != "Linux" or platform.machine() != "aarch64"
                 or not (ctypes.CDLL(None).getauxval(26) & (1 << 18))):
             parser.error("--backend arm-mte requires Linux AArch64 with HWCAP2_MTE")
-    runtime, out = args.runtime.resolve(), args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     report = dict(runtime=sha(runtime), source=sha(__file__), backend=args.backend, cases=[], complete=False)
     generate = arm_mte_cases if args.backend == "arm-mte" else suite
-    for case in generate(out):
+    if emulator:
+        report["emulator"] = emulator
+    cases = list(generate(out, workers_only=args.workers_only))
+    if args.workers_only:
+        report["subset"] = "workers"
+    files = {case["file"] for case in cases}
+    if not files or len(files) != len(cases):
+        raise ValueError("duplicate or empty memory test corpus")
+    for case in cases:
+        files.update(name for name, _ in case["libraries"])
+    digests = {name: sha(out / name) for name in sorted(files)}
+    report["inputs"] = digests
+    report["runtime_timeout"] = timeout
+
+    checkpoints = args.checkpoint_dir
+    if checkpoints:
+        # Rebuild the corpus on every run. A different VM, runner, backend,
+        # QEMU, library or guest image gets its own set of receipts.
+        identity = dict(report, prefix=str(args.qemu_prefix), runner=list(map(str, runner)))
+        token = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+        checkpoints = checkpoints.resolve() / token
+        checkpoints.mkdir(parents=True, exist_ok=True)
+
+    def execute(case):
+        results = []
         for mode in ("int", "aot"):
             verify_gate()
-            run = subprocess.run([runtime, "--runtime-" + mode, *command(case, args.backend)], cwd=out, timeout=120,
-                                 capture_output=True)
+            argv = [*runner, runtime, "--runtime-" + mode, *command(case, args.backend)]
+            checkpoint = checkpoints / (case["file"] + "." + mode + ".json") if checkpoints else None
+            cached = None
+            if checkpoint and checkpoint.is_file():
+                try:
+                    saved = json.loads(checkpoint.read_bytes())
+                    if (saved["argv"] == list(map(str, argv)) and saved["status"] == case["expect"]
+                            and type(saved["status"]) is int and isinstance(saved["stderr"], str)):
+                        cached = subprocess.CompletedProcess(argv, saved["status"], stderr=saved["stderr"].encode())
+                except (KeyError, ValueError, TypeError):
+                    pass
+            try:
+                run = cached or subprocess.run(argv, cwd=out, timeout=timeout, capture_output=True)
+            except subprocess.TimeoutExpired:
+                results.append(dict(**case, mode=mode, sha256=digests[case["file"]], status=None, passed=False,
+                                    diagnostic=f"VM execution timed out after {timeout}s"))
+                continue
             error = run.stderr.decode(errors="replace")
             passed = run.returncode == case["expect"]
             if case["expect"] == 122:
@@ -442,13 +516,35 @@ def main():
                 reason = ("unaligned atomic memory access" if case["fault"] == "unaligned"
                           else "memory access out of bounds")
                 passed &= reason in error and "Exit status: 121" in error
-            report["cases"].append(dict(**case, mode=mode, sha256=sha(out / case["file"]),
-                                        status=run.returncode, passed=passed))
+            row = dict(**case, mode=mode, sha256=digests[case["file"]], status=run.returncode, passed=passed)
             if not passed:
-                (out/"results.json").write_text(json.dumps(report, indent=2))
-                raise RuntimeError((case["file"], mode, run.returncode, error[:1500]))
-    report["complete"] = report["runtime"] == sha(runtime) and report["source"] == sha(__file__)
+                row["diagnostic"] = error[:1500]
+                if checkpoint and cached:
+                    checkpoint.unlink()
+            elif checkpoint and not cached:
+                # Keep the diagnostic so tag, alignment and bounds checks run
+                # again when resuming. Never cache a failure or a timeout.
+                temp = checkpoint.with_suffix(".partial")
+                temp.write_text(json.dumps(dict(argv=list(map(str, argv)), status=run.returncode, stderr=error)))
+                temp.replace(checkpoint)
+            if checkpoint:
+                row["reused"] = cached is not None
+            results.append(row)
+        return results
+
+    with ThreadPoolExecutor(args.jobs) as pool:
+        for pair in pool.map(execute, cases):
+            report["cases"].extend(pair)
+            print(pair[0]["file"], *(r["status"] for r in pair),
+                  "PASS" if all(r["passed"] for r in pair) else "FAIL", flush=True)
+    failed = [row for row in report["cases"] if not row["passed"]]
+    report["complete"] = (not failed and report["runtime"] == sha(runtime) and report["source"] == sha(__file__)
+                          and (not emulator or emulator["binary"] == sha(qemu))
+                          and all(sha(out / name) == digest for name, digest in digests.items()))
     (out/"results.json").write_text(json.dumps(report, indent=2) + "\n")
+    if failed:
+        first = failed[0]
+        raise RuntimeError((len(failed), first["file"], first["mode"], first["status"], first["diagnostic"]))
     if not report["complete"]:
         raise RuntimeError("inputs changed")
     print(len(report["cases"]), "PASS")

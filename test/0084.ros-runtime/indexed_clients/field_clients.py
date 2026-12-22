@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
+
+from as_toolchain import stage_compiler
 import shutil
 import subprocess
 import sys
@@ -316,8 +318,7 @@ def compile_client(args, name, lang, d, tmp, platform, clients, env, filename, b
         )
     elif lang == "as":
         src = args.sdk / "src/compilers/as"
-        shutil.copyfile(src / "compile.mjs", d / "compile.mjs")
-        (d / "node_modules").symlink_to(src / "compiler", target_is_directory=True)
+        stage_compiler(src, d)
         shutil.copytree(platform / "as", d / "uwrosv2")
         run("node", "--preserve-symlinks", "compile.mjs", "--address-bits", "32")
         (d / "result.wasm").rename(binary)
@@ -399,7 +400,7 @@ def execute(args, entry, pairs, lang):
                 stdout=f,
                 stderr=subprocess.STDOUT,
                 check=True,
-                timeout=120,
+                timeout=args.runtime_timeout if cmd[0] == args.runtime else 120,
             )
 
     try:
@@ -475,7 +476,11 @@ def main():
     parser.add_argument("--languages", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("--platforms", nargs="+")
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--runtime-timeout", type=int, default=120,
+                        help="VM deadline per engine, in seconds. Build deadlines are unchanged.")
     args = parser.parse_args()
+    if args.runtime_timeout <= 0:
+        parser.error("--runtime-timeout must be positive")
     verify_gate()
     verify_output(args.output)
     args.output.mkdir(parents=True, exist_ok=False)
@@ -507,7 +512,7 @@ def main():
     if vm != sha(args.runtime):
         raise RuntimeError("VM changed")
     (args.output / "results.json").write_text(
-        json.dumps(dict(vm=vm, reference=sha(ref), rows=rows), indent=2) + "\n"
+        json.dumps(dict(vm=vm, reference=sha(ref), runtime_timeout=args.runtime_timeout, rows=rows), indent=2) + "\n"
     )
     return any(not r["passed"] for r in rows)
 

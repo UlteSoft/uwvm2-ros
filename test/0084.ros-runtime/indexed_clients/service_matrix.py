@@ -99,7 +99,7 @@ def run_method(method, store, group, prepared, selector):
             trial = []
             for side, fields in [("Request", method._request), ("Response", method._response)]:
                 values = sample(fields, group["types"], seed)
-                key = method.name.replace("/srv/", "/msg/") + "_" + side
+                key = method.layout.replace("/srv/", "/msg/") + "_" + side
                 obj = to_ros(store, key, values)
                 expected = bytes(
                     store.serialize_ros1(obj, key)
@@ -192,10 +192,12 @@ def main():
 
     src = args.sdk / "include/u2rosv2/platform/shared/ros_services.json"
     data = json.loads(src.read_bytes())
-    catalog = Services(src)
+    strict = Services(src)
+    catalog = Services(src, allow_leju_compat=True)
     from service_bindings import PreparedCalls, describe
 
     prepared = PreparedCalls(catalog)
+    strict_selectors = describe(strict)
     selectors = {(v["platform"], v["name"]): k for k, v in describe(catalog).items()}
     rows = []
     failures = []
@@ -211,16 +213,16 @@ def main():
                 if m.ros not in stores:
                     stores[m.ros] = store_for(group, m.ros)
                 selector = selectors[(platform, name)]
-                info.update(
-                    run_method(m, stores[m.ros], group, prepared, selector), selector=selector, status="PASS"
-                )
-            except MissingType as e:
-                if platform != "leju" or name not in (
-                    "kuavo_sdk/srv/fkSrvFree",
-                    "kuavo_sdk/srv/twoArmHandPoseCmdFreeSrv",
-                ):
-                    raise
-                info.update(status="MISSING_DEPENDENCY", reason=str(e))
+                info.update(run_method(m, stores[m.ros], group, prepared, selector), selector=selector)
+                if m.layout == name:
+                    require(strict_selectors[selector]["name"] == name, name)
+                    info.update(status="PASS")
+                else:
+                    fails(MissingType, strict.service, platform, name)
+                    require(selector not in strict_selectors, name)
+                    require(m.layout == "motion_capture_ik/srv/" + name.rsplit("/", 1)[-1], name)
+                    require(group["methods"][m.layout][2] == m.sha256, name)
+                    info.update(status="COMPAT_PASS", layout=m.layout, strict="MISSING_DEPENDENCY")
             except Exception as e:
                 if len(failures) < 6:
                     import traceback
@@ -232,13 +234,14 @@ def main():
         print(platform, len(rows), len(failures), flush=True)
     summary = {
         "passed": sum(r["status"] == "PASS" for r in rows),
+        "compatibility": sum(r["status"] == "COMPAT_PASS" for r in rows),
         "total": len(rows),
         "cases": sum(r.get("cases", 0) for r in rows),
         "catalog_sha256": sha256(src.read_bytes()).hexdigest(),
     }
     args.output.write_text(json.dumps(dict(summary=summary, methods=rows), sort_keys=True, indent=1) + "\n")
     print(summary)
-    require(not failures and summary["passed"] == 1054 and len(rows) == 1056, failures[:4])
+    require(not failures and summary["passed"] == 1054 and summary["compatibility"] == 2 and len(rows) == 1056, failures[:4])
 
 
 if __name__ == "__main__":
