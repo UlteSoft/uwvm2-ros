@@ -62,3 +62,18 @@ not qualify the current mandatory-unwind native14, a newly built AArch64 ELF, or
 this additive candidate. The current AArch64 header-driver failure and zero new
 VM cases remain separate evidence. QEMU establishes correctness and architecture
 behavior; native performance requires actual native measurements.
+
+### Checked JIT frame registration
+
+`checked-jit-fde.patch` adds two versioned entry points to the paired DWARF
+unwinder. `__uwvm_unw_add_fde_v1` checks capacity and allocates under the
+same lock as insertion. The JIT requires a successful registration for each
+FDE. `__uwvm_unw_retire_fdes_v1` removes a memory manager's registrations
+as a group before the underlying code is released. Ordinary system unwind
+entry points retain their existing ABI. ARM32 keeps its separate EHABI path.
+
+Rebuild the matching headers and all paired archives with the VM. A missing
+versioned entry point indicates that the wrong archive was linked. The
+cache test in `test/0014.llvm_jit/fixtures/paired_fde_cache.c` covers allocation
+failure and concurrent owners. Its per-group CPU measurements cover cache
+retirement only.

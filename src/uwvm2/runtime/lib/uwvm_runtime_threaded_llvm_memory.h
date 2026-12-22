@@ -11,6 +11,9 @@
             };
             ::llvm::sys::MemoryBlock arena_{};
             ::uwvm2::utils::container::std_vector<section> sections_{};
+#if defined(__linux__) && defined(UWVM_ROS_PAIRED_RUNTIME_HEADERS) && !defined(__USING_SJLJ_EXCEPTIONS__) && (!(defined(__arm__) || defined(__thumb__)) || defined(__ARM_DWARF_EH__))
+            ::uwvm2::runtime::compiler::llvm_jit::details::runtime_llvm_jit_fde_group fde_group_{};
+#endif
             ::std::array<::llvm::RTDyldMemoryManager::EHFrame,maximum_object_sections> frames_{};
             ::std::size_t frame_count_{},used_{};
             ::uwvm2::utils::container::std_vector<external> const* externals_{};
@@ -129,21 +132,29 @@
             void registerEHFrames(::std::uint8_t* address,::std::uint64_t,::std::size_t size) override
             {
                 auto const base=reinterpret_cast<::std::uintptr_t>(arena_.base()),where=reinterpret_cast<::std::uintptr_t>(address);
-                if(frame_count_==frames_.size()||where<base||where-base>arena_.allocatedSize()||size>arena_.allocatedSize()-(where-base))
+                if(failed_||frame_count_==frames_.size()||where<base||where-base>arena_.allocatedSize()||size>arena_.allocatedSize()-(where-base))
                 {failed_=true;return;}
                 // Real compiler-generated native CFI only. Guest Wasm EH is not
                 // silently admitted by registering this host unwind metadata.
-                if(!::uwvm2::runtime::compiler::llvm_jit::details::ensure_runtime_llvm_jit_eh_frame_registration_capacity(address,size))
-                {failed_=true;return;}
-                ::llvm::RTDyldMemoryManager::registerEHFramesInProcess(address,size);frames_[frame_count_++]={address,size};
+#if defined(__linux__) && defined(UWVM_ROS_PAIRED_RUNTIME_HEADERS) && !defined(__USING_SJLJ_EXCEPTIONS__) && (!(defined(__arm__) || defined(__thumb__)) || defined(__ARM_DWARF_EH__))
+                if(!fde_group_.register_section(address,size)) {failed_=true;return;}
+#else
+                ::llvm::RTDyldMemoryManager::registerEHFramesInProcess(address,size);
+#endif
+                frames_[frame_count_++]={address,size};
             }
             void deregisterEHFrames() override
             {
 #if defined(UWVM2_ENABLE_LINUX_ARM_EHABI_PRODUCT) && UWVM2_ENABLE_LINUX_ARM_EHABI_PRODUCT == 1 && defined(__linux__) && defined(__arm__) && !defined(__ARM_DWARF_EH__) && defined(__GLIBC__)
                 retire_arm_ehabi_tables();arm_registry_bytes_=0u;
 #endif
+#if defined(__linux__) && defined(UWVM_ROS_PAIRED_RUNTIME_HEADERS) && !defined(__USING_SJLJ_EXCEPTIONS__) && (!(defined(__arm__) || defined(__thumb__)) || defined(__ARM_DWARF_EH__))
+                fde_group_.retire();
+                frame_count_=0u;
+#else
                 while(frame_count_!=0u){auto const& frame=frames_[--frame_count_];
                     ::llvm::RTDyldMemoryManager::deregisterEHFramesInProcess(frame.Addr,frame.Size);}
+#endif
             }
             ~native_arena() override
             {deregisterEHFrames();if(arena_.base()!=nullptr)::llvm::sys::Memory::releaseMappedMemory(arena_);}

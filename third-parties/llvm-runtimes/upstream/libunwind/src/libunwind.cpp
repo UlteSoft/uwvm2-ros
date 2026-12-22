@@ -354,6 +354,29 @@ _LIBUNWIND_HIDDEN void __unw_iterate_dwarf_unwind_cache(void (*func)(
 _LIBUNWIND_WEAK_ALIAS(__unw_iterate_dwarf_unwind_cache,
                       unw_iterate_dwarf_unwind_cache)
 
+#if defined(__linux__)
+// Private ABI for the paired UWVM runtime. The owner is unique for the
+// lifetime of its JIT mappings. Keep the standard registration ABI intact.
+extern "C" {
+_LIBUNWIND_HIDDEN bool __uwvm_unw_add_fde_v1(const void *owner, const void *fde);
+_LIBUNWIND_HIDDEN void __uwvm_unw_retire_fdes_v1(const void *owner);
+
+bool __uwvm_unw_add_fde_v1(const void *owner, const void *fde) {
+  CFI_Parser<LocalAddressSpace>::FDE_Info info;
+  CFI_Parser<LocalAddressSpace>::CIE_Info cie;
+  if (CFI_Parser<LocalAddressSpace>::decodeFDE(
+          LocalAddressSpace::sThisAddressSpace, (uintptr_t)fde, &info, &cie))
+    return false;
+  return DwarfFDECache<LocalAddressSpace>::add(
+      (uintptr_t)owner, info.pcStart, info.pcEnd, info.fdeStart);
+}
+
+void __uwvm_unw_retire_fdes_v1(const void *owner) {
+  DwarfFDECache<LocalAddressSpace>::removeAllIn((uintptr_t)owner);
+}
+}
+#endif
+
 /// IPI: for __register_frame()
 void __unw_add_dynamic_fde(unw_word_t fde) {
   CFI_Parser<LocalAddressSpace>::FDE_Info fdeInfo;

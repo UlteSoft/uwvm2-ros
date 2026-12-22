@@ -9,3 +9,4 @@ third-parties/llvm-runtimes/*.patch -text whitespace=-blank-at-eol,-blank-at-eof
 third-parties/fast_io/include/fast_io_legacy_impl/c/impl.h -text whitespace=trailing-space,space-before-tab,cr-at-eol
 
 third-parties/llvm-runtimes/upstream/** text=auto eol=lf
+tools/ci/llvm-runtimes-23.1.1/checked-jit-fde.patch -text whitespace=-blank-at-eol,-blank-at-eof

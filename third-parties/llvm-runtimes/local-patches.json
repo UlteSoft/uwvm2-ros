@@ -49,6 +49,22 @@
       "patch_file": "tools/ci/llvm-runtimes-23.1.1/elf-unwind-readable-extents.patch",
       "patch_sha256": "22d449199dbef38d5a72502530c6421a42ca7c20ca7bef0718b91601d569e428",
       "scope": "Additive correction after immutable elf-unwind-bounds.patch. Discover ELF DWARF data through loader-owned PF_R PT_LOAD proofs for header and frame separately; bounded header field decode and checked arithmetic; no object-envelope read bounds. Source-only candidate; all target qualification pending."
+    },
+    {
+      "path": "libunwind/src/UnwindCursor.hpp",
+      "base_sha256": "57db09f6304228d85fad1ab0d61527f254dc834ade6b727dd902c9f09521ac0f",
+      "patched_sha256": "2c7423c210ae68a6e5ef95fcbc3597e9f136b983e9ee252c9e8f6847da6210e2",
+      "patch_file": "tools/ci/llvm-runtimes-23.1.1/checked-jit-fde.patch",
+      "scope": "Check cache growth in the insertion critical section. Paired Linux DWARF JIT owners report registration failure and retire all owned FDEs in one pass.",
+      "patch_sha256": "f4419fb8239da3b8f05f9e8b498a6159cd9edc5293a76e0bc3aea9529e7f0f02"
+    },
+    {
+      "path": "libunwind/src/libunwind.cpp",
+      "base_sha256": "51ccb27829d15988ca5678541b1b32bb3c2bdea87e02be31bf4faca48a0ee2ad",
+      "patched_sha256": "4b15e01fae96af6750f5afe52e37b9884a41659cf1a90a1ee7117c59fcdfb775",
+      "patch_file": "tools/ci/llvm-runtimes-23.1.1/checked-jit-fde.patch",
+      "scope": "Check cache growth in the insertion critical section. Paired Linux DWARF JIT owners report registration failure and retire all owned FDEs in one pass.",
+      "patch_sha256": "f4419fb8239da3b8f05f9e8b498a6159cd9edc5293a76e0bc3aea9529e7f0f02"
     }
   ]
 }
