@@ -22,6 +22,9 @@
 module;
 #include <uwvm2/utils/container/standard.h>
 #include <uwvm2/utils/allocator/resource_limit.h>
+#if defined(UWVM_ROS_ZERO_HOST_DEFAULTS)
+# include <uwvm2/imported/wasi/wasip1/simulation_clock.h>
+#endif
 #include <uwvm2/runtime/checkpoint/host_memory_phase.h>
 
 // std

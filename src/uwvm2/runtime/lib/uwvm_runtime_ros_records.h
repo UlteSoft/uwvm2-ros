@@ -45,8 +45,8 @@ namespace
     {
         bool const io_ok{!disjoint_io || !ros_record_overlap(input.offset,input.size,output.offset,output.size)};
         return static_cast<bool>(
-            (!ros_record_overlap(input.offset,input.size,length,8u)) &
-            (!ros_record_overlap(output.offset,output.size,length,8u)) &
+            static_cast<unsigned>(!ros_record_overlap(input.offset,input.size,length,8u)) &
+            static_cast<unsigned>(!ros_record_overlap(output.offset,output.size,length,8u)) &
             io_ok);
     }
 

@@ -281,8 +281,49 @@ void large_wait_results()
     }
 }
 
+void simulation_wait_authority()
+{
+    fixture f;
+    assert(f.broker.runtime.enable_simulation(100)==s::error::success);
+    f.add("clock",s::purpose::ros_clock,{"clock.create","clock.read","resource.observe"});
+    f.add("update",s::purpose::ros_clock,{"clock.update"});
+    f.add("timer",s::purpose::timer,{"timer.create","timer.reset","timer.take","resource.observe"});
+    f.add("wait",s::purpose::wait,{"wait.create","wait.add","wait.poll"});
+    f.start();
+    auto clock=decode(f.call("clock",op::clock_create,{2}).bytes);
+    assert(f.call("update",op::clock_update,{f.caps.at("clock"),clock,135,1}).status==s::error::denied);
+    auto read=f.call("clock",op::clock_read,{clock});
+    assert(decode(read.bytes)==100&&decode(read.bytes,1)==1&&decode(read.bytes,2)==1&&decode(read.bytes,3)==2);
+    auto timer=decode(f.call("timer",op::timer_create,{f.caps.at("clock"),clock}).bytes);
+    auto wait=decode(f.call("wait",op::wait_set_create,{}).bytes);
+    assert(f.call("wait",op::wait_set_add,{wait,f.caps.at("timer"),timer,r::expired,31}).status==s::error::success);
+    assert(f.call("timer",op::timer_reset,{timer,110,10}).status==s::error::success);
+    assert(f.call("wait",op::wait_set_wait,{wait,0}).status==s::error::timeout);
+    // The first checkpoint runs without the authority or registry lock.
+    std::size_t required{};
+    auto request=encode({wait,20});
+    auto status=f.broker.invoke(f.caller,op::wait_set_wait,f.caps.at("wait"),request,32,required,
+        [&](s::bytes result){return decode(result)==timer&&decode(result,1)==31&&decode(result,2)==r::expired;},
+        [&]
+        {
+            assert(f.broker.runtime.advance_simulation(110,1)==s::error::success);
+            return false;
+        });
+    assert(status==s::error::success&&required==32);
+    auto delivered=f.call("timer",op::timer_take,{timer});
+    assert(decode(delivered.bytes)==110&&decode(delivered.bytes,1)==110&&decode(delivered.bytes,2)==1);
+    status=f.broker.invoke(f.caller,op::wait_set_wait,f.caps.at("wait"),request,32,required,
+        [](s::bytes){assert(false);return false;},[&]
+        {
+            assert(f.broker.revoke("wait")==s::error::success);
+            return false;
+        });
+    assert(status==s::error::cancelled);
+}
+
 int main()
 {
+    simulation_wait_authority();
     transactional_and_owned();exact_dependencies();bounded_input_and_budget();wait_revalidation();nonblocking_poll_holds_authority();
     poll_reentrant_capability_close();large_wait_results();
     std::cout<<"PASS: broker transactional outputs, exact source/resource/binding dependencies, bounded input, quota accounting, cancellation and post-wait revocation revalidation\n";

@@ -52,6 +52,18 @@ namespace uwvm2::imported::ros::scene
     inline void put(std::span<std::uint8_t> output,std::size_t index,std::uint64_t value) noexcept
     {for(unsigned n{};n!=8;++n)output[index*8+n]=static_cast<std::uint8_t>(value>>(8*n));}
 
+    /** @brief Host-supplied lockstep clock transport, independent of guest authority.
+     * @details Callbacks must outlive the deployment. A single executor reads
+     * committed time or yields to an absolute deadline, with cancellation
+     * handled by the host transport. Failure never selects host wall time.
+     */
+    struct simulation_source
+    {
+        bool (*enabled)() noexcept{};
+        bool (*read)(std::uint64_t& now) noexcept{};
+        resources::simulation_wait wait{};
+    };
+
     /** @brief Independent environment containing only explicitly configured authority.
      * @details Metadata query and retirement never call native ROS, filesystem
      * or models. Runtime operation methods below are real implementations;
@@ -63,7 +75,18 @@ namespace uwvm2::imported::ros::scene
         // Native worker facades retain this authority across broker teardown;
         // provider retirement still fences every job before its data is freed.
         std::shared_ptr<authority> authority_owner{::uwvm2::utils::container::make_shared<authority>()};
+        simulation_source external_clock{};
     public:
+        /** @brief Bind a trusted single-executor simulation source before enrollment.
+         * @details Configuration validates availability without reading the
+         * transport. Clock, timer and wait operations still require exact grants.
+         */
+        error bind_simulation_source(simulation_source source)
+        {
+            if(!source.enabled||!source.read||!source.wait||!source.enabled())return error::unsupported;
+            if(auto result=runtime.enable_simulation();result!=error::success)return result;
+            external_clock=source;return error::success;
+        }
         authority& permissions{*authority_owner};
         module_exchange::router module_calls;
         std::shared_ptr<driver_dispatch> driver_store;
@@ -745,8 +768,29 @@ namespace uwvm2::imported::ros::scene
             bool cleanup=action==op::resource_close;
             lease admitted;auto result=permissions.admit(who,cap,action,cleanup?0:request.size()+reservation,admitted,!cleanup);
             if(result!=error::success)return result;
-            auto const& spec=admitted.specification();auto const& alias=spec.alias;
             std::array<std::uint64_t,5> arguments{};for(std::size_t n{};n<description.words;++n)arguments[n]=word(request,n);
+            if(action==op::wait_set_wait)
+            {
+                auto const& limits=admitted.specification();
+                if(arguments[1]>limits.max_wait_ns||(arguments[1]==UINT64_MAX&&!limits.infinite_wait))return error::denied;
+            }
+            if(external_clock.read&&(action==op::clock_read||action==op::timer_take||
+                                    action==op::timer_reset||(action==op::wait_set_wait&&arguments[1])))
+            {
+                // Never retain a lease or the registry mutex over host I/O.
+                // Re-admission is uncharged; supervision stays on host time.
+                admitted.release();
+                if(cancelled&&cancelled())return error::cancelled;
+                resources::clock_sample previous;
+                if(auto status=runtime.simulation_now(previous);status!=error::success)return status;
+                std::uint64_t current{};
+                if(!external_clock.read(current)||current>INT64_MAX)return error::io;
+                result=runtime.advance_simulation(static_cast<resources::nanoseconds>(current),previous.epoch);
+                if(result!=error::success)return result;
+                result=permissions.admit(who,cap,action,0,admitted,false);
+                if(result!=error::success)return result;
+            }
+            auto const& spec=admitted.specification();auto const& alias=spec.alias;
             std::array<std::uint8_t,32> output{};
             auto recheck=[&]{return permissions.recheck_runtime(admitted,who,cap,action);};
             auto emit=[&](std::initializer_list<std::uint64_t> values)
@@ -816,6 +860,9 @@ namespace uwvm2::imported::ros::scene
                 result=runtime.wait_set_create(alias,spec.max_resources,id);return created(result,id);
             case op::wait_set_add:
                 result=permissions.dependency(who,arguments[1],"resource.observe",dependency);if(result!=error::success)return result;
+                // A synchronous lockstep transport cannot interrupt a wait
+                // when a different executor signals a local guard.
+                if(external_clock.wait&&dependency.specification().kind==purpose::guard)return error::unsupported;
                 return runtime.wait_set_add(alias,arguments[0],dependency.specification().alias,arguments[2],arguments[3],arguments[4],spec.max_wait_members);
             case op::wait_set_remove:return runtime.wait_set_remove(alias,arguments[0],arguments[1]);
             case op::wait_set_acknowledge:return runtime.wait_set_acknowledge(alias,arguments[0],arguments[1],arguments[2]);
@@ -828,7 +875,7 @@ namespace uwvm2::imported::ros::scene
                 return artifacts::purpose_code(spec.kind)?inputs.close(alias,arguments[0]):runtime.close(alias,arguments[0]);
             case op::wait_set_wait:
             {
-                auto duration=arguments[1];if(duration>spec.max_wait_ns)return error::denied;
+                auto duration=arguments[1];
                 auto set=arguments[0];
                 auto checkpoint=[&]
                 {
@@ -843,15 +890,6 @@ namespace uwvm2::imported::ros::scene
                     result=checkpoint();if(result!=error::success)return result;
                     return deliver_wait_snapshot(alias,set,capacity,required,deliver,checkpoint);
                 }
-                auto until=std::chrono::steady_clock::time_point::max();
-                if(duration==UINT64_MAX){if(!spec.infinite_wait)return error::denied;}
-                else
-                {
-                    auto now=std::chrono::steady_clock::now();
-                    auto available=std::chrono::duration_cast<std::chrono::nanoseconds>(until-now).count();
-                    if(available<0||duration>static_cast<std::uint64_t>(available))return error::invalid;
-                    until=now+std::chrono::nanoseconds(static_cast<std::int64_t>(duration));
-                }
                 admitted.release();
                 std::size_t count{};
                 auto stop=[&]
@@ -859,7 +897,7 @@ namespace uwvm2::imported::ros::scene
                     if(cancelled&&cancelled())return true;
                     lease check;return permissions.admit(who,cap,action,0,check,false)!=error::success;
                 };
-                result=runtime.wait_ready(alias,set,until,capacity/contract::wait_record_bytes,count,stop);
+                result=runtime.guest_wait(alias,set,duration,capacity/contract::wait_record_bytes,count,stop,external_clock.wait);
                 required=count*contract::wait_record_bytes;
                 if(result!=error::success)return result;
                 result=permissions.admit(who,cap,action,0,admitted,false);if(result!=error::success)return result;

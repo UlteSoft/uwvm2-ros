@@ -154,6 +154,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::imported::wasi::wasip1::func
         ::uwvm2::imported::wasi::wasip1::environment::budget_reservation reservation{
             static_cast<::uwvm2::imported::wasi::wasip1::environment::budget_kind>(static_cast<unsigned>(::uwvm2::imported::wasi::wasip1::environment::budget_kind::realtime) + clock_index), env.limits, 0u};
         if(!reservation) { return reservation.template error<::uwvm2::imported::wasi::wasip1::abi::errno_t>(); }
+        if(simulation::active()) { return simulation::clock(memory, resolution_ptrsz, clock_index, env.limits.clock_granularity_ns[clock_index], true); }
 #endif
         ::fast_io::unix_timestamp ts;  // no initialize
 # ifdef UWVM_CPP_EXCEPTIONS

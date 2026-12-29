@@ -9,8 +9,40 @@
 #include <barrier>
 #include <thread>
 using namespace uwvm2::imported::ros::scene;
+void simulation_bindings()
+{
+    auto clock=[]()
+    {
+        grant result;
+        result.alias="time";result.resource="time";result.kind=purpose::ros_clock;
+        result.binding="simulation";result.actions={"clock.create","clock.read"};
+        return result;
+    };
+    deployment unconfigured;
+    assert(unconfigured.create("robot")==error::success);
+    auto update=clock();update.actions.emplace("clock.update");
+    assert(unconfigured.allow("robot",update)==error::unsupported);
+    assert(unconfigured.allow("robot",clock())==error::success);
+    assert(unconfigured.validate()==error::unsupported);
+    simulation_source supplied{
+        []() noexcept{return true;},
+        [](std::uint64_t&) noexcept{assert(false);return false;},
+        [](std::uint64_t,std::uint64_t&) noexcept{assert(false);return false;}};
+    deployment mixed{supplied};
+    assert(mixed.create("robot")==error::success);
+    assert(mixed.allow("robot",clock())==error::success);
+    auto local=clock();local.alias="host";local.binding="local";
+    assert(mixed.allow("robot",local)==error::success);
+    assert(mixed.validate()==error::conflict);
+    deployment virtual_clock{supplied};
+    assert(virtual_clock.create("robot")==error::success);
+    assert(virtual_clock.allow("robot",clock())==error::success);
+    assert(virtual_clock.validate()==error::success); // no transport I/O during validation
+}
+
 int main()
 {
+    simulation_bindings();
     deployment config;
     assert(config.create("robot")==error::success);
     assert(config.bind("robot","main")==error::success);

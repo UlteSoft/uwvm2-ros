@@ -377,8 +377,125 @@ void sparse_snapshot_tracks_live_members()
     assert(poll()==r::error::success&&count==1&&records[0].source==guards[5]);
 }
 
+void simulation_deadlines()
+{
+    r::registry registry;
+    r::clock_sample time{};
+    assert(registry.simulation_now(time)==r::error::unsupported);
+    assert(registry.enable_simulation()==r::error::success);
+    assert(registry.enable_simulation(42)==r::error::conflict);
+    assert(registry.simulation_now(time)==r::error::success&&time.started&&time.now==0&&time.epoch==1);
+
+    r::handle ros{},steady{},system{},periodic{},once{},guard{},set{};
+    assert(registry.clock_create("ros",1,r::clock_kind::ros,ros)==r::error::success);
+    assert(registry.clock_create("steady",1,r::clock_kind::steady,steady)==r::error::success);
+    assert(registry.clock_create("system",1,r::clock_kind::system,system)==r::error::success);
+    assert(registry.clock_update("ros",ros,135,true)==r::error::denied);
+    assert(registry.timer_create("tick",2,"ros",ros,periodic)==r::error::success);
+    assert(registry.timer_create("tick",2,"steady",steady,once)==r::error::success);
+    assert(registry.guard_create("frame",1,guard)==r::error::success);
+    assert(registry.wait_set_create("wait",1,set)==r::error::success);
+    assert(registry.wait_set_add("wait",set,"frame",guard,r::readable,1,3)==r::error::success);
+    assert(registry.wait_set_add("wait",set,"tick",periodic,r::expired,2,3)==r::error::success);
+    assert(registry.wait_set_add("wait",set,"ros",ros,r::changed,3,3)==r::error::success);
+
+    r::nanoseconds due{};
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+    assert(registry.advance_simulation(100,1)==r::error::success);
+    assert(registry.clock_read("system",system,time)==r::error::success&&time.now==100&&time.source==r::clock_kind::system);
+    assert(registry.timer_reset("tick",periodic,110,10)==r::error::success);
+    assert(registry.timer_reset("tick",once,102,0)==r::error::success);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==102);
+    assert(registry.timer_reset("tick",once,115,0)==r::error::success);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==110);
+    assert(registry.advance_simulation(135,1)==r::error::again); // no skipped control cycles
+    assert(registry.advance_simulation(99,1)==r::error::invalid);
+    assert(registry.advance_simulation(110,2)==r::error::conflict);
+    assert(registry.advance_simulation(110,1,std::array{r::simulation_guard{"other",guard}})==r::error::bad_handle);
+    assert(registry.simulation_now(time)==r::error::success&&time.now==100);
+    assert(registry.advance_simulation(110,1,std::array{r::simulation_guard{"frame",guard}})==r::error::success);
+    assert(registry.advance_simulation(111,1)==r::error::again);
+    assert(registry.clock_read("steady",steady,time)==r::error::success&&time.now==110&&time.source==r::clock_kind::steady);
+    std_vector<r::ready_record> out;
+    std::size_t required{};
+    assert(registry.wait("wait",set,std::chrono::steady_clock::time_point::min(),3,out,required)==r::error::success);
+    assert(required==3&&out[0].source==ros&&out[0].sequence==2&&out[1].source==periodic&&out[2].source==guard);
+    assert(registry.wait_set_acknowledge("wait",set,ros,out[0].sequence)==r::error::success);
+    assert(registry.timer_deliver("tick",periodic,[](auto){return false;})==r::error::invalid);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==110);
+    r::timer_sample tick{};
+    assert(registry.timer_take("tick",periodic,tick)==r::error::success&&tick.actual==110&&tick.expected==110&&tick.occurrences==1);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==115);
+    assert(registry.advance_simulation(115,1)==r::error::success);
+    assert(registry.timer_take("tick",once,tick)==r::error::success&&tick.expected==115);
+    assert(registry.timer_take("tick",once,tick)==r::error::again);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==120);
+    assert(registry.timer_cancel("tick",periodic)==r::error::success);
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+    assert(registry.timer_reset("tick",periodic,116,0)==r::error::success);
+    assert(registry.timer_reset("tick",once,117,0)==r::error::success);
+    assert(registry.close("ros",ros)==r::error::success);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==117);
+    registry.revoke("steady");
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+    assert(registry.reset_simulation(0,1)==r::error::success);
+    std::uint64_t count{};
+    assert(registry.guard_take("frame",guard,count)==r::error::again);
+    assert(registry.clock_read("system",system,time)==r::error::success&&time.now==0&&time.epoch==2);
+    assert(registry.advance_simulation(125,1)==r::error::conflict);
+}
+
+void simulation_waits()
+{
+    r::registry registry;
+    r::handle set{},guard{};
+    assert(registry.enable_simulation()==r::error::success);
+    assert(registry.wait_set_create("wait",1,set)==r::error::success);
+    assert(registry.guard_create("signal",1,guard)==r::error::success);
+    assert(registry.wait_set_add("wait",set,"signal",guard,r::readable,1,1)==r::error::success);
+    std::size_t count{};
+    std::latch registered{1};
+    auto pending=std::async(std::launch::async,[&]
+    {
+        bool first=true;
+        return registry.guest_wait("wait",set,50,1,count,[&]
+        {
+            if(first){registered.count_down();first=false;}
+            return false;
+        });
+    });
+    registered.wait();
+    r::nanoseconds due{};
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==50);
+    assert(registry.advance_simulation(51,1)==r::error::again);
+    assert(registry.advance_simulation(49,1)==r::error::success);
+    assert(pending.wait_for(20ms)==std::future_status::timeout); // host time does not expire 50 logical ns
+    assert(registry.advance_simulation(50,1)==r::error::success);
+    assert(pending.wait_for(2s)==std::future_status::ready&&pending.get()==r::error::timeout);
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+
+    // Wake while registration is in progress. Readiness wins at the deadline.
+    assert(registry.guest_wait("wait",set,1,1,count,[&]
+    {
+        assert(registry.advance_simulation(51,1,std::array{r::simulation_guard{"signal",guard}})==r::error::success);
+        return false;
+    })==r::error::success&&count==1);
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+    assert(registry.guest_wait("wait",set,10,1,count,[]{return true;})==r::error::cancelled);
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+    assert(registry.guest_wait("wait",set,10,1,count,[&]
+    {
+        assert(registry.reset_simulation(INT64_MAX,1)==r::error::success);
+        return false;
+    })==r::error::cancelled);
+    assert(registry.guest_wait("wait",set,1,1,count,{})==r::error::invalid);
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+    assert(registry.guest_wait("wait",set,UINT64_MAX,1,count,[&]{registry.retire();return false;})==r::error::cancelled);
+}
+
 int main()
 {
+    simulation_deadlines();simulation_waits();
     initial_contract();transactional_delivery();observation_and_capacity();
     unstarted_and_signed_time();callback_reentrancy_and_retirement();concurrent_wait_and_consume();
     empty_poll_observes_subsequent_readiness();

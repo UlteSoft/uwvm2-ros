@@ -14,7 +14,7 @@ Regenerate with `tools/documentation/generate_cli_reference.py --vm
 An existing exact help capture can instead be supplied with `--help-file`.
 The generator does not run a Guest or confer any permissions.
 
-This catalog lists **247 primary commands**.
+This catalog lists **250 primary commands**.
 
 ## `--debug-dump-force`
 
@@ -1479,6 +1479,14 @@ Bind a WASI Preview 1 UDP socket for one named group.
 ```
 
 Connect a WASI Preview 1 UDP socket for one named group.
+
+## `--wasip1-simulation-clock-fd`
+
+```text
+[--wasip1-simulation-clock-fd] <host-fd:i32>
+```
+
+Use one inherited Unix sequenced-packet socket for simulation time across this process. Grants no interfaces or clock rights.
 
 ## `--wasip1-single-add-or-replace-environment`
 

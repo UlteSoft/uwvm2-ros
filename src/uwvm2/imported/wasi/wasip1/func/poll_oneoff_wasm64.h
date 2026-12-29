@@ -448,6 +448,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::imported::wasi::wasip1::func
             }
             else if(sub.u.tag == event::eventtype_fd_read || sub.u.tag == event::eventtype_fd_write)
             {
+                if(simulation::active()) { return error::enotsup; }
                 auto const fd{static_cast<::uwvm2::imported::wasi::wasip1::abi::wasi_posix_fd_t>(sub.u.u.fd_readwrite.file_descriptor)};
                 if(fd < 0) { return error::ebadf; }
                 if(fd < 3 && (!env.grants_stdio(static_cast<unsigned>(fd)) ||
@@ -510,7 +511,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::imported::wasi::wasip1::func
                 if(timeout > UINT64_MAX - increment) { return error::eoverflow; }
                 timeout += increment;
             }
-            if(env.limits.max_poll_wait_ns != ::uwvm2::imported::wasi::wasip1::environment::unlimited)
+            if(!simulation::active() && env.limits.max_poll_wait_ns != ::uwvm2::imported::wasi::wasip1::environment::unlimited)
             {
                 auto remaining{timeout};
                 if(static_cast<unsigned>(clock.flags) != 0u)
@@ -541,6 +542,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::imported::wasi::wasip1::func
         ::uwvm2::imported::wasi::wasip1::environment::budget_reservation reservation{
             ::uwvm2::imported::wasi::wasip1::environment::budget_kind::poll, env.limits, 0u};
         if(!reservation) { return reservation.template error<::uwvm2::imported::wasi::wasip1::abi::errno_t>(); }
+        if(simulation::active()) { return simulation::poll(subscriptions, env.limits.max_poll_wait_ns, memory, out, nevents); }
 #endif
 
         if(

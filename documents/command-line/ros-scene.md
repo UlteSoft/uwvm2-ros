@@ -138,6 +138,88 @@ mandatory limits, directional grants, recovery and platform boundaries. Their
 also define the obligations for additional adapters. Only registered options
 should be advertised by an IDE.
 
+## Simulation clocks, timers and waits
+
+Use the `simulation` binding for a Linux controller whose time is owned by
+the simulation coordinator. The coordinator supplies a connected Unix
+`SOCK_SEQPACKET` descriptor, following the [simulation clock protocol](wasi.md).
+Expose the imports that the controller actually uses. For example, a controller
+can read time, arm one periodic timer and wait for its expiry with these flags.
+
+```sh
+uwvm2-ros --wasm-set-main-module-name main \
+  --wasip1-simulation-clock-fd 3 \
+  --ros-scene-create robot --ros-scene-bind robot main \
+  --ros-scene-interface robot capability.open allow \
+  --ros-scene-interface robot clock.create allow \
+  --ros-scene-interface robot clock.read allow \
+  --ros-scene-interface robot timer.create allow \
+  --ros-scene-interface robot timer.reset allow \
+  --ros-scene-interface robot timer.take allow \
+  --ros-scene-interface robot timer.cancel allow \
+  --ros-scene-interface robot wait.create allow \
+  --ros-scene-interface robot wait.add allow \
+  --ros-scene-interface robot wait.poll allow \
+  --ros-scene-grant robot time clock.ros time simulation clock.create,clock.read \
+  --ros-scene-grant robot tick timer tick simulation timer.create,timer.reset,timer.take,timer.cancel,resource.observe \
+  --ros-scene-grant robot wait wait wait simulation wait.create,wait.add,wait.poll \
+  --ros-scene-limit robot time max-resources 1 \
+  --ros-scene-limit robot tick max-resources 1 \
+  --ros-scene-limit robot wait max-resources 1 \
+  --ros-scene-limit robot wait max-wait-members 1 \
+  --ros-scene-limit robot wait max-wait-ns 1000000000 \
+  --run controller.wasm
+```
+
+Every clock, timer and wait grant in this environment must use `simulation`.
+Deployment refuses `clock.update`, mixed local time, device, control and
+driver grants, or an unavailable time source. WASIp1 calls need their own
+permissions. The `local` binding retains its normal clock and coalescing rules.
+
+The [scheduling records](../../src/uwvm2/imported/ros/runtime/contract.h) keep
+their existing layout. Create a ROS clock with kind 2. `clock.read` returns
+the committed nanoseconds, epoch 1, started 1 and kind 2, including at time
+zero. Granted steady and system clocks report the same episode-relative time
+with their original kind. Quotas and host cancellation still use host time.
+
+For example, at 100 ns set an absolute due time of 110 ns and a period of 10 ns.
+Attach the timer to a wait set with expiry mask 4 and call `wait.poll` with a
+duration of 100 ns. The VM yields until 110 ns. The coordinator must commit
+and reply at exactly that instant. `timer.take` returns
+`[110, 110, 1, 1]`. The following wait targets 120 ns. Period zero disarms on
+the first successful take. A zero-duration poll only scans local readiness.
+A positive wait checks readiness before timeout, even at the same instant.
+
+Use one executor and one timeline per controller process. The synchronous
+transport cannot wake a wait on a local guard. An infinite wait needs an armed
+timer and explicit policy. Drain or cancel every due timer before letting the
+coordinator advance, including through WASIp1 sleep or another observation.
+A pending boundary blocks a later clock update with `again`. An early, late
+or failed wait reply returns `io`. Close the transport to interrupt a blocked
+controller. Start a fresh process and socket for a new episode.
+
+### Embedded coordinators
+
+A host driving a [broker](../../src/uwvm2/imported/ros/scene/broker.h)
+directly can call `broker.runtime.enable_simulation(initial_ns)` before
+creating resources. Each registry is an independent timeline. Use
+`simulation_now(sample)` to read the current epoch and
+`next_simulation_deadline(due)` to inspect the earliest armed timer or
+registered finite wait. An empty queue returns `again`. The host selects
+the minimum of this deadline and its own pending events.
+
+After staging observations, call `advance_simulation(now, epoch, signals)`.
+The optional guard list contains exact grant aliases and strictly increasing
+guard IDs. A single commit publishes time and wakes all signaled observers.
+The registry rechecks deadlines, ownership and epoch under the same lock.
+Withhold commits to pause. `reset_simulation(initial_ns, epoch)` increases
+the epoch, disarms timers, clears pending guard triggers and cancels active
+guest waits. It retains grants and handles. Retire the environment and reload
+guest and sensor state for a complete controller restart.
+
+Run `python3 test/0084.ros-runtime/run_simulation_clock.py --runtime /path/to/uwvm2-ros`
+with `wat2wasm` installed for a guest timing test at two host speeds.
+
 ## Module observation and registered messages
 
 Both bound queries support independent `allow`, `deny` and `hidden` rules.

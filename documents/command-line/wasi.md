@@ -114,6 +114,65 @@ grant host thread creation. Old WASIp1 spellings are rejected.
 `stdio-full-rights` is rejected in this product. It remains an upstream
 ordinary uwvm input only when the ROS product policy is absent.
 
+### Simulator-owned time on Linux
+
+An isolated launcher can pass `--wasip1-simulation-clock-fd 3` with an
+inherited, dedicated, connected `AF_UNIX SOCK_SEQPACKET` endpoint. The other
+endpoint belongs to the simulation coordinator. Use one process per episode
+and one control executor. The flag selects the time source for every enabled
+WASI module in that process. The descriptor must be at least 3, distinct from
+standard streams, and is never placed in the guest descriptor table. Keep
+both endpoints private to the launcher and VM. Without this flag WASI keeps
+its ordinary native clock and poll backends.
+
+A launcher that arranged fd 3 can use these arguments for a memory32 guest
+that imports only monotonic reads and timers.
+
+```sh
+uwvm2-ros --wasm-set-main-module-name main \
+  --wasip1-simulation-clock-fd 3 \
+  --wasip1-single-create main --wasip1-single-enable main \
+  --wasip1-single-interface main clock_time_get allow \
+  --wasip1-single-interface main poll_oneoff allow \
+  --wasip1-single-grant main monotonic-clock \
+  --wasip1-single-grant main monotonic-timer \
+  --wasip1-single-limit main poll-subscriptions 32 \
+  --wasip1-single-limit main poll-wait-ns 1000000000 \
+  --run controller.wasm
+```
+
+The flag confers no interface or operation permissions. Use the corresponding
+`_wasm64` import names for memory64 pointers. Granted realtime and monotonic
+clocks report the same episode-relative nanoseconds, including zero. Realtime
+has no Unix epoch offset. `clock_res_get` returns the configured granularity
+(default 1 ns) with its own resolution grant. Reads round down. Timer delays
+and absolute targets round up. CPU clock queries and polls containing any file
+descriptor return `ENOTSUP` when routed to this provider. Existing memory,
+grant and quota checks apply. Virtual time does not control host supervision,
+quota windows, stdio, networking, native code or Wasm atomic waits. Run the VM
+under independent host supervision to bound blocked and CPU-bound controllers.
+
+Each transaction uses one packet in each direction. Every word is an unsigned
+64-bit little-endian integer. Times must lie in `0..INT64_MAX`.
+
+| VM request | Coordinator response |
+| --- | --- |
+| `[0, 0]` | `[now_ns]` from the latest committed state. |
+| `[1, absolute_deadline_ns]` | `[now_ns]` once committed time reaches the deadline. |
+
+All subscriptions share a single time sample. The VM submits only the earliest
+future deadline and returns all due events in subscription order. A zero delay
+or already due target needs only the initial read. While paused, the coordinator
+withholds the wait reply. It must still service reads during controller I/O.
+The VM serializes requests across WASI and ROSv2 simulation bindings.
+Closing the socket interrupts a wait. A malformed, regressing or early reply
+or a disconnect fails the operation with `EIO` and leaves the transport failed
+for the episode. Host cancellation can return `ECANCELED`. Restart both ends
+for a reset. Guest calls cannot set time or select a replacement endpoint.
+
+Run `python3 test/0083.ros-product-policy/run_simulation_clock.py --runtime /path/to/uwvm2-ros`
+with `wat2wasm` installed to test both pointer widths.
+
 ### Standard stream slots and bounded providers
 
 Slots 0/1/2 are permanently reserved for stdin/stdout/stderr, including in a
@@ -232,10 +291,10 @@ The ordinary `uwvm2` product keeps its existing policy and fault behavior.
 An explicit clock granularity rounds clock values and resolution independently
 per clock ID, even when guest precision is zero. This limits the interface, not
 all timing side channels. `poll-subscriptions`, `poll-wait-ns` and
-`args-env-bytes` are optional explicit limits. Absolute and CPU-clock timers
-remain unsupported by the current product poll adapter; no default one-second
-poll timeout remains. These scalar bounds reject requests or report a poll
-deadline; they do not use operation-quota wait actions.
+`args-env-bytes` are optional explicit limits. The simulation provider supports
+absolute and relative realtime and monotonic timers. CPU-clock timers are
+unsupported. The default poll wait is unlimited. These scalar bounds reject
+requests or report a poll deadline independently of operation-quota wait actions.
 
 Directory preopens are explicit objects with initially zero operation masks.
 `filesystem.base-rights` and `filesystem.inheriting-rights` configure their

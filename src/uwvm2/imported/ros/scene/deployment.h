@@ -220,6 +220,7 @@ namespace uwvm2::imported::ros::scene
         call_audit::journal result_audit;
         bool frozen{},retired{},providers_ready{},virtual_replay_only{};
         bool const declarations_only{};
+        simulation_source clock_transport{};
         std::optional<module_buffer_audit::limits> payload_journal;
         inline static std::atomic<std::uint64_t> next_environment{1};
         static std::uint64_t environment_identity() noexcept
@@ -301,6 +302,8 @@ namespace uwvm2::imported::ros::scene
             if(value.kind==purpose::module_inspection)return value.binding=="metadata"&&!value.limits.calls&&!value.limits.bytes;
             if(value.kind==purpose::vm_inspection)return value.binding=="metadata"&&value.resource=="runtime"&&!value.limits.calls&&!value.limits.bytes;
             if(value.kind==purpose::module_call)return value.binding=="registered-message";
+            if(value.kind>=purpose::steady_clock&&value.kind<=purpose::wait&&value.binding=="simulation")
+                return !value.actions.contains("clock.update");
             if(value.kind<=purpose::wait)return value.binding=="local";
             if(value.kind==purpose::lifecycle&&value.binding=="local-lifecycle")
             {for(auto const& action:value.actions)if(action!="capability.revoke"&&(action!="resource.close"&&!action.starts_with("lifecycle.")))return false;return true;}
@@ -321,7 +324,7 @@ namespace uwvm2::imported::ros::scene
 #endif
             return false;
         }
-        static error configure(environment const& entry,std::shared_ptr<broker>& next)
+        error configure(environment const& entry,std::shared_ptr<broker>& next) const
         {
             auto children=entry.platform_children;
             if(auto status=children.seal();status!=error::success)return status;
@@ -343,6 +346,18 @@ namespace uwvm2::imported::ros::scene
                     entry.kuka_selected_profile?entry.kuka_selected_profile:platform_extensions::kuka_default,
                     entry.remaining_selected_profile);status!=error::success)return status;
             next=::uwvm2::utils::container::make_shared<broker>();
+            if(std::any_of(entry.grants.begin(),entry.grants.end(),[](auto const& item){return item.second.binding=="simulation";}))
+            {
+                // One simulation domain per environment. Never silently mix
+                // local time, native actuators or their driver transports.
+                for(auto const& [alias,cap]:entry.grants)
+                {
+                    if(cap.kind>=purpose::steady_clock&&cap.kind<=purpose::wait&&cap.binding!="simulation")return error::conflict;
+                    if(cap.kind==purpose::device||cap.kind==purpose::control||cap.kind==purpose::driver)return error::denied;
+                }
+                if(!declarations_only)
+                    if(auto result=next->bind_simulation_source(clock_transport);result!=error::success)return result;
+            }
             for(auto const& [action,state]:entry.interfaces)
                 if(auto result=next->permissions.expose(action,state);result!=error::success)return result;
             for(auto const& [alias,cap]:entry.grants)
@@ -907,6 +922,11 @@ namespace uwvm2::imported::ros::scene
         }
     public:
         deployment()=default;
+        /** @brief Supply an optional process-owned simulation provider to explicit bindings only.
+         * @details No native I/O or permissions are created by construction.
+         * Without a provider, simulation grants fail activation.
+         */
+        explicit deployment(simulation_source source):clock_transport{source}{}
         enum class mode { offline_review };
         explicit deployment(mode):declarations_only{true}{}
         /** @brief Configure only the declaration during review, leaving the supplied descriptor untouched. */

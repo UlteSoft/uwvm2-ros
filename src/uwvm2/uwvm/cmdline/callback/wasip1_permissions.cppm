@@ -1,6 +1,9 @@
 // WASI explicit authority partition. SPDX-License-Identifier: Apache-2.0
 module;
 #include <memory>
+#if defined(UWVM_ROS_ZERO_HOST_DEFAULTS) && defined(__linux__)
+# include <uwvm2/imported/wasi/wasip1/simulation_clock.h>
+#endif
 #include <uwvm2/utils/macro/push_macros.h>
 #ifndef UWVM_DISABLE_LOCAL_IMPORTED_WASIP1
 # include <uwvm2/imported/wasi/wasip1/feature/feature_push_macro.h>

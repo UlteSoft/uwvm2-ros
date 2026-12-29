@@ -8,6 +8,10 @@
 # endif
 # include <uwvm2/uwvm/cmdline/params/impl.h>
 # include <uwvm2/uwvm/imported/wasi/wasip1/storage/impl.h>
+# if defined(UWVM_ROS_ZERO_HOST_DEFAULTS) && defined(__linux__)
+#  include <uwvm2/imported/wasi/wasip1/simulation_clock.h>
+#  include <uwvm2/imported/wasi/wasip1/environment/resource_limits.h>
+# endif
 # include "wasip1_single_common.h"
 # include "wasip1_group_common.h"
 #endif
@@ -18,6 +22,33 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::cmdline::params::details
 {
 #ifndef UWVM_DISABLE_LOCAL_IMPORTED_WASIP1
 # if defined(UWVM_IMPORT_WASI_WASIP1)
+#  if defined(UWVM_ROS_ZERO_HOST_DEFAULTS) && defined(__linux__)
+#   if defined(UWVM_MODULE)
+    extern "C++"
+#   else
+    inline constexpr
+#   endif
+    ::uwvm2::utils::cmdline::parameter_return_type wasip1_simulation_clock_fd_callback(
+        ::uwvm2::utils::cmdline::parameter_parsing_results*,
+        ::uwvm2::utils::cmdline::parameter_parsing_results* current,
+        ::uwvm2::utils::cmdline::parameter_parsing_results* end) noexcept
+    {
+        using token = ::uwvm2::utils::cmdline::parameter_parsing_results_type;
+        ::std::size_t fd{};
+        if(current + 1u == end || current[1].type != token::arg ||
+           !wasip1_module_details::parse_size_t(current[1].str, fd) || fd > INT32_MAX ||
+           !::uwvm2::imported::wasi::wasip1::simulation_clock::install(static_cast<int>(fd), [](int descriptor) noexcept {
+               namespace env = ::uwvm2::imported::wasi::wasip1::environment;
+               return env::wait_for_native_io(descriptor, POLLIN) == env::quota_call_result::completed;
+           }))
+        {
+            return wasip1_module_details::print_usage_error(wasip1_simulation_clock_fd,
+                u8"Expected a single dedicated, connected AF_UNIX SOCK_SEQPACKET descriptor >= 3.");
+        }
+        current[1].type = token::occupied_arg;
+        return ::uwvm2::utils::cmdline::parameter_return_type::def;
+    }
+#  endif
 #  if defined(UWVM_MODULE)
     extern "C++"
 #  else
