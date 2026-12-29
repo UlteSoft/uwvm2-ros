@@ -421,21 +421,16 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
             }
             for(auto const& [name, limits] : files::configured_module_memory_limit)
             {
-                auto const* file{find_silent(name)};
-                if(file == nullptr)
-                {
-                    ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
-                        u8"uwvm: [error] Memory limit override targets an unknown or non-runtime module: ", name);
-                    return false;
-                }
-                if(file->binfmt_ver != 1u) { return false; }
+                auto const* file{find(name)};
+                if(file == nullptr || file->binfmt_ver != 1u) { return false; }
                 auto const count{local_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features).size()};
                 auto valid_indices = [&](auto const& settings) noexcept
                 {
                     for(auto const& entry : settings)
                     {
                         if(entry.first < count) { continue; }
-                        report_bad_local_memory(name, entry.first, count, 0uz, {});
+                        ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                            u8"uwvm: [error] Unknown local memory definition: ", name, u8" [", entry.first, u8"]");
                         return false;
                     }
                     return true;

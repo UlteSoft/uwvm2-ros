@@ -23,8 +23,8 @@ class OperationDesign(unittest.TestCase):
 
     def test_complete_inventory_does_not_claim_execution(self):
         report = check.audit(*self.inputs)
-        self.assertEqual((report['operations'], report['domains'], report['typed_profile_fields']), (162, 26, 62))
-        self.assertEqual((report['registered'], report['planned']), (162, 0))
+        self.assertEqual((report['operations'], report['domains'], report['typed_profile_fields']), (164, 26, 50))
+        self.assertEqual((report['registered'], report['planned']), (164, 0))
         self.assertTrue(report['design_inventory_complete'])
         self.assertTrue(report['registered_interfaces_complete'])
         for field in ['providers_complete', 'native_equivalence_proven', 'package_portability_proven', 'industrial_assurance_proven']:
@@ -59,8 +59,8 @@ class OperationDesign(unittest.TestCase):
     def test_profile_shapes_are_closed_and_bounded(self):
         self.reject(lambda c, d, r: r['families']['device']['profile_field_types'].pop('receiver_fencing'))
         self.reject(lambda c, d, r: r['families']['device']['profile_field_types'].update(protocol='arbitrary_native_pointer'))
-        self.reject(lambda c, d, r: r['families']['component']['capacity_fields'].remove('stop_slots'))
-        self.reject(lambda c, d, r: r['families']['component']['capacity_fields'].append('processes'))
+        self.reject(lambda c, d, r: r['families']['bridge']['capacity_fields'].remove('stop_slots'))
+        self.reject(lambda c, d, r: r['families']['bridge']['capacity_fields'].append('bridges'))
         self.reject(lambda c, d, r: r['deployment_types']['u32'].update(rule=''))
         self.reject(lambda c, d, r: r['deployment_types']['profile_ref']['fields'].append(['identity', 'nonempty_utf8']))
         self.reject(lambda c, d, r: r['deployment_types']['profile_ref']['fields'].append(['recursive', 'profile_ref']))
@@ -80,8 +80,9 @@ class OperationDesign(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    if Path('/proc/self/cgroup').read_text().strip() != '0::/' + str(check.GROUP.relative_to('/sys/fs/cgroup')):
+    group = check.active_64gib_cgroup()
+    if Path('/proc/self/cgroup').read_text().strip() != '0::/' + str(group.relative_to('/sys/fs/cgroup')):
         raise SystemExit('must use existing 64 GiB cgroup')
-    if (check.GROUP/'memory.max').read_text().strip() != '68719476736' or (check.GROUP/'memory.swap.max').read_text().strip() != '0':
+    if (group/'memory.max').read_text().strip() != '68719476736' or (group/'memory.swap.max').read_text().strip() != '0':
         raise SystemExit('test gate changed')
     unittest.main()

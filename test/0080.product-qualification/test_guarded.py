@@ -19,15 +19,27 @@ class GuardedContracts(unittest.TestCase):
         self.marker = self.root / "actor-ran"
         self.report = self.root / "resources.json"
 
-    def invoke(self, admission):
+    def invoke(self, admission, *options):
         return subprocess.run([sys.executable, "-B", str(SCRIPT), "--source", str(self.root),
-            "--admission", str(admission), "--out", str(self.report), "--", sys.executable, "-B", "-c",
+            "--admission", str(admission), *options, "--out", str(self.report), "--", sys.executable, "-B", "-c",
             "from pathlib import Path; Path(" + repr(str(self.marker)) + ").write_text('ran')"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
 
     def test_missing_admission_is_retained_and_starts_no_actor(self):
         self.assertEqual(self.invoke(self.root / "missing.json").returncode, 77)
         self.assertEqual(json.loads(self.report.read_text())["status"], "BLOCKED")
+        self.assertFalse(self.marker.exists())
+
+    def test_wrong_label_blocks_before_lease_or_toolchain_access(self):
+        admission = self.root / "admission.json"
+        config = json.loads(SCRIPT.with_name("runner-admission.example.json").read_text())
+        config["machine"] = "aarch64"
+        admission.write_text(json.dumps(config))
+        result = self.invoke(admission, "--expected-machine", "x86_64")
+        self.assertEqual(result.returncode, 77)
+        report = json.loads(self.report.read_text())
+        self.assertEqual(report["status"], "BLOCKED")
+        self.assertIn("requested architecture", report["reason"])
         self.assertFalse(self.marker.exists())
 
     def test_changed_provisioning_is_retained_and_starts_no_actor(self):

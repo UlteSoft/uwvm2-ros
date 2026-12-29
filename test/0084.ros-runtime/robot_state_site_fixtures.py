@@ -73,4 +73,3 @@ if __name__ == "__main__":
         parser.add_argument("--" + key, required=True, type=Path)
     verify_gate()
     build(**vars(parser.parse_args()))
-

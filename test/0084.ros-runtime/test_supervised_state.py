@@ -150,4 +150,3 @@ class SupervisedEvidence(unittest.TestCase):
 if __name__ == "__main__":
     verify_gate()
     unittest.main()
-

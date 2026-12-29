@@ -345,4 +345,3 @@ if __name__ == "__main__":
         parser.error("provide both --driver and --stream for the Digit observer")
     for row in audit(**vars(args)):
         print(json.dumps(row))
-

@@ -48,6 +48,9 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::cmdline
     {
         inline constexpr ::uwvm2::utils::cmdline::parameter const* parameter_unsort[]{
             // global
+            ::std::addressof(::uwvm2::uwvm::cmdline::params::guest_execution_fd),
+            ::std::addressof(::uwvm2::uwvm::cmdline::params::guest_execution_schema),
+            ::std::addressof(::uwvm2::uwvm::cmdline::params::guest_execution_template),
             ::std::addressof(::uwvm2::uwvm::cmdline::params::diagnostic_control_fd),
             ::std::addressof(::uwvm2::uwvm::cmdline::params::update_control_fd),
             ::std::addressof(::uwvm2::uwvm::cmdline::params::update_public_key),
@@ -175,8 +178,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::cmdline
             ::std::addressof(::uwvm2::uwvm::cmdline::params::ros_scene_communication_binding),
             ::std::addressof(::uwvm2::uwvm::cmdline::params::ros_scene_event_stream),
             ::std::addressof(::uwvm2::uwvm::cmdline::params::ros_scene_communication_pair),
+            ::std::addressof(::uwvm2::uwvm::cmdline::params::ros_scene_communication_isolated),
             ::std::addressof(::uwvm2::uwvm::cmdline::params::ros_scene_communication_worker_limit),
             ::std::addressof(::uwvm2::uwvm::cmdline::params::ros_scene_communication_channel),
+            ::std::addressof(::uwvm2::uwvm::cmdline::params::ros_scene_communication_time_namespace),
+            ::std::addressof(::uwvm2::uwvm::cmdline::params::ros_scene_communication_audit),
 #endif
 
             // wasm

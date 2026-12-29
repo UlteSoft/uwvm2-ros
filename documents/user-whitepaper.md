@@ -433,7 +433,7 @@ outstanding execution, lifecycle and performance evidence.
 
 ### WasmMTE launch policy
 
-Use `--wasm-policy-global parser.memtag off` to reject the extension in parsing. `--wasm-policy-single MODULE runtime.memtag unchecked` skips ordinary comparisons by that module. `--wasm-policy-global runtime.memtag no` disables runtime tag storage and operations. `runtime.memtag-backend` on the owner and the per-memory override select the backend. Process-wide `--runtime-memtag-mode sync|async` selects delivery. Defaults are checked execution, automatic backend selection, synchronous delivery and crash. A required hardware owner needs a supported checked mapping.
+Use `--wasm-policy-global parser.memtag off` to reject the extension in parsing. `--wasm-policy-single MODULE runtime.memtag unchecked` skips ordinary comparisons by that module. `--wasm-policy-memory MODULE INDEX runtime.memtag no` disables tag storage and operations for one local definition. The initializer rejects a conflict between that storage policy and an explicit access policy on the same owner. `runtime.memtag-backend` on the owner and the per-memory override select the backend. Process-wide `--runtime-memtag-mode sync|async` selects delivery. Defaults enable storage and implicit checked access, with automatic backend selection, synchronous delivery and crash. A required hardware owner needs a supported checked mapping.
 
 The action is `--runtime-memtag-action crash`, or explicitly
 `--runtime-memtag-action silent-log out`, `silent-log err`, or

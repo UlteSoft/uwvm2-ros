@@ -46,17 +46,18 @@ the encoded page limits. The MTE flag `0x20` requests tag storage. Custom page
 sizes use flag `0x08` and append a u32 LEB page-size exponent after the limits.
 [Address masking and linear memory reservations](adm-memory-reservation.md)
 
-`runtime.memtag checked` is the default. `runtime.memtag unchecked` skips ordinary
-access comparisons in the accessing module and retains explicit tag operations
-and global tagging. Both modes can share a software tag owner. With
-`runtime.memtag no`, a declared MTE memory has no shadow or allocation tags.
+`runtime.memtag checked` and `runtime.memtag unchecked` select the accessing
+module's comparison policy. Both modes can share a software tag owner and
+retain explicit tag operations and global tagging. An owner configured with
+`runtime.memtag no` has no shadow or allocation tags.
 Status, tag width and extraction return zero. The start bit query returns the
 address width. Tag-only pointer operations return the input pointer.
 Subtraction uses ADM offsets, and zeroing operations
 perform a bounded data fill. All modes retain the declared ADM domain.
-`no` is a process-wide choice. The command line rejects it alongside any
-explicit group or single-module tag mode. Each imported memory keeps the
-mode of its final owner after alias resolution.
+Each module inherits the global mode and can override it through its group or
+single-module settings. A per-memory override takes precedence. The initializer
+resolves aliases and requires every reference to a disabled owner to select
+`no`. The default mode is `checked`.
 [Module policy keys and precedence](../command-line/wasm-module-policy.md)
 
 ## Fault timing and reporting
@@ -738,7 +739,8 @@ cannot substitute for native measurements of this implementation.
 | --- | --- | --- |
 | `--wasm-policy-global parser.adm off` | Reject ADM memory declarations. | Extension accepted |
 | `--wasm-policy-global parser.memtag off` | Reject WasmMTE declarations, instructions and global metadata. | Extension accepted |
-| `--wasm-policy-global runtime.memtag checked\|unchecked\|no` | Check and maintain tags, skip local comparisons, or disable tags entirely. | `checked` |
+| `--wasm-policy-global runtime.memtag checked\|unchecked\|no` | Default WasmMTE mode for modules. Group or single-module settings can override it. | `checked` |
+| `--wasm-policy-memory MODULE INDEX runtime.memtag checked\|unchecked\|no` | Override the mode of one imported or locally defined WasmMTE memory. | Inherited |
 | `--runtime-memtag-mode` | `sync`, `async` | `sync` |
 | `--runtime-memtag-action` | `crash`, or `silent-log` with mandatory `out`, `err`, or `path <PATH>` | `crash` |
 | `--wasm-policy-global runtime.memtag-backend` | `auto`, `software`, `arm-mte`, `x86-mtt` | `auto` |
