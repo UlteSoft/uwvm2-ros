@@ -1,0 +1,18 @@
+{
+ "recovered": [
+  [
+   "limits-0-0-0.wasm",
+   "int"
+  ],
+  [
+   "limits-0-0-8.wasm",
+   "int"
+  ],
+  [
+   "limits-0-0-16.wasm",
+   "int"
+  ]
+ ],
+ "reference": "a6c9b9d8109a2408cde95baecceb377d07b89ef7fb6eb0abd41348de062980e6",
+ "unchanged": []
+}

@@ -1,0 +1,1270 @@
+{
+  "scope": "local read-only guest tests",
+  "production_qualified": false,
+  "baseline": {
+    "x86_64": {
+      "first_boot": 220,
+      "expired_on_restart": false,
+      "deployment_ms": {
+        "min": 785,
+        "median": 1038.5,
+        "p95": 6225,
+        "max": 26322
+      }
+    },
+    "i686": {
+      "first_boot": 174,
+      "expired_on_restart": false,
+      "deployment_ms": {
+        "min": 1202,
+        "median": 1484.0,
+        "p95": 7183,
+        "max": 35487
+      }
+    },
+    "aarch64": {
+      "first_boot": 54,
+      "expired_on_restart": true,
+      "deployment_ms": {
+        "min": 10543,
+        "median": 14030.0,
+        "p95": 35034,
+        "max": 50135
+      }
+    },
+    "armhf": {
+      "first_boot": 36,
+      "expired_on_restart": true,
+      "deployment_ms": {
+        "min": 14634,
+        "median": 19652.0,
+        "p95": 44722,
+        "max": 47310
+      }
+    },
+    "arm": {
+      "first_boot": 33,
+      "expired_on_restart": true,
+      "deployment_ms": {
+        "min": 15193,
+        "median": 22284,
+        "p95": 45605,
+        "max": 81968
+      }
+    }
+  },
+  "runs": {
+    "commissioned": {
+      "x86_64": {
+        "accepted": 22,
+        "first_boot": 20,
+        "releases": [
+          18,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 22,
+          "min": 1017,
+          "median": 1230.5,
+          "p95": 5984,
+          "max": 6141
+        },
+        "rss_kib": {
+          "min": 27812,
+          "median": 27824.0,
+          "p95": 27860,
+          "max": 27876,
+          "count": 22
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 22
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5175.5,
+          "p95": 5177,
+          "max": 5454,
+          "count": 22
+        }
+      },
+      "i686": {
+        "accepted": 9,
+        "first_boot": 7,
+        "releases": [
+          5,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 9,
+          "min": 1567,
+          "median": 2032,
+          "p95": 8416,
+          "max": 8416
+        },
+        "rss_kib": {
+          "min": 16964,
+          "median": 17028,
+          "p95": 17124,
+          "max": 17124,
+          "count": 9
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6,
+          "p95": 7,
+          "max": 7,
+          "count": 9
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5171,
+          "p95": 5451,
+          "max": 5451,
+          "count": 9
+        }
+      },
+      "aarch64": {
+        "accepted": 6,
+        "first_boot": 4,
+        "releases": [
+          2,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 6,
+          "min": 26897,
+          "median": 32030.0,
+          "p95": 37394,
+          "max": 37394
+        },
+        "rss_kib": {
+          "min": 26072,
+          "median": 26072.0,
+          "p95": 26136,
+          "max": 26136,
+          "count": 6
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 6
+        },
+        "journal_bytes": {
+          "min": 1994,
+          "median": 5172.0,
+          "p95": 5451,
+          "max": 5451,
+          "count": 6
+        }
+      },
+      "armhf": {
+        "accepted": 5,
+        "first_boot": 3,
+        "releases": [
+          1,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 5,
+          "min": 39198,
+          "median": 44407,
+          "p95": 52627,
+          "max": 52627
+        },
+        "rss_kib": {
+          "min": 14624,
+          "median": 14628,
+          "p95": 14696,
+          "max": 14696,
+          "count": 5
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6,
+          "p95": 7,
+          "max": 7,
+          "count": 5
+        },
+        "journal_bytes": {
+          "min": 2026,
+          "median": 5172,
+          "p95": 5451,
+          "max": 5451,
+          "count": 5
+        }
+      },
+      "arm": {
+        "accepted": 6,
+        "first_boot": 4,
+        "releases": [
+          2,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 6,
+          "min": 34775,
+          "median": 46770.5,
+          "p95": 69609,
+          "max": 69609
+        },
+        "rss_kib": {
+          "min": 17808,
+          "median": 17884.0,
+          "p95": 17884,
+          "max": 17884,
+          "count": 6
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 6
+        },
+        "journal_bytes": {
+          "min": 1994,
+          "median": 5172.0,
+          "p95": 5451,
+          "max": 5451,
+          "count": 6
+        }
+      }
+    },
+    "services": {
+      "x86_64": {
+        "accepted": 10,
+        "first_boot": 8,
+        "releases": [
+          6,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 10,
+          "min": 1082,
+          "median": 4624.0,
+          "p95": 18991,
+          "max": 18991
+        },
+        "rss_kib": {
+          "min": 27732,
+          "median": 27812.0,
+          "p95": 27888,
+          "max": 27888,
+          "count": 10
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 10
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5171.0,
+          "p95": 5452,
+          "max": 5452,
+          "count": 10
+        }
+      },
+      "i686": {
+        "accepted": 31,
+        "first_boot": 29,
+        "releases": [
+          27,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 31,
+          "min": 1536,
+          "median": 3010,
+          "p95": 9286,
+          "max": 12893
+        },
+        "rss_kib": {
+          "min": 16908,
+          "median": 16996,
+          "p95": 16996,
+          "max": 17000,
+          "count": 31
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6,
+          "p95": 7,
+          "max": 7,
+          "count": 31
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5177,
+          "p95": 5177,
+          "max": 5454,
+          "count": 31
+        }
+      },
+      "aarch64": {
+        "accepted": 7,
+        "first_boot": 5,
+        "releases": [
+          3,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 7,
+          "min": 21820,
+          "median": 33796,
+          "p95": 88142,
+          "max": 88142
+        },
+        "rss_kib": {
+          "min": 26068,
+          "median": 26068,
+          "p95": 26148,
+          "max": 26148,
+          "count": 7
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6,
+          "p95": 6,
+          "max": 6,
+          "count": 7
+        },
+        "journal_bytes": {
+          "min": 1994,
+          "median": 5172,
+          "p95": 5451,
+          "max": 5451,
+          "count": 7
+        }
+      },
+      "armhf": {
+        "accepted": 6,
+        "first_boot": 4,
+        "releases": [
+          2,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 6,
+          "min": 42898,
+          "median": 50288.0,
+          "p95": 69364,
+          "max": 69364
+        },
+        "rss_kib": {
+          "min": 14824,
+          "median": 14824.0,
+          "p95": 14888,
+          "max": 14888,
+          "count": 6
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 6
+        },
+        "journal_bytes": {
+          "min": 1994,
+          "median": 5172.0,
+          "p95": 5451,
+          "max": 5451,
+          "count": 6
+        }
+      },
+      "arm": {
+        "accepted": 8,
+        "first_boot": 6,
+        "releases": [
+          4,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 8,
+          "min": 31970,
+          "median": 45344.0,
+          "p95": 65156,
+          "max": 65156
+        },
+        "rss_kib": {
+          "min": 18028,
+          "median": 18028.0,
+          "p95": 18064,
+          "max": 18064,
+          "count": 8
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 8
+        },
+        "journal_bytes": {
+          "min": 1994,
+          "median": 5172.0,
+          "p95": 5451,
+          "max": 5451,
+          "count": 8
+        },
+        "post_readback_failed": true
+      }
+    },
+    "qualified": {
+      "x86_64": {
+        "accepted": 234,
+        "first_boot": 232,
+        "releases": [
+          96,
+          138
+        ],
+        "span_ns": 3615433738470,
+        "deployment_ms": {
+          "count": 234,
+          "min": 472,
+          "median": 511.5,
+          "p95": 680,
+          "max": 3014
+        },
+        "rss_kib": {
+          "min": 27388,
+          "median": 27400.0,
+          "p95": 27400,
+          "max": 27452,
+          "count": 234
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 234
+        },
+        "journal_bytes": {
+          "min": 1992,
+          "median": 5183.0,
+          "p95": 5183,
+          "max": 5459,
+          "count": 234
+        },
+        "completion_gap_ms": {
+          "count": 231,
+          "min": 14990.058842,
+          "median": 15617.225501,
+          "p95": 15730.787936,
+          "max": 19532.973816
+        },
+        "first_boot_rss_kib": [
+          27388,
+          27400
+        ],
+        "minimum_disk_free": 132046848,
+        "deployment_plus_last_commit_ms": {
+          "count": 234,
+          "min": 473.781,
+          "median": 513.438,
+          "p95": 682.377,
+          "max": 3721.061
+        }
+      },
+      "i686": {
+        "accepted": 224,
+        "first_boot": 222,
+        "releases": [
+          91,
+          133
+        ],
+        "span_ns": 3606154878893,
+        "deployment_ms": {
+          "count": 224,
+          "min": 762,
+          "median": 831.0,
+          "p95": 1055,
+          "max": 6646
+        },
+        "rss_kib": {
+          "min": 16900,
+          "median": 16996.0,
+          "p95": 16996,
+          "max": 17120,
+          "count": 224
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 224
+        },
+        "journal_bytes": {
+          "min": 1992,
+          "median": 5183.0,
+          "p95": 5183,
+          "max": 5459,
+          "count": 224
+        },
+        "completion_gap_ms": {
+          "count": 221,
+          "min": 16016.656339,
+          "median": 16225.628787,
+          "p95": 16532.140692,
+          "max": 25954.41402
+        },
+        "first_boot_rss_kib": [
+          16996,
+          16996
+        ],
+        "minimum_disk_free": 133021696,
+        "deployment_plus_last_commit_ms": {
+          "count": 224,
+          "min": 763.392,
+          "median": 832.773,
+          "p95": 1057.301,
+          "max": 6727.182
+        }
+      },
+      "aarch64": {
+        "accepted": 171,
+        "first_boot": 169,
+        "releases": [
+          68,
+          103
+        ],
+        "span_ns": 3616695124617,
+        "deployment_ms": {
+          "count": 171,
+          "min": 4732,
+          "median": 5107,
+          "p95": 6173,
+          "max": 7979
+        },
+        "rss_kib": {
+          "min": 26072,
+          "median": 26072,
+          "p95": 26072,
+          "max": 26136,
+          "count": 171
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6,
+          "p95": 6,
+          "max": 6,
+          "count": 171
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5178,
+          "p95": 5183,
+          "max": 5460,
+          "count": 171
+        },
+        "completion_gap_ms": {
+          "count": 168,
+          "min": 20052.077208,
+          "median": 21351.7842965,
+          "p95": 22487.586089,
+          "max": 29627.707911
+        },
+        "first_boot_rss_kib": [
+          26072,
+          26072
+        ],
+        "minimum_disk_free": 127418368,
+        "deployment_plus_last_commit_ms": {
+          "count": 171,
+          "min": 4740.883,
+          "median": 5113.692,
+          "p95": 6179.83,
+          "max": 7992.232
+        }
+      },
+      "armhf": {
+        "accepted": 148,
+        "first_boot": 146,
+        "releases": [
+          58,
+          90
+        ],
+        "span_ns": 3600560718816,
+        "deployment_ms": {
+          "count": 148,
+          "min": 6015,
+          "median": 6582.5,
+          "p95": 8101,
+          "max": 10213
+        },
+        "rss_kib": {
+          "min": 14824,
+          "median": 14824.0,
+          "p95": 14824,
+          "max": 14888,
+          "count": 148
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 148
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5178.0,
+          "p95": 5183,
+          "max": 5460,
+          "count": 148
+        },
+        "completion_gap_ms": {
+          "count": 145,
+          "min": 23846.774352,
+          "median": 24646.321264,
+          "p95": 25989.754656,
+          "max": 29369.706144
+        },
+        "first_boot_rss_kib": [
+          14824,
+          14824
+        ],
+        "minimum_disk_free": 105480192,
+        "deployment_plus_last_commit_ms": {
+          "count": 148,
+          "min": 6020.893,
+          "median": 6591.7105,
+          "p95": 8108.109,
+          "max": 10409.147
+        }
+      },
+      "arm": {
+        "accepted": 144,
+        "first_boot": 142,
+        "releases": [
+          56,
+          88
+        ],
+        "span_ns": 3613508737536,
+        "deployment_ms": {
+          "count": 144,
+          "min": 6885,
+          "median": 7473.0,
+          "p95": 10465,
+          "max": 15799
+        },
+        "rss_kib": {
+          "min": 18036,
+          "median": 18064.0,
+          "p95": 18064,
+          "max": 18096,
+          "count": 144
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 144
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5178.0,
+          "p95": 5183,
+          "max": 5460,
+          "count": 144
+        },
+        "completion_gap_ms": {
+          "count": 141,
+          "min": 20624.933216,
+          "median": 25166.131968,
+          "p95": 29407.979728,
+          "max": 35432.943872
+        },
+        "first_boot_rss_kib": [
+          18064,
+          18064
+        ],
+        "minimum_disk_free": 103497728,
+        "deployment_plus_last_commit_ms": {
+          "count": 144,
+          "min": 6890.3,
+          "median": 7480.9220000000005,
+          "p95": 11330.766,
+          "max": 15806.454
+        }
+      }
+    },
+    "pair-a1": {
+      "x86_64": {
+        "accepted": 24,
+        "first_boot": 22,
+        "releases": [
+          20,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 24,
+          "min": 1019,
+          "median": 1261.5,
+          "p95": 1942,
+          "max": 1943
+        },
+        "rss_kib": {
+          "min": 27808,
+          "median": 27820.0,
+          "p95": 27820,
+          "max": 27848,
+          "count": 24
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 24
+        },
+        "journal_bytes": {
+          "min": 1992,
+          "median": 5175.5,
+          "p95": 5177,
+          "max": 5454,
+          "count": 24
+        }
+      }
+    },
+    "pair-b1": {
+      "x86_64": {
+        "accepted": 19,
+        "first_boot": 17,
+        "releases": [
+          15,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 19,
+          "min": 929,
+          "median": 1687,
+          "p95": 9064,
+          "max": 9064
+        },
+        "rss_kib": {
+          "min": 27788,
+          "median": 27800,
+          "p95": 27896,
+          "max": 27896,
+          "count": 19
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6,
+          "p95": 6,
+          "max": 6,
+          "count": 19
+        },
+        "journal_bytes": {
+          "min": 1992,
+          "median": 5174,
+          "p95": 5454,
+          "max": 5454,
+          "count": 19
+        }
+      }
+    },
+    "pair-b2": {
+      "x86_64": {
+        "accepted": 20,
+        "first_boot": 18,
+        "releases": [
+          16,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 20,
+          "min": 931,
+          "median": 1184.0,
+          "p95": 2064,
+          "max": 9930
+        },
+        "rss_kib": {
+          "min": 27800,
+          "median": 27828.0,
+          "p95": 27828,
+          "max": 27852,
+          "count": 20
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 20
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5174.5,
+          "p95": 5177,
+          "max": 5454,
+          "count": 20
+        }
+      }
+    },
+    "pair-a2": {
+      "x86_64": {
+        "accepted": 16,
+        "first_boot": 14,
+        "releases": [
+          12,
+          4
+        ],
+        "span_ns": null,
+        "deployment_ms": {
+          "count": 16,
+          "min": 987,
+          "median": 1339.0,
+          "p95": 15931,
+          "max": 15931
+        },
+        "rss_kib": {
+          "min": 27712,
+          "median": 27836.0,
+          "p95": 27920,
+          "max": 27920,
+          "count": 16
+        },
+        "descriptors": {
+          "min": 6,
+          "median": 6.0,
+          "p95": 6,
+          "max": 6,
+          "count": 16
+        },
+        "journal_bytes": {
+          "min": 1993,
+          "median": 5171.0,
+          "p95": 5454,
+          "max": 5454,
+          "count": 16
+        }
+      }
+    }
+  },
+  "managed": {
+    "boots": 57,
+    "deliveries": 38,
+    "recoveries": 19,
+    "successful": 1110
+  },
+  "comparison_ms": {
+    "before": {
+      "count": 40,
+      "min": 987,
+      "median": 1273.0,
+      "p95": 4355,
+      "max": 15931
+    },
+    "after": {
+      "count": 39,
+      "min": 929,
+      "median": 1375,
+      "p95": 9064,
+      "max": 9930
+    }
+  },
+  "concurrent": {
+    "twins": {
+      "window_ms": 255382,
+      "before": {
+        "cpu_us": {
+          "count": 51,
+          "min": 1174809,
+          "median": 1454749,
+          "p95": 2105583,
+          "max": 2542928
+        },
+        "deployment_ms": {
+          "count": 51,
+          "min": 1020,
+          "median": 1304,
+          "p95": 3899,
+          "max": 4985
+        }
+      },
+      "after": {
+        "cpu_us": {
+          "count": 46,
+          "min": 1071514,
+          "median": 1336459.0,
+          "p95": 1775505,
+          "max": 3609809
+        },
+        "deployment_ms": {
+          "count": 46,
+          "min": 918,
+          "median": 1350.5,
+          "p95": 4080,
+          "max": 5871
+        }
+      },
+      "post_readback_failed": true
+    },
+    "twins-reverse": {
+      "window_ms": 246248,
+      "before": {
+        "cpu_us": {
+          "count": 29,
+          "min": 1224062,
+          "median": 1798615,
+          "p95": 4561581,
+          "max": 5330444
+        },
+        "deployment_ms": {
+          "count": 29,
+          "min": 1072,
+          "median": 2586,
+          "p95": 12492,
+          "max": 13541
+        }
+      },
+      "after": {
+        "cpu_us": {
+          "count": 30,
+          "min": 1128402,
+          "median": 1629092.0,
+          "p95": 6074733,
+          "max": 9368637
+        },
+        "deployment_ms": {
+          "count": 30,
+          "min": 919,
+          "median": 1695.5,
+          "p95": 16419,
+          "max": 17979
+        }
+      }
+    },
+    "disks": {
+      "window_ms": 279689,
+      "before": {
+        "cpu_us": {
+          "count": 21,
+          "min": 1023211,
+          "median": 1157310,
+          "p95": 1542542,
+          "max": 1670340
+        },
+        "deployment_ms": {
+          "count": 21,
+          "min": 886,
+          "median": 1063,
+          "p95": 1524,
+          "max": 2172
+        }
+      },
+      "after": {
+        "cpu_us": {
+          "count": 21,
+          "min": 1039527,
+          "median": 1191264,
+          "p95": 1497453,
+          "max": 1805112
+        },
+        "deployment_ms": {
+          "count": 21,
+          "min": 882,
+          "median": 1030,
+          "p95": 1266,
+          "max": 1344
+        }
+      }
+    },
+    "disks-reverse": {
+      "window_ms": 300852,
+      "before": {
+        "cpu_us": {
+          "count": 21,
+          "min": 1137005,
+          "median": 1299555,
+          "p95": 1681258,
+          "max": 1710369
+        },
+        "deployment_ms": {
+          "count": 21,
+          "min": 960,
+          "median": 1146,
+          "p95": 3360,
+          "max": 5003
+        }
+      },
+      "after": {
+        "cpu_us": {
+          "count": 22,
+          "min": 1047558,
+          "median": 1281802.0,
+          "p95": 1491990,
+          "max": 1583809
+        },
+        "deployment_ms": {
+          "count": 22,
+          "min": 894,
+          "median": 1115.0,
+          "p95": 1421,
+          "max": 3463
+        }
+      }
+    }
+  },
+  "storage": {
+    "approval_replay": {
+      "arm": {
+        "replayed": true,
+        "attempt": "2e2e2b880007c4073957857148afe16c",
+        "changed_bytes": 4,
+        "observed_bytes": true
+      }
+    },
+    "incidents": 9,
+    "ext4_same_bit_and_page_offset": 3,
+    "unequal_bits": 28,
+    "distinct_blocks": 9,
+    "cached_page_discrepancy": true,
+    "hardware_cause_established": false
+  },
+  "post_readback": {
+    "files": 54,
+    "qualified": 10,
+    "excluded_late_readbacks": [
+      "twins/before/x86_64/root.ext4",
+      "services/arm/root.ext4"
+    ]
+  },
+  "previous_peaks": {
+    "previous": {
+      "attempt": "9e8c2b54498d1cbf1d015febf217990f",
+      "ms": 27858,
+      "begin_ms": 1797264584483,
+      "stage_timings_available": false
+    },
+    "similar": {
+      "attempt": "ab89ab61d19c276dbef5b33843a9e5f8",
+      "ms": 27066,
+      "phase_us": {
+        "arguments": 5911278,
+        "preflight": 2953060,
+        "approval": 1498327,
+        "verification": 628535,
+        "permissions": 702,
+        "activation": 2298855,
+        "supervision": 13775301
+      },
+      "commits_us": [
+        5911107,
+        2216782,
+        4012970
+      ],
+      "with_final_commit_ms": 31078.97,
+      "pressure_samples": 26,
+      "some_avg10_peak": {
+        "io": 0.21,
+        "cpu": 59.62,
+        "memory": 0.36
+      }
+    },
+    "vtune_native_sha512_cpu_seconds": 4.60119
+  },
+  "prior_armhf_only": {
+    "accepted": 100,
+    "first_boot": 98,
+    "releases": [
+      25,
+      75
+    ],
+    "span_ns": null,
+    "deployment_ms": {
+      "count": 100,
+      "min": 6648,
+      "median": 25283.5,
+      "p95": 44504,
+      "max": 66756
+    },
+    "rss_kib": {
+      "min": 14824,
+      "median": 14828.0,
+      "p95": 14828,
+      "max": 14888,
+      "count": 100
+    },
+    "descriptors": {
+      "min": 6,
+      "median": 6.0,
+      "p95": 6,
+      "max": 7,
+      "count": 100
+    },
+    "journal_bytes": {
+      "min": 1994,
+      "median": 5178.0,
+      "p95": 5178,
+      "max": 5458,
+      "count": 100
+    }
+  },
+  "tests": {
+    "completed-debug": 110,
+    "completed-release": 110,
+    "parallel-debug": 110,
+    "parallel-release": 110,
+    "sdk": 52,
+    "sdk314": 12,
+    "rotation314": 7,
+    "delivery314": 5,
+    "storage-unit": 2
+  },
+  "qualification": {
+    "boots": 15,
+    "automatic_switches": 5,
+    "deliveries": 10,
+    "recoveries": 5,
+    "source_offline_holds": 5,
+    "accepted": 921,
+    "shortest_span_ns": 3600560718816
+  },
+  "peak_x86_64": {
+    "commissioned": {
+      "attempt": "003a996fbd80de93cb436c89f8424e79",
+      "ms": 6141,
+      "phase_us": {
+        "arguments": 214554,
+        "preflight": 2533884,
+        "approval": 1657975,
+        "verification": 1104743,
+        "permissions": 949,
+        "activation": 250771,
+        "supervision": 377776
+      },
+      "commits_us": [
+        212397,
+        39341,
+        5330
+      ],
+      "host_samples": 8,
+      "host_pressure": {
+        "io": {
+          "some_avg10_peak": 1.95,
+          "some_delta_us": 126215
+        },
+        "cpu": {
+          "some_avg10_peak": 48.6,
+          "some_delta_us": 3496638
+        },
+        "memory": {
+          "some_avg10_peak": 0.57,
+          "some_delta_us": 112122
+        },
+        "group_io": {
+          "some_avg10_peak": 0.0,
+          "some_delta_us": 11443
+        }
+      },
+      "begin_ms": 1797268011948,
+      "with_final_commit_ms": 6146.33
+    },
+    "services": {
+      "attempt": "2c32a82ee8f831770ad040d47f53de30",
+      "ms": 18991,
+      "phase_us": {
+        "arguments": 4125044,
+        "preflight": 3769361,
+        "approval": 3587261,
+        "verification": 1435140,
+        "permissions": 946,
+        "activation": 4831595,
+        "supervision": 1241232
+      },
+      "commits_us": [
+        3648816,
+        175454,
+        9748
+      ],
+      "host_samples": 19,
+      "host_pressure": {
+        "io": {
+          "some_avg10_peak": 38.89,
+          "some_delta_us": 7633212
+        },
+        "cpu": {
+          "some_avg10_peak": 30.35,
+          "some_delta_us": 4582832
+        },
+        "memory": {
+          "some_avg10_peak": 1.39,
+          "some_delta_us": 223584
+        },
+        "group_io": {
+          "some_avg10_peak": 33.34,
+          "some_delta_us": 6705406
+        }
+      },
+      "begin_ms": 1797268219887,
+      "with_final_commit_ms": 19000.748
+    },
+    "qualified": {
+      "attempt": "3908b7e5a4b1935580e4e922b5c5c401",
+      "ms": 3014,
+      "phase_us": {
+        "arguments": 95746,
+        "preflight": 63131,
+        "approval": 90286,
+        "verification": 191734,
+        "permissions": 85,
+        "activation": 595036,
+        "supervision": 1978582
+      },
+      "commits_us": [
+        95675,
+        565036,
+        707061
+      ],
+      "host_samples": 5,
+      "host_pressure": {
+        "io": {
+          "some_avg10_peak": 1.44,
+          "some_delta_us": 264299
+        },
+        "cpu": {
+          "some_avg10_peak": 0.0,
+          "some_delta_us": 4065
+        },
+        "memory": {
+          "some_avg10_peak": 0.0,
+          "some_delta_us": 0
+        },
+        "group_io": {
+          "some_avg10_peak": 0.87,
+          "some_delta_us": 125734
+        }
+      },
+      "begin_ms": 1797272640330,
+      "with_final_commit_ms": 3721.061
+    }
+  }
+}

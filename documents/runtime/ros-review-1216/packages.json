@@ -1,0 +1,16 @@
+{
+  "manifest": "1f3ee0624460ee27da387c4680d70eb20c4dd67aafe81fdb75dd7c9de0440f9d",
+  "contracts": "6b79696bf9902cb7132c4292c39445dcfad974a06fb68b9cf30354d2a63cd861",
+  "plans": 1216,
+  "packages": 1152,
+  "named_services": 54656,
+  "strict_only": true,
+  "checkout_only": true,
+  "sources": 8732,
+  "examples": 222,
+  "engines": [
+    "int",
+    "aot"
+  ],
+  "vm": "7bb905261070d4389d374a81289177d229c4699d34fb1a904203df5b939f2c43"
+}

@@ -124,7 +124,7 @@ public:
   template <typename R>
   static pint_t findFDE(pint_t mh, typename R::link_hardened_reg_arg_t pc);
 
-  static void add(pint_t mh, pint_t ip_start, pint_t ip_end, pint_t fde);
+  static bool add(pint_t mh, pint_t ip_start, pint_t ip_end, pint_t fde);
   static void removeAllIn(pint_t mh);
   static void iterateCacheEntries(void (*func)(unw_word_t ip_start,
                                                unw_word_t ip_end,
@@ -194,15 +194,24 @@ DwarfFDECache<A>::findFDE(pint_t mh, typename R::link_hardened_reg_arg_t pc) {
 }
 
 template <typename A>
-void DwarfFDECache<A>::add(pint_t mh, pint_t ip_start, pint_t ip_end,
+bool DwarfFDECache<A>::add(pint_t mh, pint_t ip_start, pint_t ip_end,
                            pint_t fde) {
 #if !defined(_LIBUNWIND_NO_HEAP)
-  _LIBUNWIND_LOG_IF_FALSE(_lock.lock());
+  if (!_lock.lock())
+    return false;
   if (_bufferUsed >= _bufferEnd) {
     size_t oldSize = (size_t)(_bufferEnd - _buffer);
+    if (oldSize > SIZE_MAX / sizeof(entry) / 4) {
+      _LIBUNWIND_LOG_IF_FALSE(_lock.unlock());
+      return false;
+    }
     size_t newSize = oldSize * 4;
     // Can't use operator new (we are below it).
     entry *newBuffer = (entry *)malloc(newSize * sizeof(entry));
+    if (newBuffer == nullptr) {
+      _LIBUNWIND_LOG_IF_FALSE(_lock.unlock());
+      return false;
+    }
     memcpy(newBuffer, _buffer, oldSize * sizeof(entry));
     if (_buffer != _initialBuffer)
       free(_buffer);
@@ -222,12 +231,17 @@ void DwarfFDECache<A>::add(pint_t mh, pint_t ip_start, pint_t ip_end,
   }
 #endif
   _LIBUNWIND_LOG_IF_FALSE(_lock.unlock());
+  return true;
+#else
+  return false;
 #endif
 }
 
 template <typename A>
 void DwarfFDECache<A>::removeAllIn(pint_t mh) {
-  _LIBUNWIND_LOG_IF_FALSE(_lock.lock());
+  // A dynamic group must be retired before its owner releases the mapping.
+  if (!_lock.lock())
+    _LIBUNWIND_ABORT("cannot retire unwind cache entries");
   entry *d = _buffer;
   for (const entry *s = _buffer; s < _bufferUsed; ++s) {
     if (s->mh != mh) {

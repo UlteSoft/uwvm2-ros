@@ -40,6 +40,7 @@
 # include <uwvm2/utils/container/impl.h>  // Direct dependency, matching loader.cppm.
 # include <uwvm2/utils/debug/impl.h>
 # include <uwvm2/utils/madvise/impl.h>
+# include <uwvm2/utils/thread/impl.h>
 # include <uwvm2/parser/wasm/base/impl.h>
 # include <uwvm2/parser/wasm/concepts/impl.h>
 # include <uwvm2/parser/wasm/standard/impl.h>
@@ -206,14 +207,44 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
             namespace policy = ::uwvm2::uwvm::wasm::storage::module_policy;
             namespace files = ::uwvm2::uwvm::wasm::storage;
             using file_type = ::uwvm2::uwvm::wasm::type::wasm_file_t;
-            auto find = [](policy::owned_name const& key) noexcept -> file_type const*
+            auto find_silent = [](policy::owned_name const& key) noexcept -> file_type const*
             {
                 policy::name_view const name{key.data(), key.size()};
                 if(files::active_execute_wasm().module_name == name) { return &files::active_execute_wasm(); }
                 for(auto const& file : files::active_preloaded_wasm()) { if(file.module_name == name) { return &file; } }
-                ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output, u8"uwvm: [error] Unknown Wasm policy module: ", name);
                 return nullptr;
             };
+            auto find = [&](policy::owned_name const& key) noexcept -> file_type const*
+            {
+                if(auto const* file{find_silent(key)}; file != nullptr) { return file; }
+                ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output, u8"uwvm: [error] Unknown Wasm policy module: ", key);
+                return nullptr;
+            };
+#ifdef UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD
+            ::std::size_t max_compile_threads{::uwvm2::utils::thread::hardware_concurrency()};
+            if(max_compile_threads == 0uz) [[unlikely]] { max_compile_threads = 1uz; }
+#else
+            constexpr ::std::size_t max_compile_threads{1uz};
+#endif
+            auto check_compile_threads = [&](policy::layer const& layer, policy::name_view scope_name) noexcept -> bool
+            {
+                if(!layer.translation.compile_threads_policy ||
+                   *layer.translation.compile_threads_policy != ::uwvm2::uwvm::runtime::runtime_mode::runtime_compile_threads_policy_t::numeric)
+                { return true; }
+                auto const requested{layer.translation.compile_threads_count};
+                if(requested >= 0 && !layer.translation.compile_threads_max_offset) { return true; }
+                using threads_unsigned = ::std::make_unsigned_t<::uwvm2::uwvm::runtime::runtime_mode::runtime_compile_threads_type>;
+                auto const requested_abs{static_cast<threads_unsigned>(0u) - static_cast<threads_unsigned>(requested)};
+                if(requested_abs > static_cast<threads_unsigned>(max_compile_threads))
+                {
+                    ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                        u8"uwvm: [error] Invalid negative runtime.compile-threads setting in ", scope_name,
+                        u8" (requested=", requested, u8", detected-max=", max_compile_threads, u8").");
+                    return false;
+                }
+                return true;
+            };
+            if(!check_compile_threads(policy::global, u8"global scope")) { return false; }
             for(auto const& [name, group] : policy::groups)
             {
                 if(!group.has_settings)
@@ -221,10 +252,18 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
                     ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output, u8"uwvm: [error] Wasm policy group has no settings: ", name);
                     return false;
                 }
-                if(group.has_members) { continue; }
-                ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output, u8"uwvm: [error] Wasm policy group has no members: ", name);
-                return false;
+                if(!group.has_members)
+                {
+                    ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output, u8"uwvm: [error] Wasm policy group has no members: ", name);
+                    return false;
+                }
+                if(!check_compile_threads(group.settings, policy::name_view{name.data(), name.size()})) { return false; }
             }
+            for(auto const& [name, single] : policy::singles)
+            {
+                if(!check_compile_threads(single, policy::name_view{name.data(), name.size()})) { return false; }
+            }
+            for(auto const& entry : policy::global_modules) { if(!find(entry.first)) { return false; } }
             for(auto const& entry : policy::singles) { if(!find(entry.first)) { return false; } }
             for(auto const& entry : policy::membership) { if(!find(entry.first)) { return false; } }
             auto local_memories = []<::uwvm2::parser::wasm::concepts::wasm_feature... Fs>(file_type const& file,
@@ -234,6 +273,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
                 return ::uwvm2::parser::wasm::concepts::operation::get_first_type_in_tuple<memory_section>(
                     file.wasm_module_storage.wasm_binfmt_ver1_storage.sections).memories;
             };
+            auto imported_memories = []<::uwvm2::parser::wasm::concepts::wasm_feature... Fs>(file_type const& file,
+                ::uwvm2::utils::container::tuple<Fs...>) noexcept -> auto const&
+            {
+                using import_section = ::uwvm2::parser::wasm::standard::wasm1::features::import_section_storage_t<Fs...>;
+                return ::uwvm2::parser::wasm::concepts::operation::get_first_type_in_tuple<import_section>(
+                    file.wasm_module_storage.wasm_binfmt_ver1_storage.sections).importdesc.index_unchecked(2uz);
+            };
             for(auto const& [name, owners] : policy::owner_backends)
             {
                 auto const* file{find(name)};
@@ -241,24 +287,155 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
                 auto const& memories{local_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
                 for(auto const& [index, backend] : owners)
                 {
+                    static_cast<void>(backend);
                     if(index < memories.size() && ::uwvm2::extension::memtag::is_tagged_memory(memories.index_unchecked(index))) { continue; }
                     ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
                         u8"uwvm: [error] Tag backend requires a local WasmMTE memory: ", name, u8" [", index, u8"]");
                     return false;
                 }
             }
-            for(auto const& [name, limits] : files::configured_module_memory_limit)
+            for(auto const& [name, backends] : policy::memory_backends)
             {
                 auto const* file{find(name)};
                 if(file == nullptr || file->binfmt_ver != 1u) { return false; }
+                auto const& imports{imported_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
+                auto const& locals{local_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
+                auto const owner_it{policy::owner_backends.find(name)};
+                for(auto const& [index, backend] : backends)
+                {
+                    static_cast<void>(backend);
+                    if(index < imports.size())
+                    {
+                        ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                            u8"uwvm: [error] Tag backend requires a locally defined WasmMTE memory (imported memory index cannot own backing storage): ",
+                            name, u8" [", index, u8"]");
+                        return false;
+                    }
+                    auto const local_idx{index - imports.size()};
+                    if(local_idx >= locals.size() || !::uwvm2::extension::memtag::is_tagged_memory(locals.index_unchecked(local_idx)))
+                    {
+                        ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                            u8"uwvm: [error] Tag backend requires a local WasmMTE memory: ", name, u8" [", index, u8"]");
+                        return false;
+                    }
+                    if(owner_it != policy::owner_backends.end() && owner_it->second.contains(local_idx))
+                    {
+                        ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                            u8"uwvm: [error] Duplicate Wasm memory tag backend for module ", name,
+                            u8", memory [", index, u8"] (local definition [", local_idx, u8"]).");
+                        return false;
+                    }
+                }
+            }
+            for(auto const& [name, modes] : policy::memory_modes)
+            {
+                auto const* file{find(name)};
+                if(file == nullptr || file->binfmt_ver != 1u) { return false; }
+                auto const& imports{imported_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
+                auto const& locals{local_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
+                for(auto const& [index, mode] : modes)
+                {
+                    static_cast<void>(mode);
+                    if(index < imports.size())
+                    {
+                        auto const* imp{imports.index_unchecked(index)};
+                        if(imp != nullptr && ::uwvm2::extension::memtag::is_tagged_memory(imp->imports.storage.memory)) { continue; }
+                    }
+                    else if(index - imports.size() < locals.size() &&
+                            ::uwvm2::extension::memtag::is_tagged_memory(locals.index_unchecked(index - imports.size())))
+                    { continue; }
+                    ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                        u8"uwvm: [error] Wasm memory tag policy requires a WasmMTE memory: ", name, u8" [", index, u8"]");
+                    return false;
+                }
+            }
+            auto report_bad_local_memory = [](
+                ::uwvm2::utils::container::u8string const& name,
+                ::std::size_t index,
+                ::std::size_t local_count,
+                ::std::size_t import_count,
+                ::uwvm2::utils::container::u8string_view import_reason) noexcept
+            {
+                using sv = ::uwvm2::utils::container::u8string_view;
+                auto const prefix{
+                    local_count == 0uz
+                        ? sv{u8"uwvm: [error] Unknown local memory definition (module defines none): "}
+                        : (index < import_count
+                            ? import_reason
+                            : sv{u8"uwvm: [error] Unknown local memory definition (out-of-range memory index): "})};
+                ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output, prefix, name, u8" [", index, u8"]");
+            };
+            for(auto const& [name, limits] : policy::memory_page_limits)
+            {
+                auto const* file{find(name)};
+                if(file == nullptr || file->binfmt_ver != 1u) { return false; }
+                auto const& imports{imported_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
+                auto const& locals{local_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
+                auto const* cfg{files::find_configured_module_memory_limit_const(policy::name_view{name.data(), name.size()})};
+                for(auto const& [index, pages] : limits)
+                {
+                    static_cast<void>(pages);
+                    if(index < imports.size() || index - imports.size() >= locals.size())
+                    {
+                        report_bad_local_memory(
+                            name, index, locals.size(), imports.size(),
+                            u8"uwvm: [error] runtime.memory-pages requires a locally defined memory index: ");
+                        return false;
+                    }
+                    auto const local_idx{index - imports.size()};
+                    if(cfg != nullptr && cfg->local_defined_memory_limits.contains(local_idx))
+                    {
+                        ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                            u8"uwvm: [error] Duplicate memory page policy for module ", name,
+                            u8", memory [", index, u8"] (local definition [", local_idx, u8"]).");
+                        return false;
+                    }
+                }
+            }
+            for(auto const& [name, reservations] : policy::memory_reservations)
+            {
+                auto const* file{find(name)};
+                if(file == nullptr || file->binfmt_ver != 1u) { return false; }
+                auto const& imports{imported_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
+                auto const& locals{local_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features)};
+                auto const* cfg{files::find_configured_module_memory_limit_const(policy::name_view{name.data(), name.size()})};
+                for(auto const& [index, bytes] : reservations)
+                {
+                    static_cast<void>(bytes);
+                    if(index < imports.size() || index - imports.size() >= locals.size())
+                    {
+                        report_bad_local_memory(
+                            name, index, locals.size(), imports.size(),
+                            u8"uwvm: [error] runtime.memory-reservation-bytes requires a locally defined memory index: ");
+                        return false;
+                    }
+                    auto const local_idx{index - imports.size()};
+                    if(cfg != nullptr && cfg->local_defined_mmap_reservations.contains(local_idx))
+                    {
+                        ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                            u8"uwvm: [error] Duplicate memory reservation policy for module ", name,
+                            u8", memory [", index, u8"] (local definition [", local_idx, u8"]).");
+                        return false;
+                    }
+                }
+            }
+            for(auto const& [name, limits] : files::configured_module_memory_limit)
+            {
+                auto const* file{find_silent(name)};
+                if(file == nullptr)
+                {
+                    ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                        u8"uwvm: [error] Memory limit override targets an unknown or non-runtime module: ", name);
+                    return false;
+                }
+                if(file->binfmt_ver != 1u) { return false; }
                 auto const count{local_memories(*file, ::uwvm2::uwvm::wasm::feature::all_features).size()};
                 auto valid_indices = [&](auto const& settings) noexcept
                 {
                     for(auto const& entry : settings)
                     {
                         if(entry.first < count) { continue; }
-                        ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
-                            u8"uwvm: [error] Unknown local memory definition: ", name, u8" [", entry.first, u8"]");
+                        report_bad_local_memory(name, entry.first, count, 0uz, {});
                         return false;
                     }
                     return true;
@@ -349,6 +526,272 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
 #endif
         }
 #if defined(UWVM_IMPORT_ROSV2)
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::agibot_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::agibot_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_agibot())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::agilex_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::agilex_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_agilex())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::booster_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::booster_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_booster())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::boston_dynamics_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::boston_dynamics_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_boston_dynamics())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::clearpath_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::clearpath_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_clearpath())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::deep_robotics_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::deep_robotics_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_deep_robotics())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::dobot_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::dobot_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_dobot())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::doosan_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::doosan_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_doosan())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::elephant_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::elephant_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_elephant())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::fanuc_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::fanuc_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_fanuc())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::flexiv_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::flexiv_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_flexiv())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::fourier_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::fourier_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_fourier())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::franka_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::franka_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_franka())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::hello_robot_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::hello_robot_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_hello_robot())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::kinova_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::kinova_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_kinova())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::kuka_imported_module.module_name))
+        {
+            // Both the metadata query and value transforms operate without opening providers.
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+            if(threaded_requested)
+            {
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::kuka_imported_module))
+                {return static_cast<int>(retval::load_local_modules_error);}
+            }
+            else
+#endif
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_kuka())
+            {return static_cast<int>(retval::load_local_modules_error);}
+        }
+#if UWVM2_HAS_THREADED_PROFILE_HOST_API
+# define UWVM_LOAD_EXT_PLATFORM(Ident) \
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::Ident##_ext_imported_module.module_name)) \
+        { \
+            if(threaded_requested) \
+            { \
+                if(!::uwvm2::uwvm::runtime::full::threaded_builtin_loader::append(::uwvm2::uwvm::imported::scene::Ident##_ext_imported_module)) \
+                {return static_cast<int>(retval::load_local_modules_error);} \
+            } \
+            else if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_##Ident##_ext()) \
+            {return static_cast<int>(retval::load_local_modules_error);} \
+        }
+#else
+# define UWVM_LOAD_EXT_PLATFORM(Ident) \
+        if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::Ident##_ext_imported_module.module_name)) \
+        { \
+            if(!::uwvm2::uwvm::imported::scene::sealed_loader_factory::append_##Ident##_ext()) \
+            {return static_cast<int>(retval::load_local_modules_error);} \
+        }
+#endif
+        UWVM_LOAD_EXT_PLATFORM(abb)
+        UWVM_LOAD_EXT_PLATFORM(leju)
+        UWVM_LOAD_EXT_PLATFORM(limx)
+        UWVM_LOAD_EXT_PLATFORM(nvidia)
+        UWVM_LOAD_EXT_PLATFORM(nvidia_groot)
+        UWVM_LOAD_EXT_PLATFORM(nvidia_isaac_ros)
+        UWVM_LOAD_EXT_PLATFORM(nvidia_isaac_sim)
+        UWVM_LOAD_EXT_PLATFORM(pal)
+        UWVM_LOAD_EXT_PLATFORM(realman)
+        UWVM_LOAD_EXT_PLATFORM(robotis)
+        UWVM_LOAD_EXT_PLATFORM(ros)
+        UWVM_LOAD_EXT_PLATFORM(ros1)
+        UWVM_LOAD_EXT_PLATFORM(ros2)
+        UWVM_LOAD_EXT_PLATFORM(trossen)
+        UWVM_LOAD_EXT_PLATFORM(ubtech)
+        UWVM_LOAD_EXT_PLATFORM(ufactory)
+        UWVM_LOAD_EXT_PLATFORM(unitree)
+        UWVM_LOAD_EXT_PLATFORM(universal_robots)
+        UWVM_LOAD_EXT_PLATFORM(wasi)
+        UWVM_LOAD_EXT_PLATFORM(yaskawa)
+        UWVM_LOAD_EXT_PLATFORM(robot_state)
+#undef UWVM_LOAD_EXT_PLATFORM
         if(details::loaded_wasm_imports_namespace(::uwvm2::uwvm::imported::scene::local_imported_module.module_name))
         {
             // Scene inspection stays inert even in builds without legacy
@@ -357,7 +800,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
             bool const scene_initialize{initialize_host_resources &&
                 ::uwvm2::uwvm::wasm::storage::execute_wasm_mode != ::uwvm2::uwvm::wasm::base::mode::validation &&
                 ::uwvm2::uwvm::wasm::storage::execute_wasm_mode != ::uwvm2::uwvm::wasm::base::mode::section_details};
-            if(preserve_host_state || ::uwvm2::uwvm::imported::scene::prepare(scene_initialize)!=::uwvm2::imported::ros::scene::error::success)
+            if((preserve_host_state && initialize_host_resources) || ::uwvm2::uwvm::imported::scene::prepare(scene_initialize)!=::uwvm2::imported::ros::scene::error::success)
             { return static_cast<int>(retval::load_local_modules_error); }
 #if UWVM2_HAS_THREADED_PROFILE_HOST_API
             if(threaded_requested)

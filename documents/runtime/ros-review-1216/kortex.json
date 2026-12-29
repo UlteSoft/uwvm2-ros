@@ -1,0 +1,79 @@
+{
+  "versions": {
+    "2.0.0": {
+      "invoke": 250,
+      "event": 17,
+      "wheel": "448d40a897b55ef494d11ab8c9dee23a5b5805757c429363ca3268b87a4090df",
+      "protobuf": "3.20.0"
+    },
+    "2.1.0": {
+      "invoke": 255,
+      "event": 17,
+      "wheel": "31a5d2de9c3130b6a1bd8a0b9362c47108390267b8cec5219a5d0026b801ff37",
+      "protobuf": "3.20.0"
+    },
+    "2.2.0": {
+      "invoke": 287,
+      "event": 17,
+      "wheel": "3faaff4624fc1afe13aca51dc742c3d1059a973c7155c12418033b2bb49337ea",
+      "protobuf": "3.20.0"
+    },
+    "2.3.0": {
+      "invoke": 292,
+      "event": 18,
+      "wheel": "1cffd7ca2afe4dfbe71bc9c22379c69a8d04ff197676a6902aee06a191868805",
+      "protobuf": "3.20.0"
+    },
+    "2.5.0": {
+      "invoke": 296,
+      "event": 18,
+      "wheel": "220b6b355d10f2dee933fa09ce5957ef4d61a3625aa5979497bbce687d9d31ed",
+      "protobuf": "3.20.0"
+    },
+    "2.6.0": {
+      "invoke": 296,
+      "event": 18,
+      "wheel": "22863493b89ae0ef5270afd58881842cc1814df75736e8ceb0f0d79b869dbbe9",
+      "protobuf": "3.20.0"
+    },
+    "2.7.0": {
+      "invoke": 290,
+      "event": 17,
+      "wheel": "212bbb28c286c2c29261879946711d31891b3d2357050837c0ca7db98de2ae57",
+      "protobuf": "3.20.0"
+    },
+    "2.8.0": {
+      "invoke": 288,
+      "event": 17,
+      "wheel": "5796425d48f0ab70c56ce9ecf06b8ab91f0b951319266e5d4c0b179cdb9e99cf",
+      "protobuf": "3.20.0"
+    },
+    "3.2.0": {
+      "alive": 25,
+      "invoke": 294,
+      "event": 44,
+      "wheel": "01c6b4a26cc6fbc14e5a7fe475c00528580f9be81b65abbc2c2d9e797e16c0cd",
+      "protobuf": "3.20.0"
+    },
+    "3.3.0": {
+      "alive": 27,
+      "invoke": 302,
+      "event": 46,
+      "wheel": "2d14b07d8f11837565be2fdc7b2aa0cb8f2a015e00f54dff42663880f9ce7450",
+      "protobuf": "3.20.0"
+    },
+    "3.4.0": {
+      "alive": 27,
+      "invoke": 293,
+      "event": 42,
+      "wheel": "91a7e10d4f721c67b10886c1c368ba521168899717737991ff9484d1147b72dd",
+      "protobuf": "5.27.2"
+    }
+  },
+  "totals": {
+    "invoke": 3143,
+    "event": 271,
+    "alive": 79
+  },
+  "scope": "OFFLINE_CLIENT"
+}

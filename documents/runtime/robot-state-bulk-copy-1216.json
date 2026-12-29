@@ -1,0 +1,557 @@
+{
+  "compiler": {
+    "compiler_sha256": "853d6c37ee1305fed0c22c0910fd1aa1b926c5d3b343dcbce81d1a91c8f9b743",
+    "fallback": 48
+  },
+  "memory": {
+    "check": {
+      "0": 60,
+      "121": 480,
+      "122": 480
+    },
+    "opt": {
+      "0": 24,
+      "121": 192,
+      "122": 192
+    }
+  },
+  "digit": {
+    "cases": 150,
+    "packets": 5130,
+    "opt_cases": 60,
+    "opt_packets": 2052,
+    "gap_ns": 26845298971,
+    "qualified": false
+  },
+  "signed": {
+    "deploy": 150,
+    "deploycodec": 60,
+    "without_grant_native": 24
+  },
+  "profiles": {
+    "new_native_site_cases": 360,
+    "historical_arm_receipts": 1320,
+    "identical_contract_files": 482
+  },
+  "performance": {
+    "x86_64": {
+      "wasm32-1-int": {
+        "word_ns": 18352478.0,
+        "candidate_ns": 669561.0,
+        "speedup": 27.41
+      },
+      "wasm32-1-aot": {
+        "word_ns": 2958104.0,
+        "candidate_ns": 3289616.0,
+        "speedup": 0.899
+      },
+      "wasm32-2-int": {
+        "word_ns": 15521372.5,
+        "candidate_ns": 723881.0,
+        "speedup": 21.442
+      },
+      "wasm32-2-aot": {
+        "word_ns": 3321840.0,
+        "candidate_ns": 2766123.5,
+        "speedup": 1.201
+      },
+      "wasm64-1-int": {
+        "word_ns": 16258799.5,
+        "candidate_ns": 774743.0,
+        "speedup": 20.986
+      },
+      "wasm64-1-aot": {
+        "word_ns": 2620778.0,
+        "candidate_ns": 2791280.0,
+        "speedup": 0.939
+      },
+      "wasm64-2-int": {
+        "word_ns": 15520383.0,
+        "candidate_ns": 667147.0,
+        "speedup": 23.264
+      },
+      "wasm64-2-aot": {
+        "word_ns": 4071909.5,
+        "candidate_ns": 2924762.0,
+        "speedup": 1.392
+      }
+    },
+    "i686": {
+      "wasm32-1-int": {
+        "word_ns": 12459690.5,
+        "candidate_ns": 364198.0,
+        "speedup": 34.211
+      },
+      "wasm32-1-aot": {
+        "word_ns": 5465519.0,
+        "candidate_ns": 5035196.0,
+        "speedup": 1.085
+      },
+      "wasm32-2-int": {
+        "word_ns": 12658339.5,
+        "candidate_ns": 381029.0,
+        "speedup": 33.221
+      },
+      "wasm32-2-aot": {
+        "word_ns": 12794888.5,
+        "candidate_ns": 5319718.5,
+        "speedup": 2.405
+      },
+      "wasm64-1-int": {
+        "word_ns": 11408418.0,
+        "candidate_ns": 387279.5,
+        "speedup": 29.458
+      },
+      "wasm64-1-aot": {
+        "word_ns": 8350591.0,
+        "candidate_ns": 5365812.5,
+        "speedup": 1.556
+      },
+      "wasm64-2-int": {
+        "word_ns": 11075394.0,
+        "candidate_ns": 391942.0,
+        "speedup": 28.258
+      },
+      "wasm64-2-aot": {
+        "word_ns": 10730117.0,
+        "candidate_ns": 4867919.5,
+        "speedup": 2.204
+      }
+    },
+    "opt-x86_64": {
+      "wasm32-1-int": {
+        "word_ns": 713167.0,
+        "candidate_ns": 51784.0,
+        "speedup": 13.772
+      },
+      "wasm32-1-aot": {
+        "word_ns": 2767792.5,
+        "candidate_ns": 821081.0,
+        "speedup": 3.371
+      },
+      "wasm32-2-int": {
+        "word_ns": 593382.5,
+        "candidate_ns": 53803.0,
+        "speedup": 11.029
+      },
+      "wasm32-2-aot": {
+        "word_ns": 3256499.5,
+        "candidate_ns": 781007.0,
+        "speedup": 4.17
+      },
+      "wasm64-1-int": {
+        "word_ns": 611954.5,
+        "candidate_ns": 54550.5,
+        "speedup": 11.218
+      },
+      "wasm64-1-aot": {
+        "word_ns": 2658427.0,
+        "candidate_ns": 686748.5,
+        "speedup": 3.871
+      },
+      "wasm64-2-int": {
+        "word_ns": 547599.0,
+        "candidate_ns": 46543.0,
+        "speedup": 11.765
+      },
+      "wasm64-2-aot": {
+        "word_ns": 4123574.5,
+        "candidate_ns": 827639.5,
+        "speedup": 4.982
+      }
+    },
+    "low-opt-x86_64": {
+      "wasm32-1-int": {
+        "word_ns": 337242.5,
+        "candidate_ns": 25792.0,
+        "speedup": 13.075
+      },
+      "wasm32-1-aot": {
+        "word_ns": 1386591.5,
+        "candidate_ns": 465732.0,
+        "speedup": 2.977
+      },
+      "wasm32-2-int": {
+        "word_ns": 295201.5,
+        "candidate_ns": 23012.0,
+        "speedup": 12.828
+      },
+      "wasm32-2-aot": {
+        "word_ns": 1535128.5,
+        "candidate_ns": 426518.0,
+        "speedup": 3.599
+      },
+      "wasm64-1-int": {
+        "word_ns": 304019.0,
+        "candidate_ns": 23545.5,
+        "speedup": 12.912
+      },
+      "wasm64-1-aot": {
+        "word_ns": 1270429.0,
+        "candidate_ns": 425229.0,
+        "speedup": 2.988
+      },
+      "wasm64-2-int": {
+        "word_ns": 312054.5,
+        "candidate_ns": 23438.5,
+        "speedup": 13.314
+      },
+      "wasm64-2-aot": {
+        "word_ns": 1940207.5,
+        "candidate_ns": 427461.0,
+        "speedup": 4.539
+      }
+    },
+    "vtune-bulk-fix": {
+      "base": {
+        "instructions": 7953600000,
+        "seconds": 1.171647228
+      },
+      "bulk": {
+        "instructions": 268800000,
+        "seconds": 0.084724822
+      }
+    },
+    "vtune-opt-vt": {
+      "base": {
+        "instructions": 69825600000,
+        "seconds": 4.907690786
+      },
+      "bulk": {
+        "instructions": 2601600000,
+        "seconds": 0.225642724
+      }
+    },
+    "arm-opt": {
+      "copy-1": {
+        "byte": 83657909.5,
+        "word": 130268077.5,
+        "candidate": 19318758.5
+      },
+      "copy-4": {
+        "byte": 423786512.5,
+        "word": 166634049.5,
+        "candidate": 174332380.5
+      },
+      "align8-1": {
+        "byte": 88553638.5,
+        "word": 18920399.0,
+        "candidate": 20988702.0
+      },
+      "align8-4": {
+        "byte": 338112537.5,
+        "word": 59092507.0,
+        "candidate": 58546362.5
+      }
+    },
+    "arm-validation": {
+      "copy-1": {
+        "byte": 99841393.5,
+        "word": 139718257.5,
+        "candidate": 97493925.5
+      },
+      "copy-4": {
+        "byte": 367918044.5,
+        "word": 181175333.0,
+        "candidate": 191361708.5
+      },
+      "align8-1": {
+        "byte": 98934268.5,
+        "word": 21087555.0,
+        "candidate": 21366669.5
+      },
+      "align8-4": {
+        "byte": 395488397.5,
+        "word": 65059026.0,
+        "candidate": 62515037.0
+      }
+    },
+    "long-x86_64": {
+      "wasm32-1": {
+        "base": 56161300.5,
+        "bulk": 68697902.0,
+        "speedup": 0.8175
+      },
+      "wasm32-2": {
+        "base": 62169181.5,
+        "bulk": 58996622.5,
+        "speedup": 1.0538
+      },
+      "wasm64-1": {
+        "base": 50424879.0,
+        "bulk": 59009826.0,
+        "speedup": 0.8545
+      },
+      "wasm64-2": {
+        "base": 75239651.0,
+        "bulk": 59309976.5,
+        "speedup": 1.2686
+      }
+    },
+    "long-opt-x86_64": {
+      "wasm32-1": {
+        "base": 56682222.0,
+        "bulk": 16897797.5,
+        "speedup": 3.3544
+      },
+      "wasm32-2": {
+        "base": 61610095.5,
+        "bulk": 16758755.5,
+        "speedup": 3.6763
+      },
+      "wasm64-1": {
+        "base": 51321196.0,
+        "bulk": 16520379.5,
+        "speedup": 3.1065
+      },
+      "wasm64-2": {
+        "base": 75713081.5,
+        "bulk": 16496181.5,
+        "speedup": 4.5897
+      }
+    },
+    "long-i686": {
+      "wasm32-1": {
+        "base": 104332711.5,
+        "bulk": 98042256.5,
+        "speedup": 1.0642
+      },
+      "wasm32-2": {
+        "base": 191730254.0,
+        "bulk": 115483694.0,
+        "speedup": 1.6602
+      },
+      "wasm64-1": {
+        "base": 169725262.5,
+        "bulk": 113168302.5,
+        "speedup": 1.4998
+      },
+      "wasm64-2": {
+        "base": 218480793.0,
+        "bulk": 114055129.5,
+        "speedup": 1.9156
+      }
+    },
+    "sessions_ms": {
+      "compare": {
+        "1": {
+          "base": {
+            "elapsed_ns": 8332.5188,
+            "first_request_ns": 7365.5449,
+            "cpu_ns": 11368.7124,
+            "exchange_ns": 953.8503,
+            "median_interval_ns": 21.4113,
+            "peak_interval_ns": 65.0349
+          },
+          "word": {
+            "elapsed_ns": 10176.5137,
+            "first_request_ns": 9177.6694,
+            "cpu_ns": 10413.1348,
+            "exchange_ns": 782.3077,
+            "median_interval_ns": 17.3908,
+            "peak_interval_ns": 66.6169
+          },
+          "new": {
+            "elapsed_ns": 10539.2168,
+            "first_request_ns": 9224.5565,
+            "cpu_ns": 10794.543,
+            "exchange_ns": 1067.9429,
+            "median_interval_ns": 25.9486,
+            "peak_interval_ns": 73.2891
+          }
+        },
+        "4": {
+          "base": {
+            "elapsed_ns": 10845.2869,
+            "first_request_ns": 10096.7219,
+            "cpu_ns": 12094.5693,
+            "exchange_ns": 713.9142,
+            "median_interval_ns": 17.3688,
+            "peak_interval_ns": 52.6022
+          },
+          "word": {
+            "elapsed_ns": 10322.5009,
+            "first_request_ns": 9185.525,
+            "cpu_ns": 10735.6377,
+            "exchange_ns": 936.5059,
+            "median_interval_ns": 24.1857,
+            "peak_interval_ns": 71.0496
+          },
+          "new": {
+            "elapsed_ns": 8424.9568,
+            "first_request_ns": 7594.2743,
+            "cpu_ns": 9951.3539,
+            "exchange_ns": 878.1661,
+            "median_interval_ns": 20.6519,
+            "peak_interval_ns": 66.0064
+          }
+        }
+      },
+      "compare-opt": {
+        "1": {
+          "base": {
+            "elapsed_ns": 3987.4999,
+            "first_request_ns": 3744.2176,
+            "cpu_ns": 7752.5026,
+            "exchange_ns": 151.1961,
+            "median_interval_ns": 4.0419,
+            "peak_interval_ns": 8.4742
+          },
+          "word": {
+            "elapsed_ns": 3883.7114,
+            "first_request_ns": 3625.5013,
+            "cpu_ns": 7145.9014,
+            "exchange_ns": 153.637,
+            "median_interval_ns": 4.222,
+            "peak_interval_ns": 10.0207
+          },
+          "new": {
+            "elapsed_ns": 3796.8023,
+            "first_request_ns": 3550.1689,
+            "cpu_ns": 7109.1373,
+            "exchange_ns": 156.2716,
+            "median_interval_ns": 4.3147,
+            "peak_interval_ns": 8.8491
+          }
+        },
+        "4": {
+          "base": {
+            "elapsed_ns": 4024.1159,
+            "first_request_ns": 3768.8117,
+            "cpu_ns": 7621.1154,
+            "exchange_ns": 163.3482,
+            "median_interval_ns": 4.0076,
+            "peak_interval_ns": 9.5952
+          },
+          "word": {
+            "elapsed_ns": 3732.9048,
+            "first_request_ns": 3457.0621,
+            "cpu_ns": 6824.553,
+            "exchange_ns": 160.0223,
+            "median_interval_ns": 4.2332,
+            "peak_interval_ns": 11.9967
+          },
+          "new": {
+            "elapsed_ns": 3518.8656,
+            "first_request_ns": 3273.4263,
+            "cpu_ns": 6711.5942,
+            "exchange_ns": 158.0357,
+            "median_interval_ns": 4.0851,
+            "peak_interval_ns": 9.3244
+          }
+        }
+      },
+      "compare-low": {
+        "1": {
+          "base": {
+            "elapsed_ns": 1907.8588,
+            "first_request_ns": 1797.8541,
+            "cpu_ns": 3484.1927,
+            "exchange_ns": 58.8973,
+            "median_interval_ns": 1.4262,
+            "peak_interval_ns": 4.7394
+          },
+          "word": {
+            "elapsed_ns": 1713.8794,
+            "first_request_ns": 1613.5494,
+            "cpu_ns": 3036.4359,
+            "exchange_ns": 50.5901,
+            "median_interval_ns": 1.2919,
+            "peak_interval_ns": 4.4317
+          },
+          "new": {
+            "elapsed_ns": 1586.2416,
+            "first_request_ns": 1495.4087,
+            "cpu_ns": 2660.3966,
+            "exchange_ns": 49.7132,
+            "median_interval_ns": 1.2229,
+            "peak_interval_ns": 4.3643
+          }
+        },
+        "4": {
+          "base": {
+            "elapsed_ns": 1793.1515,
+            "first_request_ns": 1681.5109,
+            "cpu_ns": 3000.2838,
+            "exchange_ns": 57.2678,
+            "median_interval_ns": 1.3794,
+            "peak_interval_ns": 4.6338
+          },
+          "word": {
+            "elapsed_ns": 1705.5245,
+            "first_request_ns": 1596.1794,
+            "cpu_ns": 2884.2788,
+            "exchange_ns": 61.2526,
+            "median_interval_ns": 1.5209,
+            "peak_interval_ns": 5.0587
+          },
+          "new": {
+            "elapsed_ns": 1636.0072,
+            "first_request_ns": 1540.8431,
+            "cpu_ns": 2901.1406,
+            "exchange_ns": 49.4864,
+            "median_interval_ns": 1.2947,
+            "peak_interval_ns": 4.2995
+          }
+        }
+      }
+    },
+    "standard-first": {
+      "wasm32-32-atomic": 0.3679,
+      "wasm32-32-page1": 0.4856,
+      "wasm32-32-plain": 0.5205,
+      "wasm32-64-atomic": 0.315,
+      "wasm32-64-page1": 0.4595,
+      "wasm32-64-plain": 0.4605,
+      "wasm64-32-atomic": 0.3187,
+      "wasm64-32-page1": 0.4613,
+      "wasm64-32-plain": 0.4774,
+      "wasm64-64-atomic": 0.3246,
+      "wasm64-64-page1": 0.4381,
+      "wasm64-64-plain": 0.4688
+    },
+    "standard-repeat": {
+      "wasm32-32-atomic": 0.3391,
+      "wasm32-32-page1": 0.4883,
+      "wasm32-32-plain": 0.4812,
+      "wasm32-64-atomic": 0.3046,
+      "wasm32-64-page1": 0.4787,
+      "wasm32-64-plain": 0.4761,
+      "wasm64-32-atomic": 0.3015,
+      "wasm64-32-page1": 0.4471,
+      "wasm64-32-plain": 0.452,
+      "wasm64-64-atomic": 0.3067,
+      "wasm64-64-page1": 0.452,
+      "wasm64-64-plain": 0.4578
+    },
+    "standard-maintained": {
+      "wasm32-32-atomic": 0.344,
+      "wasm32-32-page1": 0.4865,
+      "wasm32-32-plain": 0.4596,
+      "wasm32-64-atomic": 0.3266,
+      "wasm32-64-page1": 0.469,
+      "wasm32-64-plain": 0.4795,
+      "wasm64-32-atomic": 0.2993,
+      "wasm64-32-page1": 0.4506,
+      "wasm64-32-plain": 0.4645,
+      "wasm64-64-atomic": 0.305,
+      "wasm64-64-page1": 0.4681,
+      "wasm64-64-plain": 0.457
+    }
+  },
+  "storage": {
+    "count": 1212,
+    "images": 42,
+    "bytes": 16022879698,
+    "sha256": "0ce72b8fc24c213318328affc56e10925bf948e88d97621e5d713b92ae118120",
+    "different": 0
+  },
+  "scope": {
+    "hardware": false,
+    "production_release": false,
+    "signed_test_pki_only": true,
+    "deployment": "wros-deployer verify + VM argv executed by isolated test harness",
+    "shadow_unoptimized_copy_fallback_cases": 204,
+    "wasmtime_iterations": 1152
+  }
+}

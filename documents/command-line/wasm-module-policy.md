@@ -2,17 +2,19 @@
 
 [中文](wasm-module-policy.zh.md)
 
-Use these host options before `--run`. The loader resolves each key from its built-in default, then the global, group and single-module settings. Resolution happens before parsing the main module or any preload, in either CLI order. A module keeps its resolved parameters for validation, initialization and recompilation.
+Use these host options before `--run` (or run `--help policy` for a concise CLI summary). Module-level keys resolve from built-in defaults, then `global`, then `group`, then `single`. `--wasm-policy-global-add-module` explicitly binds a module to the global policy scope and cannot be combined with group membership or single-module settings. Memory-level keys under `--wasm-policy-memory` override per-memory runtime settings for a specific Wasm memory index after module resolution. Resolution happens before parsing the main module or any preload, regardless of CLI argument order. A module keeps its resolved parameters for validation, initialization, and recompilation.
 
 | Command | Arguments |
 | --- | --- |
 | `--wasm-policy-global` | `KEY VALUE` |
+| `--wasm-policy-global-add-module` | `MODULE` |
 | `--wasm-policy-group` | `GROUP KEY VALUE` |
 | `--wasm-policy-group-add-module` | `GROUP MODULE` |
 | `--wasm-policy-single` | `MODULE KEY VALUE` |
+| `--wasm-policy-memory` | `MODULE MEMORY-INDEX KEY VALUE` |
 | `--wasm-policy-memory-backend` | `MODULE LOCAL-DEFINITION-INDEX BACKEND` |
 
-Use the final registered module name. An explicit main/preload rename takes precedence over the Wasm name section. The supplied file name provides the fallback. Each group needs a setting and at least one loaded member. Each module can belong to one group and have single-module settings. Unknown modules, unused groups, repeated memberships and duplicate keys in a scope produce errors.
+Use the final registered module name (must be valid UTF-8). An explicit main/preload rename takes precedence over the Wasm name section, and the supplied file name provides the fallback. Each group needs at least one setting and at least one loaded member. Each module can join at most one group (and cannot also use `--wasm-policy-global-add-module`). Unknown modules, unused groups, invalid UTF-8 names, repeated memberships, and duplicate keys in a scope produce errors.
 
 ## Parser keys
 
@@ -21,9 +23,9 @@ Use the final registered module name. An explicit main/preload rename takes prec
 | Key | Accepted values |
 | --- | --- |
 | `parser.FEATURE` | `on`, `off` |
-| `parser.limit.TYPE` | Nonnegative decimal count representable by host `size_t` |
+| `parser.limit.TYPE` | Nonnegative decimal count representable by host `size_t` (`-` and `_` are interchangeable in `TYPE`) |
 
-Feature names are `adm`, `memtag`, `custom-page-sizes`, `multi-value`, `reference-types`, `table-instructions`, `multiple-tables`, `bulk-memory`, `sign-extension`, `nontrapping-float-to-int`, `simd`, `extended-const`, `table-initializer`, `relaxed-simd`, `multi-memory`, `threads`, `tail-call`, `memory64`, `table64`, `function-references`, `gc` and `exceptions`. An MTE memory must declare ADM with at least four ignored bits. The MTE declaration, its instructions and its global metadata require both extensions.
+Feature names are `adm`, `memtag`, `custom-page-sizes`, `multi-value`, `reference-types`, `table-instructions`, `multiple-tables`, `bulk-memory`, `sign-extension`, `nontrapping-float-to-int` (`NonTrapping-float-to-int` also accepted), `simd`, `extended-const`, `table-initializer`, `relaxed-simd`, `multi-memory`, `threads`, `tail-call`, `memory64`, `table64`, `function-references`, `gc` and `exceptions`. An MTE memory must declare ADM with at least four ignored bits. The MTE declaration, its instructions and its global metadata require both extensions.
 
 | Parser limit type | Counted records |
 | --- | --- |
@@ -58,14 +60,18 @@ effective limits and each defined memory's resolved tag backend. [Production upd
 | `init.local-defined-FIELD` | Nonnegative decimal count. Fields are `functions`, `codes`, `tables`, `memories`, `globals`, `tags`, `elements`, `datas`. |
 | `init.element-expressions` | Total expression-form entries in all element segments of one module. The process default is 1,048,576. Index-form entries borrow parser storage. |
 | `init.allocation-bytes` | Initial backing bytes per locally defined memory or table, at most the process `initializer allocation-bytes` ceiling. Applies to the defining module and to restored extents. |
-| `runtime.memory-pages` | `MIN` or `MIN:MAX` in the defined memory’s Wasm pages. Each count is a nonnegative decimal `size_t`, with `MAX >= MIN`. |
-| `runtime.memtag` | `checked` (default) maintains and checks tags. `unchecked` maintains tags and skips this module's access comparisons. `no` disables tag operations and storage globally. It cannot be combined with a group or single-module tag mode. |
-| `runtime.memtag-backend` | `auto` (default), `software`, `arm-mte`, `x86-mtt`. Supplies the backend for tagged memories defined by this module. |
+| `runtime.memory-pages` | `MIN` or `MIN:MAX` in the defined memory’s Wasm pages (module scope or `--wasm-policy-memory`). Each count is a nonnegative decimal `size_t`, with `MAX >= MIN`. |
+| `runtime.memory-reservation-bytes` | Nonnegative decimal `uint_least64_t` virtual-address data quota for locally defined linear memories (module scope or `--wasm-policy-memory`). Conflicts with `--runtime-memory-reservation memory` on the same local memory. |
+| `runtime.memtag` | `checked` (default) maintains and checks tags. `unchecked` maintains tags and skips this module's access comparisons. `no` disables tag operations and storage for that module or resolved linear memory (with `--wasm-policy-memory`). Linked modules sharing a resolved linear memory must agree on whether tags are disabled (`no`) versus active (`checked`/`unchecked`). |
+| `runtime.memtag-backend` | `auto` (default), `software`, `arm-mte`, `x86-mtt`. Supplies the backend for tagged memories defined by this module (module scope or `--wasm-policy-memory`). |
+| `runtime.compile-threads` | `default`, `aggressive`, `max-<K>` (`K >= 0`), or signed `ssize_t` integer (including negative offsets from host concurrency, clamped to at least 1). Sets compilation threading for the module. |
+| `runtime.scheduling-policy` | `func_count:<N>` or `code_size:<BYTES>` (positive `size_t`; `-` and `_` are interchangeable in the prefix). Included in the LLVM JIT persistent cache key. |
 | `runtime.interpreter.loop-unwind`, `runtime.interpreter.delay-local`, `runtime.interpreter.instruction-reorder` | `on` or `off` for the corresponding compiled interpreter optimization. |
 | `runtime.interpreter.loop-unwind-max-size` | Nonnegative decimal maximum loop body size in Wasm bytes. |
 | `runtime.interpreter.opcode-combine` | `disable`, `soft`, `heavy`, `extra`, up to the level compiled into the interpreter. |
 | `runtime.llvm.policy` | `default`, `debug`, `fast-compile`, `balanced`, `max` for LLVM full-module translation. |
 | `runtime.llvm.full-policy` | `auto`, `debug`, `legacy-light`, `pb-o1`, `pb-o2`, `pb-o3`. A choice other than `auto` selects the concrete pipeline before the high-level LLVM preset. |
+| `runtime.llvm.cache` | `on` (default) or `off` to enable or bypass persistent LLVM JIT cache lookup and writeback for this module. |
 
 The initializer enforces the smaller of the module count and the process ceiling. A build accepts the translation keys for its compiled backends and passes. The delay-local key requires opcode combining and a compiled `soft` or `heavy` delay-local level. Its switch enables or disables that level. Translation preserves the eligibility rules for each optimization. For example, an interpreter setting cannot authorize a fusion that assumes ordinary addresses on an ADM memory.
 
@@ -81,7 +87,7 @@ uwvm2-ros \
   --run app.wasm
 ```
 
-Here `camera` must define an MTE memory at local definition index zero. The index excludes imports. The per-memory choice overrides the owner's module default. All aliases share the owner's backend, tag field and allocation state. The calling module still masks addresses, checks bounds and executes explicit tag and zeroing operations when ordinary comparisons are off. Another module can check tags on the same memory.
+Here `camera` must define an MTE memory at local definition index zero. `--wasm-policy-memory-backend` indexes local definitions excluding imports, while `--wasm-policy-memory` indexes the module's full Wasm memory space (`0..imports-1` for imported aliases, `imports..` for local definitions; owner-only keys `runtime.memtag-backend`, `runtime.memory-pages`, and `runtime.memory-reservation-bytes` require a locally defined index, whereas `runtime.memtag` applies to both imported aliases and local definitions). The per-memory choice overrides the module layer. All aliases share the owner's backend, tag field and allocation state. The calling module still masks addresses, checks bounds and executes explicit tag and zeroing operations when ordinary comparisons are off. Another module can check tags on the same memory.
 
 WasmMTE needs at least four ADM bits. New software owners use the highest four guest pointer bits. A full snapshot records the field. A restored owner keeps any saved four-bit field inside its ADM bits, including when the receiving VM selects Arm hardware. For memory64 with 16 ADM bits, the saved start can be 48 through 60.
 
@@ -123,10 +129,10 @@ For an ordinary 4 GiB memory32, `0xA0001234` is byte offset `0xA0001234`. For a 
 | Control | Reason for its scope |
 | --- | --- |
 | `--runtime-memory-reservation pool` / `participants` | All local owners share one virtual-address budget in the process. The same command accepts `memory MODULE INDEX BYTES` for one local owner's data quota. |
-| `--wasm-process-initializer-limit TYPE COUNT` | Sets the initializer's hard ceiling across modules. `runtime_modules` bounds the whole linked graph. The other process ceiling names use underscores, for example `local_defined_memories`. |
+| `--wasm-process-initializer-limit TYPE COUNT` | Sets the initializer's hard ceiling across modules. `runtime_modules` bounds the whole linked graph; `-` and `_` are interchangeable in `TYPE`, for example `local_defined_memories` or `local-defined-memories`. |
 | `--wasm-set-resource-limit`, `--wasm-depend-recursion-limit`, `--wasm-memory-grow-strict` | The allocator accounts host bytes, the dependency checker walks the linked graph, and the host chooses the process response to recoverable allocation/commit failure during growth. |
 | `--runtime-memtag-mode`, `--runtime-memtag-action` | The execution threads, signal delivery and dedicated report stream serve the process. |
-| Backend selection, compile threads, scheduling, LLVM exception ABI and the persistent cache directory | The process owns its execution backend, compiler resources, native exception transport and cache. |
+| Backend selection, `--runtime-compile-threads` (accepts `default`, `aggressive`, `max-<K>`, or signed count), scheduling, LLVM exception ABI and the persistent cache directory | Process defaults for execution backend, compiler resources, native exception transport and cache (module compile threads, scheduling, and cache enablement can be specialized per module via `--wasm-policy-*`). |
 | `--wasm-set-preload-module-attribute` | For example, `--wasm-set-preload-module-attribute driver copy 0` permits the native preload bound as `driver` to use the copy interface for caller memory index 0. This grant is independent of the defining Wasm module’s logical pages and group membership. |
 | WASI, ROS and WASI Threads permissions | Each host interface has its own module bindings and permissions. A Wasm policy group confers no host permissions. |
 

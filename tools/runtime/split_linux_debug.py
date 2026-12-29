@@ -100,7 +100,10 @@ class Elf:
 def sha(path):
     """@brief Hash one file without loading the whole binary into Python."""
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        result = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(CHUNK), b""):
+            result.update(chunk)
+        return result.hexdigest()
 
 
 def snapshot(path, expected, destination):

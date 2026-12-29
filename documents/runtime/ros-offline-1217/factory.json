@@ -1,0 +1,26 @@
+{
+ "accepted": {
+  "closed": 1,
+  "constructor": 1,
+  "messages": 1,
+  "reader": 1,
+  "request": "1ed851d21b5bed046e8e71456c967dfe840c96dd4565c2682b3f7112f6f9fa49",
+  "response": "a4ee7dbd54972b833c1e1d56f23ce30750454de2f23dd738630db6d11419f71c"
+ },
+ "default": {
+  "closed": 1,
+  "constructor": 1,
+  "messages": 0,
+  "reader": 1,
+  "request": "1ed851d21b5bed046e8e71456c967dfe840c96dd4565c2682b3f7112f6f9fa49",
+  "response": "a6d78ab00d6994e7dbf7f2c0da16d3b49cace9862ebd1fd0ac2d8fec049e0292"
+ },
+ "restricted": {
+  "closed": 1,
+  "constructor": 1,
+  "messages": 0,
+  "reader": 1,
+  "request": "1ed851d21b5bed046e8e71456c967dfe840c96dd4565c2682b3f7112f6f9fa49",
+  "response": "0af278d5bd9f0c1a52cf29ac3a41aab888746838bb2854e25eff48895d3d242a"
+ }
+}

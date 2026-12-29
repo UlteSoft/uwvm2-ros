@@ -1,0 +1,19 @@
+{
+  "previous_sha256": "5e4bcc526a297f83d9617c380b6010c97345d4a0723e80a245069912a2d82770",
+  "current_sha256": "d8ca2e40b5cc3fd13504700ccff774620ab185aac3f13abf27894dcdaef89b15",
+  "equal_input_variants": 262,
+  "before": {
+    "preserved": 110,
+    "changed": 152
+  },
+  "after_preserved": 262,
+  "restored": 152,
+  "platforms_restored": 23,
+  "native_declared": 7816,
+  "native_embedded": 963,
+  "native_inventory": 8769,
+  "native_offline_examples": 545,
+  "fields_sha256": "ffd86f384ee06e17bdf806e0962f6795ed739e47a29c52ac82f1a7eca488101d",
+  "platforms_sha256": "b233c53130f628c49c07283db1fc9f10c1fb43781c82b6c5e3ba35c4284eb37f",
+  "native-methods_sha256": "6f4c9d835d2559729b0acc4acd0c3d59c74786cde5c5990b65352024d55ab2c7"
+}

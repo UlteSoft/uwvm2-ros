@@ -1,0 +1,220 @@
+{
+  "scope": "Laboratory read-only Rust wasm32 joint state, simulated source, local relay only",
+  "inputs": {
+    "renew2.json": "f65fff3608728a4f6cce639c0c3195b5c7008a6eda01c3b0c0220354f649ad31",
+    "final-short.json": "3bdbd777d94c6eaf5ffe39019c46261519ca1424af1e1336a0394379e42b2a1a",
+    "final-long.json": "cc3126dc103165b5e80022b958f80c2921a3e083fa78d9a837cf9f115ccaa5cf",
+    "final-cut.json": "6b10eff606f8db0c7c2e595e67b1748e8211e804a6439e3af1e3a749a77dc632"
+  },
+  "hosts": [
+    {
+      "host": "x86_64",
+      "successful": {
+        "final-short": 33,
+        "final-long": 99,
+        "final-cut": 3
+      },
+      "total": 135,
+      "interval_min_ms": 3084,
+      "long_first_to_last_seconds": 417.996,
+      "deployment_ms": {
+        "min": 564,
+        "median": 791,
+        "max": 27858
+      },
+      "observed_ranges": {
+        "rss_kib": [
+          26820,
+          26924
+        ],
+        "descriptors": [
+          6,
+          7
+        ],
+        "journal_bytes": [
+          1930,
+          5191
+        ],
+        "journal_files": [
+          3,
+          3
+        ],
+        "disk_free": [
+          67354624,
+          67420160
+        ]
+      },
+      "clean_samples": 135
+    },
+    {
+      "host": "i686",
+      "successful": {
+        "final-short": 33,
+        "final-long": 99,
+        "final-cut": 3
+      },
+      "total": 135,
+      "interval_min_ms": 3366,
+      "long_first_to_last_seconds": 535.688,
+      "deployment_ms": {
+        "min": 884,
+        "median": 1238,
+        "max": 12659
+      },
+      "observed_ranges": {
+        "rss_kib": [
+          16352,
+          16504
+        ],
+        "descriptors": [
+          6,
+          7
+        ],
+        "journal_bytes": [
+          1930,
+          5191
+        ],
+        "journal_files": [
+          3,
+          3
+        ],
+        "disk_free": [
+          67612672,
+          67670016
+        ]
+      },
+      "clean_samples": 135
+    },
+    {
+      "host": "aarch64",
+      "successful": {
+        "final-short": 8,
+        "final-long": 11,
+        "final-cut": 3
+      },
+      "total": 22,
+      "interval_min_ms": 4301,
+      "long_first_to_last_seconds": 104.911,
+      "deployment_ms": {
+        "min": 8189,
+        "median": 10334.5,
+        "max": 16425
+      },
+      "observed_ranges": {
+        "rss_kib": [
+          20940,
+          21020
+        ],
+        "descriptors": [
+          6,
+          6
+        ],
+        "journal_bytes": [
+          1931,
+          5189
+        ],
+        "journal_files": [
+          3,
+          3
+        ],
+        "disk_free": [
+          66236416,
+          66293760
+        ]
+      },
+      "clean_samples": 22
+    },
+    {
+      "host": "armhf",
+      "successful": {
+        "final-short": 8,
+        "final-long": 11,
+        "final-cut": 3
+      },
+      "total": 22,
+      "interval_min_ms": 6541,
+      "long_first_to_last_seconds": 156.623,
+      "deployment_ms": {
+        "min": 9377,
+        "median": 13972.5,
+        "max": 20085
+      },
+      "observed_ranges": {
+        "rss_kib": [
+          14280,
+          14540
+        ],
+        "descriptors": [
+          6,
+          6
+        ],
+        "journal_bytes": [
+          1931,
+          5189
+        ],
+        "journal_files": [
+          3,
+          3
+        ],
+        "disk_free": [
+          51040256,
+          51097600
+        ]
+      },
+      "clean_samples": 22
+    },
+    {
+      "host": "arm",
+      "successful": {
+        "final-short": 8,
+        "final-long": 11,
+        "final-cut": 3
+      },
+      "total": 22,
+      "interval_min_ms": 6449,
+      "long_first_to_last_seconds": 169.055,
+      "deployment_ms": {
+        "min": 10555,
+        "median": 15326.0,
+        "max": 21726
+      },
+      "observed_ranges": {
+        "rss_kib": [
+          17788,
+          17920
+        ],
+        "descriptors": [
+          6,
+          6
+        ],
+        "journal_bytes": [
+          1931,
+          5189
+        ],
+        "journal_files": [
+          3,
+          3
+        ],
+        "disk_free": [
+          49238016,
+          49295360
+        ]
+      },
+      "clean_samples": 22
+    }
+  ],
+  "successful": 336,
+  "boots": 40,
+  "distinct_attempts_including_expiry": 366,
+  "holds": 45,
+  "incidents_per_type": {
+    "changed_rights": 10,
+    "offline": 10,
+    "alarm_unavailable": 10,
+    "interrupted": 10,
+    "power_loss": 5
+  },
+  "expired_rejected_separate": 5,
+  "relay_failure_acks_including_expiry": 40,
+  "issuer": "local unsigned test report"
+}

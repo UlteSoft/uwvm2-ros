@@ -1,0 +1,12 @@
+{
+  "signature_checks": 5187,
+  "source_declarations": 2350,
+  "source_files": 63,
+  "cycle": 419,
+  "excess_arguments": 5180,
+  "qualified_queries": 394,
+  "implementations": 217,
+  "frames": 57,
+  "version": "pymycobot@4.0.8",
+  "scope": "signature_and_argument_transport"
+}

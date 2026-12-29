@@ -1,0 +1,387 @@
+[
+  {
+    "first_byte": 538464480,
+    "block_offset": 536870912,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "68f7329a08d2a6310cd54571357ff138ba02b063f2005d291d2767bdaa99db46",
+    "direct_sha256": "119979cf96d07ec9789f2a5d8787821fa5b819ab65a8fad649976cc79c10b011",
+    "unequal_bytes": 2,
+    "changed_bits_in_common_range": 2,
+    "changes": [
+      {
+        "offset": 538464480,
+        "buffered": 135,
+        "direct": 143,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 538464508,
+        "buffered": 11,
+        "direct": 15,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39192794,
+    "guest_block": 131461,
+    "direct_page": "b49d890025bc71ec68100e024cf1cb000a54f11cfd6eb9d78b8215fefb6b7ed4",
+    "reference_page": "b49d890025bc71ec68100e024cf1cb000a54f11cfd6eb9d78b8215fefb6b7ed4",
+    "cached_page": "20ced154fa400fe593f133f51a0d0f46e9d56b054524a0b9d19283169e466a6d",
+    "same_page": true,
+    "host_block": 497432935,
+    "guest_file": "/usr/lib/x86_64-linux-gnu/libcrypto.so.3",
+    "guest_inode": 82
+  },
+  {
+    "first_byte": 322197472,
+    "block_offset": 318767104,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "162042d686a09cf80f7f6242f157e4cb43145297e94b12d26e294088e70f005a",
+    "direct_sha256": "e3df0837de0411f0da08a95e41f67bc2469112cfa2b0af9eca4ce5c8d6bab664",
+    "unequal_bytes": 4,
+    "changed_bits_in_common_range": 4,
+    "changes": [
+      {
+        "offset": 322197472,
+        "buffered": 68,
+        "direct": 76,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 322197476,
+        "buffered": 77,
+        "direct": 69,
+        "xor": 8,
+        "offset_mod_64": 36
+      },
+      {
+        "offset": 322197480,
+        "buffered": 126,
+        "direct": 118,
+        "xor": 8,
+        "offset_mod_64": 40
+      },
+      {
+        "offset": 322197500,
+        "buffered": 106,
+        "direct": 110,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39108542,
+    "guest_block": 78661,
+    "direct_page": "4b1eae469ae65d2cd03f5f2e1f3fd7fd1ccb8ae68d6022be074e221567e9b1dc",
+    "reference_page": "4b1eae469ae65d2cd03f5f2e1f3fd7fd1ccb8ae68d6022be074e221567e9b1dc",
+    "cached_page": "170539e49ed860db2fdd6f02543b30af3db49e37df1bd94fe5141955d8a8e9e2",
+    "same_page": true,
+    "host_block": 316923712,
+    "guest_file": "/bin/runtime-abi-0-1",
+    "guest_inode": 41
+  },
+  {
+    "first_byte": 383898592,
+    "block_offset": 381681664,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "04de14d78be73fe2a619def49706b14db8f632f1229d4d9c7a47b65377c5f478",
+    "direct_sha256": "b48c0db5501578585a228ceb4636948efeae4ceb289942e3e78826d1a794687a",
+    "unequal_bytes": 4,
+    "changed_bits_in_common_range": 4,
+    "changes": [
+      {
+        "offset": 383898592,
+        "buffered": 50,
+        "direct": 58,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 383898596,
+        "buffered": 224,
+        "direct": 232,
+        "xor": 8,
+        "offset_mod_64": 36
+      },
+      {
+        "offset": 383898600,
+        "buffered": 8,
+        "direct": 0,
+        "xor": 8,
+        "offset_mod_64": 40
+      },
+      {
+        "offset": 383898620,
+        "buffered": 74,
+        "direct": 78,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39362513,
+    "guest_block": 93725,
+    "direct_page": "888227697cafaee9a296a8958d7c57cb0e084cc6069eca4c610853f2de94e71e",
+    "reference_page": "888227697cafaee9a296a8958d7c57cb0e084cc6069eca4c610853f2de94e71e",
+    "cached_page": "be0ac1f3451dd19a815e38c2ceb63eb0ab623a31d4f65a6ce0f10480c66b3fde",
+    "same_page": true,
+    "host_block": 141784050,
+    "guest_file": "/bin/uwvm2-ros",
+    "guest_inode": 44
+  },
+  {
+    "first_byte": 161011680,
+    "block_offset": 159383552,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "504aa9551fece1c0189a71df1fe2867f94d62219435580b4106ae3e474f943b7",
+    "direct_sha256": "4d82afec4ec4602b3a39e500907c1012e71894b320023122e7fe3ec7a5a9c635",
+    "unequal_bytes": 4,
+    "changed_bits_in_common_range": 4,
+    "changes": [
+      {
+        "offset": 161011680,
+        "buffered": 97,
+        "direct": 105,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 161011684,
+        "buffered": 120,
+        "direct": 112,
+        "xor": 8,
+        "offset_mod_64": 36
+      },
+      {
+        "offset": 161011688,
+        "buffered": 8,
+        "direct": 0,
+        "xor": 8,
+        "offset_mod_64": 40
+      },
+      {
+        "offset": 161011708,
+        "buffered": 234,
+        "direct": 238,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39108669,
+    "guest_block": 39309,
+    "direct_page": "436169091eb89709687efdfb25c42701f4781b81e182817d0db701332b27bc33",
+    "reference_page": "436169091eb89709687efdfb25c42701f4781b81e182817d0db701332b27bc33",
+    "cached_page": "13b1855de85f4ba29512b89bdc0913badb21711db43bdcb3258fa37c70678443",
+    "same_page": true,
+    "host_block": 49746795,
+    "guest_file": "/bin/runtime-abi-0-1",
+    "guest_inode": 36
+  },
+  {
+    "first_byte": 459231456,
+    "block_offset": 457179136,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "29f32288db1ef37a6b6dfb1e2aecfaded69ad9b879ba8edfcbd6f01e0cda9f3e",
+    "direct_sha256": "ebe5334d32d531349412d449784859d3fb21757e343ba975930cade66f624ffe",
+    "unequal_bytes": 2,
+    "changed_bits_in_common_range": 2,
+    "changes": [
+      {
+        "offset": 459231456,
+        "buffered": 87,
+        "direct": 95,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 459231484,
+        "buffered": 91,
+        "direct": 95,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39470370,
+    "guest_block": 112117,
+    "direct_page": "eb7e4ed9c87b78fc3b2773c03aee92532b087dff25da4fae04040b5de71e2096",
+    "reference_page": "eb7e4ed9c87b78fc3b2773c03aee92532b087dff25da4fae04040b5de71e2096",
+    "cached_page": "8a360cc00a522964809f67a7e6138167fafcbc11adf7d67e8e7ff76a9eefaf13",
+    "same_page": true,
+    "host_block": 282912441,
+    "guest_file": "/bin/uwvm2-ros",
+    "guest_inode": 44
+  },
+  {
+    "first_byte": 29807840,
+    "block_offset": 29360128,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "6961e774aa4b732a578a41f9af6d27922310a4d6036b6dfdf9f325e2ddc3fdf1",
+    "direct_sha256": "8f93fe71bc19b2aaa8af1ff2bce4123221e8f76cecc04a36ac5e5b61e383d6c0",
+    "unequal_bytes": 2,
+    "changed_bits_in_common_range": 2,
+    "changes": [
+      {
+        "offset": 29807840,
+        "buffered": 87,
+        "direct": 95,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 29807868,
+        "buffered": 107,
+        "direct": 111,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39470432,
+    "guest_block": 7277,
+    "direct_page": "95442c40eeec4e0cd783edbc66307299a41cef77bfdeeecc42f3a2cdc1c4203e",
+    "reference_page": "95442c40eeec4e0cd783edbc66307299a41cef77bfdeeecc42f3a2cdc1c4203e",
+    "cached_page": "5d4a5a641a08952f512246556d4c00d0fc0e2a4cfb7fa1ad2395843039592747",
+    "same_page": true,
+    "host_block": 439085095,
+    "guest_file": "/bin/cosign",
+    "guest_inode": 32
+  },
+  {
+    "first_byte": 421779424,
+    "block_offset": 419430400,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "1279e760d89fc01006f52f8dd07b3d6a37c0b2f2c5f97a22d1ac16840c625769",
+    "direct_sha256": "8e73b5dcb8b02cbbeb4cc94935d0e2b7e5fa43abc71a43e9226360f01a547a7a",
+    "unequal_bytes": 4,
+    "changed_bits_in_common_range": 4,
+    "changes": [
+      {
+        "offset": 421779424,
+        "buffered": 247,
+        "direct": 255,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 421779428,
+        "buffered": 241,
+        "direct": 249,
+        "xor": 8,
+        "offset_mod_64": 36
+      },
+      {
+        "offset": 421779432,
+        "buffered": 203,
+        "direct": 195,
+        "xor": 8,
+        "offset_mod_64": 40
+      },
+      {
+        "offset": 421779452,
+        "buffered": 200,
+        "direct": 204,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39611799,
+    "guest_block": 102973,
+    "direct_page": "6441bb49483c796065dca84f97a61c866c7fe28540e6f34d871897912d899bd8",
+    "reference_page": "6441bb49483c796065dca84f97a61c866c7fe28540e6f34d871897912d899bd8",
+    "cached_page": "b471ab2b7c9e99d59105bee291db33edb85c176a18f007f7cae44fd6b17cecdb",
+    "same_page": true,
+    "host_block": 360845032,
+    "guest_file": "/bin/uwvm2-ros",
+    "guest_inode": 44
+  },
+  {
+    "first_byte": 411489248,
+    "block_offset": 411041792,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "e1b993130f048c35a0c5052f6b34d4de34c477b2fdd03a1075af010c628622cf",
+    "direct_sha256": "a84bc2f63f271b79ddac7e7429e3c2dae9b85b0451f33960f6f84a07b917a99d",
+    "unequal_bytes": 4,
+    "changed_bits_in_common_range": 4,
+    "changes": [
+      {
+        "offset": 411489248,
+        "buffered": 164,
+        "direct": 172,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 411489252,
+        "buffered": 254,
+        "direct": 246,
+        "xor": 8,
+        "offset_mod_64": 36
+      },
+      {
+        "offset": 411489256,
+        "buffered": 141,
+        "direct": 133,
+        "xor": 8,
+        "offset_mod_64": 40
+      },
+      {
+        "offset": 411489276,
+        "buffered": 11,
+        "direct": 15,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39193015,
+    "guest_block": 100461,
+    "direct_page": "2d6662d51a862a86689c421a9a191ce48f6a6333b95f38ba1b9ce7e99ac9c14a",
+    "reference_page": "2d6662d51a862a86689c421a9a191ce48f6a6333b95f38ba1b9ce7e99ac9c14a",
+    "cached_page": "bc803489eca53e5a5aa4be6903a97d3cd747c12c99699392d0598b1ae56ad596",
+    "same_page": true,
+    "host_block": 170061933,
+    "guest_file": "/bin/uwvm2-ros",
+    "guest_inode": 44
+  },
+  {
+    "first_byte": 184898784,
+    "block_offset": 184549376,
+    "buffered_length": 4194304,
+    "direct_length": 4194304,
+    "buffered_sha256": "eaa3ef7c5fe15c1c1b39676c3187c2606d54937b7006c827fba32af8c552fa6c",
+    "direct_sha256": "6474ec9d7321a1375c96a451a6e9f903dae6746d935f04190abb2db714f76800",
+    "unequal_bytes": 2,
+    "changed_bits_in_common_range": 2,
+    "changes": [
+      {
+        "offset": 184898784,
+        "buffered": 244,
+        "direct": 252,
+        "xor": 8,
+        "offset_mod_64": 32
+      },
+      {
+        "offset": 184898812,
+        "buffered": 248,
+        "direct": 252,
+        "xor": 4,
+        "offset_mod_64": 60
+      }
+    ],
+    "inode": 39470072,
+    "guest_block": 45141,
+    "direct_page": "598aade55727d3e46c68dc4054a72e30516ac05625f657f72a3a1aecdbd8a04c",
+    "reference_page": "598aade55727d3e46c68dc4054a72e30516ac05625f657f72a3a1aecdbd8a04c",
+    "cached_page": "374c2b2566a95d2d1e1223fdf5eedf797935e733c0d7a24a827ba125f96bc8ba",
+    "same_page": true,
+    "host_block": 447287142,
+    "guest_file": "/bin/runtime-abi-0-1",
+    "guest_inode": 36
+  }
+]

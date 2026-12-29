@@ -1,0 +1,107 @@
+--- classic.py
++++ classic.py
+@@ -12 +11,0 @@
+-        self._assets=tuple(a["name"] for a in self.spec["arguments"] if a.get("asset"))
+@@ -21,14 +20,3 @@
+-    def _invoke(self, args, deadline):
+-        library = self.lease.library
+-        if library.has_symbol(self.name):
+-            if time.monotonic_ns() >= deadline:
+-                raise TimeoutError("classic Kinova SDK deadline expired before invocation")
+-            return self.lease.module.invoke(library, self.name, args)
+-        adapter = self.lease.header_adapter(self.key, self.route["sha256"])
+-        if adapter is None:
+-            raise NotImplementedError("the installed vendor ELF needs a commissioned adapter for " + self.name)
+-        if time.monotonic_ns() >= deadline:
+-            raise TimeoutError("classic Kinova SDK deadline expired before invocation")
+-        return adapter(args, deadline)
+-
+-    def _with_assets(self, args, deadline):
++    def transact(self,data,deadline):
++        args=self.request(data)
++        if time.monotonic_ns()>=deadline or not self.lease.authorize(self.key,args,deadline):raise PermissionError("inactive classic Kinova SDK grant")
+@@ -36,26 +24,19 @@
+-            for name in self._assets:
+-                digest = bytes(args[name])
+-                asset = stack.enter_context(self.lease.open_verified_asset(digest))
+-                if not stat.S_ISREG(os.fstat(asset.fileno()).st_mode):
+-                    raise ValueError("a commissioned firmware artifact must be a regular file")
+-                dst = hashlib.sha256()
+-                asset.seek(0)
+-                for block in iter(lambda: asset.read(1 << 20), b""):
+-                    if time.monotonic_ns() >= deadline:
+-                        raise TimeoutError("firmware verification deadline")
+-                    dst.update(block)
+-                if dst.digest() != digest:
+-                    raise ValueError("firmware digest mismatch")
+-                asset.seek(0)
+-                args[name] = asset.fileno()
+-            return self._invoke(args, deadline)
+-
+-    def transact(self, data, deadline):
+-        args = self.request(data)
+-        if time.monotonic_ns() >= deadline or not self.lease.authorize(self.key, args, deadline):
+-            raise PermissionError("inactive classic Kinova SDK grant")
+-        result = self._with_assets(args, deadline) if self._assets else self._invoke(args, deadline)
+-        if time.monotonic_ns() >= deadline:
+-            raise TimeoutError("classic Kinova SDK deadline expired")
+-        return b"\0" + self.api.encode(self.route["response"], result)
+-
++            for item in self.spec["arguments"]:
++                if item.get("asset"):
++                    digest=bytes(args[item["name"]])
++                    asset=stack.enter_context(self.lease.open_verified_asset(digest))
++                    if not stat.S_ISREG(os.fstat(asset.fileno()).st_mode):raise ValueError("a commissioned firmware artifact must be a regular file")
++                    dst=hashlib.sha256();asset.seek(0)
++                    for block in iter(lambda:asset.read(1<<20),b""):
++                        if time.monotonic_ns()>=deadline:raise TimeoutError("firmware verification deadline")
++                        dst.update(block)
++                    if dst.digest()!=digest:raise ValueError("firmware digest mismatch")
++                    asset.seek(0);args[item["name"]]=asset.fileno()
++            if self.lease.library.has_symbol(self.name):
++                result=self.lease.module.invoke(self.lease.library,self.name,args)
++            else:
++                adapter=self.lease.header_adapter(self.key,self.route["sha256"])
++                if adapter is None:raise NotImplementedError("the installed vendor ELF needs a commissioned adapter for "+self.name)
++                result=adapter(args,deadline)
++        if time.monotonic_ns()>=deadline:raise TimeoutError("classic Kinova SDK deadline expired")
++        return b"\0"+self.api.encode(self.route["response"],result)
+--- drfl_native.py
++++ drfl_native.py
+@@ -50,3 +49,0 @@
+-        # Keep typed entry points local to this exact verified library.
+-        # Arguments, result storage and device handles stay per call.
+-        self._bindings={}
+@@ -119,18 +115,0 @@
+-    def _binding(self, key, method):
+-        binding = self._bindings.get(key)
+-        if binding is None:
+-            result = method["return"]
+-            kind = result["kind"]
+-            if kind == "text":
+-                capacity = TEXT_CAP
+-            elif kind == "create":
+-                capacity = C.sizeof(C.c_void_p)
+-            else:
+-                capacity = self.size(result["wire"]) if "wire" in result else 0
+-            fn = getattr(self.lib, "u2ros_call_" + hashlib.sha256(key.encode()).hexdigest()[:16])
+-            fn.argtypes = [C.c_void_p, C.POINTER(C.c_void_p), C.c_void_p, C.c_size_t]
+-            fn.restype = C.c_int64
+-            binding = fn, capacity, C.c_void_p * len(method["params"])
+-            self._bindings[key] = binding
+-        return binding
+-
+@@ -167,5 +146 @@
+-                        fmt = wire.FORMATS.get(p["base"])
+-                        if fmt is not None:
+-                            data = struct.pack("<" + str(len(val)) + fmt, *val)
+-                        else:
+-                            data = b"".join(self.pack(p["base"], x) for x in val)
++                        data=b"".join(self.pack(p["base"],x) for x in val)
+@@ -186,2 +161,4 @@
+-        func,cap,argv_type=self._binding(key,m)
+-        argv=argv_type(*args)
++        argv=(C.c_void_p*len(args))(*args)
++        func=getattr(self.lib,"u2ros_call_"+hashlib.sha256(key.encode()).hexdigest()[:16])
++        func.argtypes=[C.c_void_p,C.POINTER(C.c_void_p),C.c_void_p,C.c_size_t];func.restype=C.c_int64
++        cap=TEXT_CAP if kind=="text" else C.sizeof(C.c_void_p) if new else self.size(r["wire"]) if "wire" in r else 0

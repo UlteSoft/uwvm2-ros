@@ -255,6 +255,7 @@ public:
 {
     if(pointer_type == nullptr) [[unlikely]] { return nullptr; }
     threaded_host_emission_scope::observe_absolute_pointer();
+    ::uwvm2::runtime::compiler::shared::strict_float_jit::record_unrelocatable_symbol();
 
     auto& llvm_context{pointer_type->getContext()};
     auto llvm_intptr_type{::llvm::Type::getIntNTy(llvm_context, static_cast<unsigned>(sizeof(::std::uintptr_t) * 8u))};
@@ -284,6 +285,7 @@ template <typename FunctionPtr>
     auto const function_address{get_llvm_runtime_bridge_function_address(function_pointer)};
     if(function_address == 0u) [[unlikely]] { return nullptr; }
     threaded_host_emission_scope::observe_absolute_pointer();
+    ::uwvm2::runtime::compiler::shared::strict_float_jit::record_unrelocatable_symbol();
     auto llvm_intptr_type{::llvm::Type::getIntNTy(llvm_context, static_cast<unsigned>(sizeof(::std::uintptr_t) * 8u))};
     auto llvm_address{::llvm::ConstantInt::get(llvm_intptr_type, function_address)};
     return ::llvm::ConstantExpr::getIntToPtr(llvm_address, get_llvm_pointer_type(function_type));
@@ -299,6 +301,7 @@ template <typename FunctionPtr>
     get_llvm_jit_host_address_value(::llvm::IRBuilder<>& ir_builder, ::std::uintptr_t host_address, ::llvm::StringRef name_prefix) noexcept
 {
     if(host_address == 0u) [[unlikely]] { return nullptr; }
+    ::uwvm2::runtime::compiler::shared::strict_float_jit::record_unrelocatable_symbol();
 
     // The helper must attach the address carrier to the same LLVM module that owns the insertion point; otherwise MCJIT
     // may materialize a relocation against a different object image than the one containing the generated code.
@@ -465,6 +468,7 @@ template <auto Function>
         case threaded_host_emission_scope::selection::ordinary: break;
     }
     ::llvm::sys::DynamicLibrary::AddSymbol(symbol_name_ref, reinterpret_cast<void*>(function_address));
+    ::uwvm2::runtime::compiler::shared::strict_float_jit::record_dynamic_symbol(symbol_name_ref, reinterpret_cast<void*>(function_address));
 #if defined(__riscv) && defined(__riscv_xlen) && (__riscv_xlen == 64)
     // The nearby pointer carrier uses R_RISCV_64 to rebind a far bridge on
     // every materialization. No current-process address enters the object.
@@ -618,6 +622,7 @@ template<auto Ordinary, auto Managed>
         // before touching LLVM's process-global symbol map so the fail-closed path has no externally visible side effect.
         if(existing == nullptr || existing->getValueType() != object_type || !existing->isDeclaration()) [[unlikely]] { return nullptr; }
         ::llvm::sys::DynamicLibrary::AddSymbol(symbol_name_ref, reinterpret_cast<void*>(host_address));
+        ::uwvm2::runtime::compiler::shared::strict_float_jit::record_dynamic_symbol(symbol_name_ref, reinterpret_cast<void*>(host_address));
 #if defined(__i386__) || defined(_M_IX86) || defined(__aarch64__) || defined(__arm64__) || defined(_M_ARM64) || \
     (defined(__riscv) && defined(__riscv_xlen) && (__riscv_xlen == 64))
         return get_llvm_relocatable_host_symbol_pointer(ir_builder, existing);
@@ -631,6 +636,7 @@ template<auto Ordinary, auto Managed>
     global->setLinkage(::llvm::GlobalValue::ExternalLinkage);
     global->setInitializer(nullptr);
     ::llvm::sys::DynamicLibrary::AddSymbol(symbol_name_ref, reinterpret_cast<void*>(host_address));
+    ::uwvm2::runtime::compiler::shared::strict_float_jit::record_dynamic_symbol(symbol_name_ref, reinterpret_cast<void*>(host_address));
 #if defined(__i386__) || defined(_M_IX86) || defined(__aarch64__) || defined(__arm64__) || defined(_M_ARM64) || \
     (defined(__riscv) && defined(__riscv_xlen) && (__riscv_xlen == 64))
     // The target only addresses nearby JIT storage. Its pointer initializer
@@ -657,13 +663,16 @@ template<auto Ordinary, auto Managed>
 }
 
 // Every direct guest-memory store must stay observable until it either writes the mapped byte range or faults in a
-// guard page. Centralizing both properties prevents integer and floating-point opcode families from drifting apart.
+// guard page. Software-bounded private stores cannot fault in a guard page and carry linear-data TBAA.
 [[nodiscard]] inline constexpr ::llvm::StoreInst*
-    finalize_llvm_jit_direct_memory_store(::llvm::StoreInst* store_inst, ::llvm::Align memory_alignment) noexcept
+    finalize_llvm_jit_direct_memory_store(::llvm::StoreInst* store_inst, ::llvm::Align memory_alignment,
+                                          bool preserve_access = true) noexcept
 {
     if(store_inst == nullptr) [[unlikely]] { return nullptr; }
     store_inst->setAlignment(memory_alignment);
-    store_inst->setVolatile(true);
+    store_inst->setVolatile(preserve_access);
+    store_inst->setMetadata(::llvm::LLVMContext::MD_tbaa,
+        get_llvm_jit_tbaa_access_tag(store_inst->getContext(), "uwvm.tbaa.linear_data"));
     return store_inst;
 }
 
@@ -916,7 +925,17 @@ inline constexpr CallSite* apply_llvm_jit_calling_conv(CallSite* call_inst, ::ll
 [[nodiscard]] inline ::llvm::Value* llvm_jit_ros_provenance(::llvm::IRBuilder<>& builder) noexcept
 {
     auto const function{builder.GetInsertBlock()->getParent()};
-    auto const incoming{function->getValueSymbolTable()->lookup("uwvm.ros.provenance")};
+    ::llvm::Value* incoming{};
+    for(auto& arg : function->args())
+    {
+        if(function->getAttributes().hasParamAttr(arg.getArgNo(), "uwvm.ros.provenance"))
+        { incoming = &arg; break; }
+    }
+    if(incoming == nullptr)
+    {
+        if(auto const* vst{function->getValueSymbolTable()}; vst != nullptr)
+        { incoming = vst->lookup("uwvm.ros.provenance"); }
+    }
     if(incoming == nullptr) { return nullptr; }
     auto const owner{function->getMetadata("uwvm.ros.owner")};
     if(owner == nullptr) { return incoming; } // Checked tail adapters forward their caller's token.
@@ -1089,9 +1108,49 @@ inline constexpr CallSite* apply_llvm_jit_wasm_calling_conv(CallSite* call_inst)
 {
     if(call_inst == nullptr) { return nullptr; }
     auto ret{apply_llvm_jit_calling_conv(call_inst, get_llvm_jit_typed_calling_conv(*call_inst->getFunctionType()))};
+#if defined(__linux__) && (defined(__i386__) || defined(__x86_64__))
+    // A cross-arity musttail can move the return address within the argument area.
+    // An unwinder visits the final callee without executing its callee-pop ret.
+    // Keep the caller's CFA and spills anchored to the frame pointer across a private TailCC call.
+    if(ret->getCallingConv() == ::llvm::CallingConv::Tail)
+    { ret->getFunction()->addFnAttr("frame-pointer", "all"); }
+#endif
     apply_llvm_jit_no_tail_call_marker(ret);
     return ret;
 }
+
+#if defined(__linux__) && (defined(__i386__) || defined(__x86_64__))
+inline void restore_x86_tail_invoke_stacks(::llvm::Function& function)
+{
+    if(!function.hasPersonalityFn()) { return; }
+    for(auto& block: function)
+    {
+        auto* const landing{block.getLandingPadInst()};
+        if(landing == nullptr) { continue; }
+        bool private_tail_call{};
+        for(auto* predecessor: ::llvm::predecessors(&block))
+        {
+            auto const* invoke{::llvm::cast<::llvm::InvokeInst>(predecessor->getTerminator())};
+            if(invoke->getCallingConv() == ::llvm::CallingConv::Tail) { private_tail_call = true; break; }
+        }
+        if(!private_tail_call) { continue; }
+
+        // Save the actual native SP of each invoking edge, including ordinary C
+        // invokes that share this landing pad. On a tail transfer the final callee's
+        // argument area can be larger or smaller than the original invoke's area.
+        // Re-enter the caller with its own SP before a cleanup or host call uses it.
+        ::llvm::IRBuilder<> entry{landing};
+        auto* const saved{entry.CreatePHI(entry.getPtrTy(), block.getNumUses(), "x86.invoke.sp")};
+        for(auto* predecessor: ::llvm::predecessors(&block))
+        {
+            ::llvm::IRBuilder<> before{predecessor->getTerminator()};
+            saved->addIncoming(before.CreateStackSave(), predecessor);
+        }
+        entry.SetInsertPoint(landing->getNextNode());
+        entry.CreateStackRestore(saved);
+    }
+}
+#endif
 
 // Return the byte size used by the raw bridge ABI for one Wasm scalar value.  These sizes intentionally match the
 // parser's Wasm scalar storage types, not any native C++ promotion rules.
@@ -3672,6 +3731,12 @@ inline constexpr void populate_runtime_memory_access_info_mmap_fields(runtime_me
                     result.max_limit_memory_length = max_limit_from_limits(*result.effective_page_limits);
                     result.max_limit_memory_length = ::uwvm2::runtime::compiler::shared::wasm_memory64::owner_growth_limit_bytes(defined_memory->memory, result.max_limit_memory_length);
                     result.custom_page_size_log2 = defined_memory->memory.custom_page_size_log2;
+                    result.direct_memory_is_shared = ::uwvm2::runtime::wasm_threads::is_shared(defined_memory->memory);
+                    auto const page_log2{result.custom_page_size_log2};
+                    auto const min_pages{static_cast<::std::uint_least64_t>(defined_memory->effective_limits.min)};
+                    if(page_log2 < ::std::numeric_limits<::std::size_t>::digits &&
+                       min_pages <= (::std::numeric_limits<::std::size_t>::max() >> page_log2))
+                    { result.declared_minimum_byte_length = static_cast<::std::size_t>(min_pages) << page_log2; }
                     populate_runtime_memory_access_info_mmap_fields(result, defined_memory->memory);
                     return result;
                 }
@@ -4978,7 +5043,7 @@ template<bool Address64>
 using llvm_jit_bulk_address_t = ::std::conditional_t<Address64, runtime_wasm_i64, runtime_wasm_i32>;
 
 template<typename Integer>
-[[nodiscard]] inline constexpr ::std::uint_least64_t llvm_jit_bulk_unsigned(Integer value) noexcept
+[[nodiscard]] UWVM_ALWAYS_INLINE inline constexpr ::std::uint_least64_t llvm_jit_bulk_unsigned(Integer value) noexcept
 { return static_cast<::std::make_unsigned_t<Integer>>(value); }
 
 [[nodiscard]] inline constexpr ::std::size_t llvm_jit_bulk_diagnostic_length(::std::uint_least64_t length) noexcept
@@ -4987,53 +5052,39 @@ template<typename Integer>
     return length > maximum ? maximum : static_cast<::std::size_t>(length);
 }
 
+// Only native mmap objects reach this bridge. Their bases are stable while
+// the module is live. Growth publishes a larger length with release semantics.
+// Acquire each size once and keep the full offsets until both ranges pass.
+// Local providers can relocate and must keep their provider-owned transfer.
+UWVM_ALWAYS_INLINE inline void llvm_jit_mapped_memory_copy(
+    ::std::uintptr_t destination_address, ::std::uintptr_t source_address,
+    ::std::uint_least64_t destination, ::std::uint_least64_t source, ::std::uint_least64_t length) noexcept
+{
+    namespace wide = ::uwvm2::runtime::compiler::shared::wasm_memory64;
+    using ::uwvm2::object::memory::linear::published_memory_length;
+    static_assert(runtime_native_memory_t::can_mmap);
+    auto const dst{reinterpret_cast<runtime_native_memory_t const*>(destination_address)};
+    auto const src{reinterpret_cast<runtime_native_memory_t const*>(source_address)};
+    if(dst == nullptr || src == nullptr) [[unlikely]] { llvm_jit_memory_bridge_trap(); }
+    auto const source_size{published_memory_length(*src)};
+    auto const destination_size{dst == src ? source_size : published_memory_length(*dst)};
+    if(length != 0u && (!dst->memory_begin || !src->memory_begin)) [[unlikely]] { llvm_jit_memory_bridge_trap(); }
+    auto const status{wide::copy(dst->memory_begin, destination_size, src->memory_begin, source_size, destination, source, length)};
+    if(status != wide::bulk_error::none) [[unlikely]]
+    {
+        bool const source_failed{status == wide::bulk_error::source};
+        llvm_jit_memory_bridge_trap(0uz, 0u, {source_failed ? source : destination, false},
+            source_failed ? source_size : destination_size, llvm_jit_bulk_diagnostic_length(length));
+    }
+}
+
 template<bool Destination64, bool Source64>
 inline void llvm_jit_memory64_copy_bridge(::std::uintptr_t destination_address, ::std::uintptr_t source_address,
     llvm_jit_bulk_address_t<Destination64> destination_value, llvm_jit_bulk_address_t<Source64> source_value,
     llvm_jit_bulk_address_t<Destination64 && Source64> length_value) noexcept
 {
-    namespace wide = ::uwvm2::runtime::compiler::shared::wasm_memory64;
-    // Native memory objects come from validated relocation records. Wasm
-    // operands below are byte offsets, never interpreted as native object pointers.
-    // [live runtime memory object] or null, checked before a snapshot is acquired.
-    auto const destination_memory{reinterpret_cast<runtime_native_memory_t*>(destination_address)};
-    auto const source_memory{reinterpret_cast<runtime_native_memory_t*>(source_address)};
-    if(destination_memory == nullptr || source_memory == nullptr) [[unlikely]] { llvm_jit_memory_bridge_trap(); }
-    auto const destination{llvm_jit_bulk_unsigned(destination_value)};
-    auto const source{llvm_jit_bulk_unsigned(source_value)};
-    auto const length{llvm_jit_bulk_unsigned(length_value)};
-    auto const transfer{[&](::std::byte* destination_begin, ::std::size_t destination_size,
-                           ::std::byte* source_begin, ::std::size_t source_size) noexcept
-    {
-        auto const status{wide::copy(destination_begin, destination_size, source_begin, source_size,
-                                     destination, source, length)};
-        if(status != wide::bulk_error::none) [[unlikely]]
-        {
-            bool const source_failed{status == wide::bulk_error::source};
-            llvm_jit_memory_bridge_trap(0uz, 0u, {source_failed ? source : destination, false},
-                source_failed ? source_size : destination_size, llvm_jit_bulk_diagnostic_length(length));
-        }
-        return true;
-    }};
-    if(destination_memory == source_memory)
-    {
-        static_cast<void>(llvm_jit_with_bulk_memory_snapshot(*destination_memory,
-            [&](::std::byte* begin, ::std::size_t size) noexcept { return transfer(begin, size, begin, size); }));
-        return;
-    }
-    bool const destination_first{destination_address < source_address};
-    auto& first{destination_first ? *destination_memory : *source_memory};
-    auto& second{destination_first ? *source_memory : *destination_memory};
-    static_cast<void>(llvm_jit_with_bulk_memory_snapshot(first, [&](::std::byte* first_begin, ::std::size_t first_size) noexcept
-    {
-        return llvm_jit_with_bulk_memory_snapshot(second, [&](::std::byte* second_begin, ::std::size_t second_size) noexcept
-        {
-            // [two pinned/stable allocations]; the transfer forms byte pointers
-            // only after checking both complete full-width ranges.
-            return destination_first ? transfer(first_begin, first_size, second_begin, second_size) :
-                                       transfer(second_begin, second_size, first_begin, first_size);
-        });
-    }));
+    llvm_jit_mapped_memory_copy(destination_address, source_address, llvm_jit_bulk_unsigned(destination_value),
+                                llvm_jit_bulk_unsigned(source_value), llvm_jit_bulk_unsigned(length_value));
 }
 
 template<bool Address64>
@@ -5105,8 +5156,7 @@ inline constexpr void llvm_jit_memory_copy_bridge(::std::uintptr_t memory_addres
 }
 
 
-// A distinct source/destination pair keeps both allocations stable in total object-address order.
-// The alias case reuses the one-lock bridge. Both ranges are checked before a byte is written.
+// Keep the single-memory path for aliased memory objects.
 inline constexpr void llvm_jit_cross_native_memory_copy_bridge(::std::uintptr_t destination_address,
     ::std::uintptr_t source_address, runtime_wasm_i32 dst_i32, runtime_wasm_i32 src_i32, runtime_wasm_i32 len_i32) noexcept
 {
@@ -5115,38 +5165,8 @@ inline constexpr void llvm_jit_cross_native_memory_copy_bridge(::std::uintptr_t 
         llvm_jit_memory_copy_bridge(destination_address, dst_i32, src_i32, len_i32);
         return;
     }
-    // Host object addresses are relocation records emitted from the validated module graph, never Wasm addresses.
-    auto const destination{reinterpret_cast<runtime_native_memory_t*>(destination_address)};
-    auto const source{reinterpret_cast<runtime_native_memory_t*>(source_address)};
-    if(destination == nullptr || source == nullptr) { llvm_jit_memory_bridge_trap(); }
-    auto const dst{static_cast<::std::size_t>(llvm_jit_wasm_i32_bits_to_u32(dst_i32))};
-    auto const src{static_cast<::std::size_t>(llvm_jit_wasm_i32_bits_to_u32(src_i32))};
-    auto const len{static_cast<::std::size_t>(llvm_jit_wasm_i32_bits_to_u32(len_i32))};
-    bool const destination_first{destination_address < source_address};
-    auto& first{destination_first ? *destination : *source};
-    auto& second{destination_first ? *source : *destination};
-    static_cast<void>(llvm_jit_with_bulk_memory_snapshot(first, [&](::std::byte* first_begin, ::std::size_t first_length) constexpr noexcept
-    {
-        return llvm_jit_with_bulk_memory_snapshot(second, [&](::std::byte* second_begin, ::std::size_t second_length) constexpr noexcept
-        {
-            // Both snapshot pointers are protected by live access guards for the entire transfer.
-            auto const dst_begin{destination_first ? first_begin : second_begin};
-            auto const src_begin{destination_first ? second_begin : first_begin};
-            auto const dst_length{destination_first ? first_length : second_length};
-            auto const src_length{destination_first ? second_length : first_length};
-            if(llvm_jit_bulk_memory_range_oob(src, len, src_length))
-                { llvm_jit_memory_bridge_trap(0uz, 0u, {.offset = src, .offset_65_bit = false}, src_length, len); }
-            if(llvm_jit_bulk_memory_range_oob(dst, len, dst_length))
-                { llvm_jit_memory_bridge_trap(0uz, 0u, {.offset = dst, .offset_65_bit = false}, dst_length, len); }
-            if(len != 0uz)
-            {
-                if(dst_begin == nullptr || src_begin == nullptr) { llvm_jit_memory_bridge_trap(); }
-                // [dst, dst+len) and [src, src+len) are inside their respective guarded snapshots.
-                ::std::memmove(dst_begin + dst, src_begin + src, len);
-            }
-            return true;
-        });
-    }));
+    llvm_jit_mapped_memory_copy(destination_address, source_address, llvm_jit_bulk_unsigned(dst_i32),
+                                llvm_jit_bulk_unsigned(src_i32), llvm_jit_bulk_unsigned(len_i32));
 }
 
 // Host providers can relocate their allocations during grow. Retain no provider snapshot pointer:
@@ -7343,9 +7363,34 @@ struct runtime_local_func_llvm_jit_emit_state_t
     // Enables expensive LLVM verifier checks on generated functions/modules.
     bool verify_llvm_jit_ir{default_verify_llvm_jit_ir};
     bool execute_memtag{true};
-#if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
+    bool use_module_memory_policy{};
+    bool last_direct_pointer_software_bounded{};
+
+    [[nodiscard]] constexpr bool memory_executes_memtag(::std::size_t memory_index) const noexcept
+    {
+        if(use_module_memory_policy && local_func_storage_ptr != nullptr && local_func_storage_ptr->runtime_module_ptr != nullptr)
+        {
+            return local_func_storage_ptr->runtime_module_ptr->memory_checks_tags(memory_index);
+        }
+        return execute_memtag;
+    }
+    [[nodiscard]] constexpr bool current_memory_executes_memtag() const noexcept
+    {
+        return memory_executes_memtag(current_memory_index);
+    }
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+    // Computed lazily, once per function with shared software tag checks.
+    bool shared_owner_count_checked{};
+    bool unique_shared_owner{};
     ::llvm::AllocaInst* shared_memtag_reader_length{};
     ::llvm::Value* shared_memtag_gate{};
+    ::llvm::Function* shared_memtag_release_helper{};
+    bool shared_private_lease_checked{};
+    bool shared_private_lease_eligible{};
+    bool shared_memtag_private_metadata_emitted{};
+    bool last_direct_pointer_plain_private_nontrapping{};
 #endif
 
     // Forces Wasm calls through the runtime raw bridge instead of direct typed declarations.
@@ -7648,7 +7693,10 @@ struct runtime_local_func_llvm_jit_emit_state_t
 [[nodiscard]] inline constexpr bool emit_runtime_local_func_llvm_jit_native_provenance(
     runtime_local_func_llvm_jit_emit_state_t& state, ::std::size_t wasm_offset) noexcept
 {
-    if((::uwvm2::extension::memtag::asynchronous_requested() || ::uwvm2::extension::memtag::logging_requested()) && state.ir_builder &&
+    auto const async_req{::uwvm2::extension::memtag::asynchronous_requested()};
+    auto const logging_req{::uwvm2::extension::memtag::logging_requested()};
+    auto const track_async{async_req && !::uwvm2::extension::memtag::software_asymmetric_fast_trap()};
+    if((track_async || logging_req) && state.ir_builder &&
        state.ir_builder->GetInsertBlock() && !llvm_jit_basic_block_has_terminator(state.ir_builder->GetInsertBlock()) &&
        !state.control_stack.empty() && state.control_stack.back().is_reachable)
     {
@@ -7660,16 +7708,20 @@ struct runtime_local_func_llvm_jit_emit_state_t
         // Pure control transfer has neither a tag check nor a host buffer.
         // Sync/log has no pending stream to drain. Actual call, memory and GC
         // helpers still publish their own source (or a direct cold proof below).
-        bool const sync_log_control{!::uwvm2::extension::memtag::asynchronous_requested() &&
+        bool const sync_log_control{!track_async &&
             ((op>=0x08u && op<=0x0fu) || op==0x1fu || op==0xd5u || op==0xd6u)};
-        if(::uwvm2::runtime::memtag::deferred::tracked_opcode(op) && !sync_log_control)
+        bool const hw_asymm_draining_only{::uwvm2::extension::memtag::asymmetric_requested() &&
+            ::uwvm2::extension::memtag::hardware_checked_access_requested() && !logging_req};
+        if((hw_asymm_draining_only ? ::uwvm2::runtime::memtag::deferred::draining_opcode(op)
+                                   : ::uwvm2::runtime::memtag::deferred::tracked_opcode(op)) &&
+           !sync_log_control)
         {
             auto& b{*state.ir_builder};
             ::llvm::BasicBlock* empty_path{};
             // Software delivery needs no call, TLS access or lock at an empty
             // pure-control boundary. The stream owner survives the whole entry.
             // Physical hardware ASYNC must retain its OS synchronization path.
-            if(::uwvm2::extension::memtag::asynchronous_requested() &&
+            if(track_async &&
                !::uwvm2::extension::memtag::hardware_checked_access_requested() &&
                ((op>=0x08u && op<=0x0fu) || op==0x1fu || op==0xd5u || op==0xd6u))
             {
@@ -8739,6 +8791,8 @@ namespace sealed_compact_codegen {
     auto const ros_parameter{func_parameter_count_uz + (pending_numeric_plan != nullptr ? 1uz : 0uz)};
     auto const ros_incoming{state.llvm_function->getArg(ros_parameter)};
     ros_incoming->setName("uwvm.ros.provenance");
+    state.llvm_function->addParamAttr(static_cast<unsigned>(ros_parameter),
+        ::llvm::Attribute::get(llvm_context, "uwvm.ros.provenance"));
     state.llvm_function->setMetadata("uwvm.ros.owner", ::llvm::MDNode::get(llvm_context,
         {::llvm::ConstantAsMetadata::get(ros_own)}));
 #endif
@@ -9181,8 +9235,17 @@ namespace sealed_compact_codegen {
     if(!finalize_runtime_llvm_jit_gc_root_frame(state.gc_root_frame, true)) { return false; }
     if(!state.emit_debug_safe_points && state.debug_native_provenance == nullptr && !state.emit_call_stack_frames)
     { coalesce_runtime_llvm_jit_generic_trap_blocks(*state.llvm_function); }
-#if defined(__linux__) && defined(__x86_64__) && !LLVM_THREAD_SANITIZER_BUILD
+#if defined(__linux__) && (defined(__i386__) || defined(__x86_64__))
+    restore_x86_tail_invoke_stacks(*state.llvm_function);
+    if(state.llvm_public_entry_function != nullptr && state.llvm_public_entry_function != state.llvm_function)
+    { restore_x86_tail_invoke_stacks(*state.llvm_public_entry_function); }
+#endif
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
     if(state.shared_memtag_reader_length != nullptr) { finish_llvm_jit_shared_memtag_lease(state); }
+    else if(state.shared_memtag_private_metadata_emitted && state.llvm_function != nullptr)
+    { clear_llvm_jit_shared_memtag_private_metadata(*state.llvm_function); }
 #endif
     if(!verify_llvm_jit_function(*state.llvm_function, state.verify_llvm_jit_ir)) [[unlikely]] { return false; }
     if(state.debug_native_provenance != nullptr)
@@ -10965,6 +11028,8 @@ template <bool DirectImport = false>
         context, ::llvm::ValueAsMetadata::get(state.llvm_function)));
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
     adapter->getArg(layout.parameter_count + 2uz)->setName("uwvm.ros.provenance");
+    adapter->addParamAttr(static_cast<unsigned>(layout.parameter_count + 2uz),
+        ::llvm::Attribute::get(context, "uwvm.ros.provenance"));
 #endif
     adapter->addFnAttr(::llvm::Attribute::NoInline);
     if(state.debug_activation_enabled) { adapter->addFnAttr("uwvm.debug.activation"); }
@@ -12034,7 +12099,36 @@ struct llvm_jit_simd_scalar_traits<::uwvm2::runtime::compiler::shared::wasm1p1_s
 [[nodiscard]] inline ::llvm::Instruction* emit_llvm_jit_shared_memtag_move(::llvm::IRBuilder<>& b,
     ::llvm::Value* address, ::llvm::IntegerType* type, ::llvm::Value* store = nullptr) noexcept
 {
-    if(!type->isIntegerTy(8u)) { return emit_threaded_scalar_move(b,address,type,store,true); }
+    if(!type->isIntegerTy(8u))
+    {
+        if(auto* move = emit_threaded_scalar_move(b,address,type,store,true)) { return move; }
+        if constexpr(sizeof(void*) != 4u) { return nullptr; }
+        // Narrow hosts may lack an unaligned move for the complete value.
+        // A plain Wasm access may tear across bytes. Keep every shared byte
+        // atomic inside the same checked reader region. Atomic opcodes use SC.
+        unsigned const width{type->getBitWidth()};
+        if(width != 16u && width != 32u && width != 64u) { return nullptr; }
+        ::llvm::Value* value{::llvm::ConstantInt::get(type,0u)};
+        ::llvm::Instruction* last{};
+        for(unsigned bit{}; bit < width; bit += 8u)
+        {
+            auto* const p{b.CreateGEP(b.getInt8Ty(),address,b.getInt32(bit / 8u))};
+            if(store)
+            {
+                auto* const byte{b.CreateTrunc(b.CreateLShr(store,bit),b.getInt8Ty())};
+                auto* const write{b.CreateAlignedStore(byte,p,::llvm::Align{1u},true)};
+                write->setAtomic(::llvm::AtomicOrdering::Monotonic);
+                last = write;
+            }
+            else
+            {
+                auto* const read{b.CreateAlignedLoad(b.getInt8Ty(),p,::llvm::Align{1u},true)};
+                read->setAtomic(::llvm::AtomicOrdering::Monotonic);
+                value = b.CreateOr(value,b.CreateShl(b.CreateZExt(read,type),bit));
+            }
+        }
+        return store ? last : ::llvm::cast<::llvm::Instruction>(value);
+    }
     if(store)
     {
         auto* const move{b.CreateAlignedStore(store,address,::llvm::Align{1u},true)};
@@ -12212,19 +12306,65 @@ template <llvm_jit_simd_code Op,
                 auto i8{ir_builder.getInt8Ty()};
                 auto private_bytes{ir_builder.CreatePointerCast(scratch,get_llvm_pointer_type(i8))};
                 auto shared_bytes{ir_builder.CreatePointerCast(pointer,get_llvm_pointer_type(i8))};
+                constexpr auto chunk{(access_size >= 16u || access_size == 8u) ? 8uz :
+                                     access_size == 4u ? 4uz : access_size == 2u ? 2uz : 1uz};
+                bool const can_word_move{::std::endian::native == ::std::endian::little && chunk > 1uz &&
+                    threaded_scalar_move(ir_builder.getIntNTy(chunk * 8u), Kind == simd_kind::memory_store, true)};
                 if constexpr(Kind==simd_kind::memory_load)
                 {
+                    if constexpr(Op == llvm_jit_simd_code::v128_load)
+                    {
+                        if(::std::endian::native == ::std::endian::little)
+                        {
+                            if(auto* vec_move{emit_threaded_scalar_move(ir_builder, shared_bytes, llvm_v128_type, nullptr, true)})
+                            {
+                                operand_stack.push_back({.type=runtime_operand_stack_value_type::v128, .value=vec_move});
+                                return true;
+                            }
+                        }
+                        if(can_word_move)
+                        {
+                            auto* const half{ir_builder.getInt64Ty()};
+                            auto* const halves{::llvm::FixedVectorType::get(half, 2u)};
+                            ::llvm::Value* vec{::llvm::PoisonValue::get(halves)};
+                            for(unsigned i{}; i < 2u; ++i)
+                            {
+                                auto* const src{ir_builder.CreateConstGEP1_64(i8, shared_bytes, i * 8u)};
+                                auto* const w{emit_llvm_jit_shared_memtag_move(ir_builder, src, half)};
+                                if(!w) { return false; }
+                                vec = ir_builder.CreateInsertElement(vec, w, i);
+                            }
+                            operand_stack.push_back({.type=runtime_operand_stack_value_type::v128,
+                                .value=ir_builder.CreateBitCast(vec, llvm_v128_type)});
+                            return true;
+                        }
+                    }
                     // Initialize inaccessible lanes to defined private zero;
                     // existing exact-size SIMD semantics select actual lanes.
                     ir_builder.CreateStore(::llvm::Constant::getNullValue(llvm_v128_type),scratch);
-                    for(::std::size_t i{};i<access_size;++i)
+                    if(can_word_move)
                     {
-                        auto shared_cell{ir_builder.CreateGEP(i8,shared_bytes,ir_builder.getInt64(i))};
-                        auto byte{ir_builder.CreateLoad(i8,shared_cell,"threaded.simd.load.byte")};
-                        byte->setAtomic(::llvm::AtomicOrdering::Monotonic);
-                        byte->setAlignment(::llvm::Align{1u});byte->setVolatile(true);
-                        auto private_cell{ir_builder.CreateGEP(i8,private_bytes,ir_builder.getInt64(i))};
-                        ir_builder.CreateStore(byte,private_cell)->setAlignment(::llvm::Align{1u});
+                        auto* const bits{ir_builder.getIntNTy(chunk * 8u)};
+                        for(::std::size_t at{}; at < access_size; at += chunk)
+                        {
+                            auto* const src{ir_builder.CreateConstGEP1_64(i8, shared_bytes, at)};
+                            auto* const dst{ir_builder.CreateConstGEP1_64(i8, private_bytes, at)};
+                            auto* const w{emit_llvm_jit_shared_memtag_move(ir_builder, src, bits)};
+                            if(!w) { return false; }
+                            ir_builder.CreateAlignedStore(w, dst, ::llvm::Align{1u});
+                        }
+                    }
+                    else
+                    {
+                        for(::std::size_t i{};i<access_size;++i)
+                        {
+                            auto shared_cell{ir_builder.CreateGEP(i8,shared_bytes,ir_builder.getInt64(i))};
+                            auto byte{ir_builder.CreateLoad(i8,shared_cell,"threaded.simd.load.byte")};
+                            byte->setAtomic(::llvm::AtomicOrdering::Monotonic);
+                            byte->setAlignment(::llvm::Align{1u});byte->setVolatile(true);
+                            auto private_cell{ir_builder.CreateGEP(i8,private_bytes,ir_builder.getInt64(i))};
+                            ir_builder.CreateStore(byte,private_cell)->setAlignment(::llvm::Align{1u});
+                        }
                     }
                     auto value{simd_ir::emit_load<Op>(ir_builder,scratch,vector_value.value,lane,false)};
                     if(value==nullptr)return false;
@@ -12233,39 +12373,80 @@ template <llvm_jit_simd_code Op,
                 }
                 else
                 {
-                    if(simd_ir::emit_store<Op>(ir_builder,scratch,vector_value.value,lane)==nullptr)return false;
-                    for(::std::size_t i{};i<access_size;++i)
+                    if constexpr(Op == llvm_jit_simd_code::v128_store)
                     {
-                        auto private_cell{ir_builder.CreateGEP(i8,private_bytes,ir_builder.getInt64(i))};
-                        auto byte{ir_builder.CreateLoad(i8,private_cell)};
-                        byte->setAlignment(::llvm::Align{1u});
-                        auto shared_cell{ir_builder.CreateGEP(i8,shared_bytes,ir_builder.getInt64(i))};
-                        auto store{ir_builder.CreateStore(byte,shared_cell)};
-                        store->setAtomic(::llvm::AtomicOrdering::Monotonic);
-                        store->setAlignment(::llvm::Align{1u});store->setVolatile(true);
+                        if(::std::endian::native == ::std::endian::little)
+                        {
+                            if(emit_threaded_scalar_move(ir_builder, shared_bytes, llvm_v128_type, vector_value.value, true))
+                            { return true; }
+                        }
+                        if(can_word_move)
+                        {
+                            auto* const half{ir_builder.getInt64Ty()};
+                            auto* const halves{::llvm::FixedVectorType::get(half, 2u)};
+                            auto* const vec{ir_builder.CreateBitCast(vector_value.value, halves)};
+                            for(unsigned i{}; i < 2u; ++i)
+                            {
+                                auto* const dst{ir_builder.CreateConstGEP1_64(i8, shared_bytes, i * 8u)};
+                                if(!emit_llvm_jit_shared_memtag_move(ir_builder, dst, half, ir_builder.CreateExtractElement(vec, i)))
+                                { return false; }
+                            }
+                            return true;
+                        }
+                    }
+                    if(simd_ir::emit_store<Op>(ir_builder,scratch,vector_value.value,lane)==nullptr)return false;
+                    if(can_word_move)
+                    {
+                        auto* const bits{ir_builder.getIntNTy(chunk * 8u)};
+                        for(::std::size_t at{}; at < access_size; at += chunk)
+                        {
+                            auto* const src{ir_builder.CreateConstGEP1_64(i8, private_bytes, at)};
+                            auto* const dst{ir_builder.CreateConstGEP1_64(i8, shared_bytes, at)};
+                            auto* const w{ir_builder.CreateAlignedLoad(bits, src, ::llvm::Align{1u})};
+                            if(!emit_llvm_jit_shared_memtag_move(ir_builder, dst, bits, w)) { return false; }
+                        }
+                    }
+                    else
+                    {
+                        for(::std::size_t i{};i<access_size;++i)
+                        {
+                            auto private_cell{ir_builder.CreateGEP(i8,private_bytes,ir_builder.getInt64(i))};
+                            auto byte{ir_builder.CreateLoad(i8,private_cell)};
+                            byte->setAlignment(::llvm::Align{1u});
+                            auto shared_cell{ir_builder.CreateGEP(i8,shared_bytes,ir_builder.getInt64(i))};
+                            auto store{ir_builder.CreateStore(byte,shared_cell)};
+                            store->setAtomic(::llvm::AtomicOrdering::Monotonic);
+                            store->setAlignment(::llvm::Align{1u});store->setVolatile(true);
+                        }
                     }
                     return true;
                 }
             }
             if constexpr(Kind == simd_kind::memory_load)
             {
-                auto value{simd_ir::emit_load<Op>(ir_builder, pointer, vector_value.value, lane,
-                    memory_info.direct_memory_is_shared || !llvm_jit_memory_span_within_declared_minimum(
+                bool const preserve{!state.last_direct_pointer_software_bounded &&
+                    (memory_info.direct_memory_is_shared || !llvm_jit_memory_span_within_declared_minimum(
                         memory_info, address.value, static_offset, access_size))};
+                auto value{simd_ir::emit_load<Op>(ir_builder, pointer, vector_value.value, lane, preserve)};
                 if(value == nullptr) { return false; }
                 operand_stack.push_back({.type = runtime_operand_stack_value_type::v128, .value = value});
                 return true;
             }
-            else { return simd_ir::emit_store<Op>(ir_builder, pointer, vector_value.value, lane) != nullptr; }
+            else { return simd_ir::emit_store<Op>(ir_builder, pointer, vector_value.value, lane, !state.last_direct_pointer_software_bounded) != nullptr; }
         }
 
         auto zero_intptr{::llvm::ConstantInt::get(llvm_intptr_type, 0u)};
         auto lane_value{::llvm::ConstantInt::get(llvm_i32_type, lane)};
+        bool const defer_shared_simd_spill{memory_info.memory_p != nullptr &&
+            memory_info.memory_p->memtag_shadow.ignored_bits() != 0u &&
+            memory_info.memory_p->memtag_shadow.shared() &&
+            !threaded_host_emission_scope::selected()};
         ::llvm::AllocaInst* vector_buffer{};
         ::llvm::Value* vector_address{zero_intptr};
         if constexpr(Kind == simd_kind::memory_store || LaneCount != 0uz)
         {
-            vector_buffer = create_v128_buffer(vector_value.value, get_llvm_string_ref(u8"simd.memory.value"));
+            vector_buffer = create_v128_buffer(defer_shared_simd_spill ? nullptr : vector_value.value,
+                get_llvm_string_ref(u8"simd.memory.value"));
             vector_address = get_buffer_address(vector_buffer, get_llvm_string_ref(u8"simd.memory.value.addr"));
             if(vector_address == nullptr) [[unlikely]] { return false; }
         }
@@ -12304,16 +12485,68 @@ template <llvm_jit_simd_code Op,
                 auto typed{[&]<typename Address,bool Shared>() noexcept -> ::llvm::CallInst*
                 {
                     auto const target{get_llvm_memtag_access_symbol<llvm_jit_memtag_simd_bridge<Op,Address,Shared>,
-                        llvm_jit_memtag_simd_bridge<Op,Address,Shared,true>>(ir_builder,signature,discriminator,state.execute_memtag)};
+                        llvm_jit_memtag_simd_bridge<Op,Address,Shared,true>>(ir_builder,signature,discriminator,state.current_memory_executes_memtag())};
                     if(target==nullptr) { return nullptr; }
                     return ir_builder.CreateCall(signature,target,arguments);
                 }};
                 if(address64) { call=shared ? typed.template operator()<::std::uint64_t,true>() : typed.template operator()<::std::uint64_t,false>(); }
                 else { call=shared ? typed.template operator()<::std::uint32_t,true>() : typed.template operator()<::std::uint32_t,false>(); }
                 if(call==nullptr) { return false; }
+                ::llvm::Value* fast_simd_result{};
+                ::llvm::BasicBlock* fast_simd_block{};
                 if(shared && !emit_llvm_jit_shared_memtag_access(state,call,address.value,static_offset,access_size,
                     [&](::llvm::Value* data) noexcept -> ::llvm::Value*
                     {
+                        auto* const byte{ir_builder.getInt8Ty()};
+                        if constexpr(Op == llvm_jit_simd_code::v128_load)
+                        {
+                            if(::std::endian::native == ::std::endian::little)
+                            {
+                                if(auto* vec_move{emit_threaded_scalar_move(ir_builder, data, llvm_v128_type, nullptr, true)})
+                                {
+                                    fast_simd_result = vec_move;
+                                    fast_simd_block = ir_builder.GetInsertBlock();
+                                    if(!defer_shared_simd_spill) { ir_builder.CreateStore(fast_simd_result, result_buffer); }
+                                    return call;
+                                }
+                                auto* const half{ir_builder.getInt64Ty()};
+                                auto* const halves{::llvm::FixedVectorType::get(half, 2u)};
+                                ::llvm::Value* vec{::llvm::PoisonValue::get(halves)};
+                                for(unsigned i{}; i < 2u; ++i)
+                                {
+                                    auto* const source{ir_builder.CreateConstGEP1_64(byte, data, i * 8u)};
+                                    auto* const value{emit_llvm_jit_shared_memtag_move(ir_builder, source, half)};
+                                    if(!value) { return nullptr; }
+                                    vec = ir_builder.CreateInsertElement(vec, value, i);
+                                }
+                                fast_simd_result = ir_builder.CreateBitCast(vec, llvm_v128_type);
+                                fast_simd_block = ir_builder.GetInsertBlock();
+                                if(!defer_shared_simd_spill) { ir_builder.CreateStore(fast_simd_result, result_buffer); }
+                                return call;
+                            }
+                        }
+                        else if constexpr(Op == llvm_jit_simd_code::v128_store)
+                        {
+                            if(::std::endian::native == ::std::endian::little)
+                            {
+                                if(emit_threaded_scalar_move(ir_builder, data, llvm_v128_type, vector_value.value, true))
+                                {
+                                    fast_simd_block = ir_builder.GetInsertBlock();
+                                    return call;
+                                }
+                                auto* const half{ir_builder.getInt64Ty()};
+                                auto* const halves{::llvm::FixedVectorType::get(half, 2u)};
+                                auto* const vec{ir_builder.CreateBitCast(vector_value.value, halves)};
+                                for(unsigned i{}; i < 2u; ++i)
+                                {
+                                    auto* const source{ir_builder.CreateConstGEP1_64(byte, data, i * 8u)};
+                                    if(!emit_llvm_jit_shared_memtag_move(ir_builder, source, half, ir_builder.CreateExtractElement(vec, i)))
+                                    { return nullptr; }
+                                }
+                                fast_simd_block = ir_builder.GetInsertBlock();
+                                return call;
+                            }
+                        }
                         // Vector lane selection and extension use the regular
                         // emitter on private scratch. Only the exact memory
                         // width is moved into or out of the leased data.
@@ -12323,7 +12556,6 @@ template <llvm_jit_simd_code Op,
                         {
                             if(!simd_ir::emit_store<Op>(ir_builder,scratch,vector_value.value,lane)) { return nullptr; }
                         }
-                        auto* const byte{ir_builder.getInt8Ty()};
                         constexpr auto chunk{access_size>8u ? 8u : access_size};
                         auto* const bits{ir_builder.getIntNTy(chunk*8u)};
                         for(::std::size_t at{}; at<access_size; at+=chunk)
@@ -12346,10 +12578,36 @@ template <llvm_jit_simd_code Op,
                         {
                             auto* const value{simd_ir::emit_load<Op>(ir_builder,scratch,vector_value.value,lane,false)};
                             if(!value) { return nullptr; }
-                            ir_builder.CreateStore(value,result_buffer);
+                            fast_simd_result = value;
+                            fast_simd_block = ir_builder.GetInsertBlock();
+                            if(!defer_shared_simd_spill) { ir_builder.CreateStore(value,result_buffer); }
                         }
+                        else { fast_simd_block = ir_builder.GetInsertBlock(); }
                         return call;
-                    })) { return false; }
+                    }, llvm_jit_shared_memtag_effect::data_access, Kind == simd_kind::memory_store)) { return false; }
+                if(defer_shared_simd_spill)
+                {
+                    if constexpr(Kind == simd_kind::memory_store || LaneCount != 0uz)
+                    {
+                        ::llvm::IRBuilder<> before_call{call};
+                        before_call.CreateAlignedStore(vector_value.value, vector_buffer, vector_buffer->getAlign());
+                    }
+                    if constexpr(Kind == simd_kind::memory_load)
+                    {
+                        if(fast_simd_block != nullptr && fast_simd_result != nullptr)
+                        {
+                            auto* const slow_block{call->getParent()};
+                            ::llvm::IRBuilder<> after_call{slow_block, slow_block->getTerminator()->getIterator()};
+                            auto* const slow_simd_result{after_call.CreateAlignedLoad(llvm_v128_type, result_buffer, result_buffer->getAlign())};
+                            apply_llvm_jit_host_calling_conv(call);
+                            auto* const merged{ir_builder.CreatePHI(llvm_v128_type, 2u, "memtag.simd.result")};
+                            merged->addIncoming(fast_simd_result, fast_simd_block);
+                            merged->addIncoming(slow_simd_result, slow_block);
+                            operand_stack.push_back({.type = runtime_operand_stack_value_type::v128, .value = merged});
+                            return true;
+                        }
+                    }
+                }
                 // Inline accesses never enter a host bridge. Publish the
                 // caller token before the actual call, on the fallback edge.
                 apply_llvm_jit_host_calling_conv(call);
@@ -12604,9 +12862,11 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
 
     auto const emit_memtag_bridge_call{[&]<auto Ordinary,auto Managed>(
         ::llvm::FunctionType* type,::llvm::ArrayRef<::llvm::Value*> arguments,
-        ::uwvm2::utils::container::u8string_view discriminator,bool defer_host_publication = false) noexcept -> ::llvm::CallInst*
+        ::uwvm2::utils::container::u8string_view discriminator,bool defer_host_publication = false,
+        ::std::optional<bool> checks_override = ::std::nullopt) noexcept -> ::llvm::CallInst*
     {
-        auto const target{get_llvm_memtag_access_symbol<Ordinary,Managed>(ir_builder,type,discriminator,state.execute_memtag)};
+        auto const target{get_llvm_memtag_access_symbol<Ordinary,Managed>(
+            ir_builder,type,discriminator,checks_override.value_or(state.current_memory_executes_memtag()))};
         if(target==nullptr) { return nullptr; }
         auto* const call{ir_builder.CreateCall(type,target,arguments)};
         if(defer_host_publication) { return apply_llvm_jit_calling_conv(call,get_llvm_jit_host_calling_conv()); }
@@ -13537,6 +13797,12 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
         [&](::llvm::Value* pointer, runtime_operand_stack_value_type result_type, ::std::size_t load_bytes,
             bool signed_load, ::llvm::Align alignment) noexcept -> ::llvm::Value*
         {
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+            bool const plain_private_nontrapping{state.last_direct_pointer_plain_private_nontrapping};
+            state.last_direct_pointer_plain_private_nontrapping = false;
+#endif
             if(pointer == nullptr || (load_bytes != 1uz && load_bytes != 2uz && load_bytes != 4uz && load_bytes != 8uz)) { return nullptr; }
             auto type{get_llvm_type_from_wasm_value_type(llvm_context, result_type)};
             if(type == nullptr || load_bytes * 8uz > type->getScalarSizeInBits()) { return nullptr; }
@@ -13564,7 +13830,18 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
             else
             {
                 auto load{ir_builder.CreateAlignedLoad(integer_type, ir_builder.CreatePointerCast(pointer, get_llvm_pointer_type(integer_type)),
-                    alignment, true, "memory.load")};
+                    alignment, !state.last_direct_pointer_software_bounded, "memory.load")};
+                load->setMetadata(::llvm::LLVMContext::MD_tbaa,
+                    get_llvm_jit_tbaa_access_tag(llvm_context, "uwvm.tbaa.linear_data"));
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+                if(plain_private_nontrapping)
+                {
+                    load->setMetadata(shared_memtag_private_access_metadata, ::llvm::MDNode::get(llvm_context, {}));
+                    state.shared_memtag_private_metadata_emitted = true;
+                }
+#endif
                 value = simd_ir::emitter{ir_builder}.endian(load);
             }
             if(type->isFloatingPointTy())
@@ -13578,6 +13855,12 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
         [&](::llvm::Value* pointer, runtime_operand_stack_value_type value_type, ::llvm::Value* value,
             ::std::size_t store_bytes, ::llvm::Align alignment) noexcept -> ::llvm::Instruction*
         {
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+            bool const plain_private_nontrapping{state.last_direct_pointer_plain_private_nontrapping};
+            state.last_direct_pointer_plain_private_nontrapping = false;
+#endif
             static_cast<void>(value_type);
             if(pointer == nullptr || value == nullptr ||
                (store_bytes != 1uz && store_bytes != 2uz && store_bytes != 4uz && store_bytes != 8uz)) { return nullptr; }
@@ -13604,8 +13887,19 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                 return last;
             }
             auto stored{simd_ir::emitter{ir_builder}.endian(ir_builder.CreateIntCast(value_bits, integer_type, false))};
-            return finalize_llvm_jit_direct_memory_store(
-                ir_builder.CreateStore(stored, ir_builder.CreatePointerCast(pointer, get_llvm_pointer_type(integer_type))), alignment);
+            auto* const raw_store{ir_builder.CreateStore(stored, ir_builder.CreatePointerCast(pointer, get_llvm_pointer_type(integer_type)))};
+            auto* const finalized{finalize_llvm_jit_direct_memory_store(
+                raw_store, alignment, !state.last_direct_pointer_software_bounded)};
+#if !LLVM_THREAD_SANITIZER_BUILD && \
+    (((defined(__linux__) || defined(__APPLE__)) && (defined(__x86_64__) || defined(__aarch64__))) || \
+     (defined(__linux__) && (defined(__i386__) || (defined(__ARMEL__) && __ARM_ARCH >= 7))))
+            if(plain_private_nontrapping && finalized == raw_store && raw_store != nullptr)
+            {
+                raw_store->setMetadata(shared_memtag_private_access_metadata, ::llvm::MDNode::get(llvm_context, {}));
+                state.shared_memtag_private_metadata_emitted = true;
+            }
+#endif
+            return finalized;
         }};
 
     // Emit memory.size for whichever default-memory representation was resolved.
@@ -13816,7 +14110,7 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                         }
                         auto* const value{emit_llvm_jit_shared_memtag_move(ir_builder,data,bits)};
                         return value ? ir_builder.CreateZExtOrTrunc(ir_builder.CreateIntCast(value,bits_type,Signed),wide) : nullptr;
-                    })};
+                    }, llvm_jit_shared_memtag_effect::data_access, Store)};
                 // The token belongs to the surviving bridge call. Leaving its
                 // publisher in the fast path would split every reader lease.
                 apply_llvm_jit_host_calling_conv(call);
@@ -14069,8 +14363,10 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                                                          ir_builder.CreateZExtOrTrunc(src.value,wide),ir_builder.CreateZExtOrTrunc(len.value,wide)};
                                                      auto const identity{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-copy-v1-",destination64,u8"-",source64)};
                                                      auto const discriminator{::uwvm2::utils::container::u8string_view{identity.data(),identity.size()}};
+                                                     bool const copy_checks{state.memory_executes_memtag(state.current_memory_index) ||
+                                                         state.memory_executes_memtag(source_memory_index)};
                                                      return emit_memtag_bridge_call.template operator()<llvm_jit_memtag_copy_bridge<Destination,Source>,
-                                                     llvm_jit_memtag_copy_bridge<Destination,Source,true>>(signature,args,discriminator)!=nullptr; }};
+                                                     llvm_jit_memtag_copy_bridge<Destination,Source,true>>(signature,args,discriminator,false,copy_checks)!=nullptr; }};
                                                  if(source_memory_index == state.current_memory_index && can_emit_llvm_jit_private_bulk(state))
                                                  { return emit_llvm_jit_private_bulk<true>(state, dst.value, src.value, len.value, bridge); }
                                                  return bridge();
@@ -14992,7 +15288,6 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
             { return false; }
             if(!shadow.enabled())
             {
-                if(state.execute_memtag) { return false; }
                 auto const lowered{emit_disabled_memtag_ir(ir_builder, descriptor->operation, address_type,
                     ::std::span<::llvm::Value* const>{arguments.data(),descriptor->operand_count},
                     [&](::llvm::Value* destination, ::llvm::Value* length) noexcept
@@ -15010,7 +15305,9 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                 ::std::span<::llvm::Value* const>{arguments.data(),descriptor->operand_count},
                 [&](mt::opcode operation,::std::span<::llvm::Value* const> operands) noexcept -> enabled_memtag_ir_result
                 {
-                    bool const private_ordinary{!shadow.shared() && !shadow.hardware_selected() && !state.debug_activation_enabled &&
+                    bool const private_ordinary{!shadow.shared() && !state.debug_activation_enabled &&
+                        !state.emit_debug_safe_points && !threaded_host_emission_scope::selected()};
+                    bool const shared_ordinary{shadow.shared() && !shadow.hardware_selected() && !state.debug_activation_enabled &&
                         !state.emit_debug_safe_points && !threaded_host_emission_scope::selected()};
                     if(operation==mt::opcode::load && private_ordinary)
                     {
@@ -15030,6 +15327,112 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                     auto const discriminator{::uwvm2::utils::container::u8string_view{identity.data(),identity.size()}};
                     auto emit{[&]<mt::opcode Operation>() noexcept -> ::llvm::Value*
                     {
+                        [[maybe_unused]] bool const hw_tag56{
+#if defined(__linux__) && defined(__aarch64__)
+                            shadow.hardware_selected() && shadow.tag_start_bit()==56u
+#else
+                            false
+#endif
+                        };
+                        if constexpr(Operation == mt::opcode::random)
+                        {
+                            if(private_ordinary && address_type->getBitWidth()==64u &&
+                               shadow.ignored_bits()==16u && (shadow.tag_start_bit()==60u || hw_tag56) && shadow.stable_address())
+                            {
+                                auto const type{::llvm::FunctionType::get(wide,{native,wide},false)};
+                                auto* const call_val{
+#if defined(__linux__) && defined(__aarch64__)
+                                    hw_tag56 ? emit_private_adm16_random_call<56u>(ir_builder,type,u8"memtag-adm16-private-random-v1-s56",{owner,operands[0]}) :
+#endif
+                                    emit_private_adm16_random_call<60u>(ir_builder,type,u8"memtag-adm16-private-random-v1",{owner,operands[0]})};
+                                if(auto* const ci{::llvm::dyn_cast_or_null<::llvm::CallInst>(call_val)};
+                                   ci && !mt::pure_asynchronous_requested() && !mt::logging_requested())
+                                {
+                                    ci->setMetadata("uwvm.memtag.private.no_shadow_write", ::llvm::MDNode::get(ir_builder.getContext(), {}));
+                                }
+                                return call_val;
+                            }
+                        }
+                        if constexpr(Operation == mt::opcode::store || Operation == mt::opcode::storez ||
+                                     Operation == mt::opcode::untagstore || Operation == mt::opcode::untagstorez)
+                        {
+                            if(private_ordinary)
+                            {
+                                auto const& info{selected_memory_access_info};
+                                auto const minimum{info.declared_minimum_byte_length};
+                                auto const* length{::llvm::dyn_cast<::llvm::ConstantInt>(operands[1])};
+                                bool const one_granule{length && length->equalsInt(mt::granule_size)};
+                                if(address_type->getBitWidth()==64u &&
+                                   shadow.ignored_bits()==16u && (shadow.tag_start_bit()==60u || hw_tag56) && shadow.stable_address() &&
+                                   shadow.tag_data() && info.stable_memory_begin && info.stable_memory_length_p &&
+                                   minimum>=mt::granule_size && minimum<=shadow.prepared_memory_bytes())
+                                {
+                                    auto emit_raw_store{[&]<unsigned TagStart>() noexcept -> ::llvm::Value*
+                                    {
+                                        auto const suffix{TagStart == 60u ? ::uwvm2::utils::container::u8string_view{u8""}
+                                                                          : ::uwvm2::utils::container::u8string_view{u8"s56-"}};
+                                        ::llvm::Value* call_val{};
+                                        if(one_granule)
+                                        {
+                                            auto const type{::llvm::FunctionType::get(wide,{native,wide,native},false)};
+                                            auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-raw-store-granule-v3-",
+                                                suffix,static_cast<unsigned>(Operation))};
+                                            auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                            call_val = emit_private_adm16_fast_call<
+                                                llvm_jit_adm16_private_raw_store_granule_bridge<Operation, TagStart>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                llvm_jit_adm16_private_raw_store_granule_ros_bridge<Operation, TagStart>,
+#else
+                                                llvm_jit_adm16_private_raw_store_granule_bridge<Operation, TagStart>,
+#endif
+                                                TagStart
+                                            >(ir_builder,type,tag,{owner,operands[0],::llvm::ConstantInt::get(native,minimum)});
+                                        }
+                                        else
+                                        {
+                                            auto const type{::llvm::FunctionType::get(wide,{native,wide,wide,native},false)};
+                                            auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-raw-store-v3-",
+                                                suffix,static_cast<unsigned>(Operation))};
+                                            auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                            call_val = emit_private_adm16_fast_call<
+                                                llvm_jit_adm16_private_raw_store_bridge<Operation, TagStart>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                llvm_jit_adm16_private_raw_store_ros_bridge<Operation, TagStart>,
+#else
+                                                llvm_jit_adm16_private_raw_store_bridge<Operation, TagStart>,
+#endif
+                                                TagStart
+                                            >(ir_builder,type,tag,{owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)});
+                                        }
+                                        if(auto* const ci{::llvm::dyn_cast_or_null<::llvm::CallInst>(call_val)};
+                                           ci && !mt::pure_asynchronous_requested() && !mt::logging_requested())
+                                        {
+                                            if constexpr(Operation == mt::opcode::store || Operation == mt::opcode::untagstore)
+                                            {
+                                                ci->setMetadata(::llvm::LLVMContext::MD_tbaa,
+                                                    get_llvm_jit_tbaa_access_tag(ir_builder.getContext(), "uwvm.tbaa.memtag_shadow"));
+                                            }
+                                            if constexpr(Operation == mt::opcode::store || Operation == mt::opcode::storez)
+                                            {
+                                                if(one_granule || (length && length->getZExtValue() > 0u &&
+                                                   (length->getZExtValue() & (mt::granule_size - 1u)) == 0u))
+                                                {
+                                                    ci->setMetadata("uwvm.memtag.private.span", ::llvm::MDNode::get(ir_builder.getContext(), {
+                                                        ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(state.current_memory_index)),
+                                                        ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(
+                                                            one_granule ? mt::granule_size : length->getZExtValue()))}));
+                                                }
+                                            }
+                                        }
+                                        return call_val;
+                                    }};
+#if defined(__linux__) && defined(__aarch64__)
+                                    if(hw_tag56) { return emit_raw_store.template operator()<56u>(); }
+#endif
+                                    return emit_raw_store.template operator()<60u>();
+                                }
+                            }
+                        }
                         if constexpr(mt::is_allocation_operation(Operation))
                         {
                             if(private_ordinary)
@@ -15041,27 +15444,302 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                                 // The allocation bridge validates the issued extent and its shadow
                                 // in both modes. Its geometry and prefix depend only on this owner.
                                 if(address_type->getBitWidth()==64u &&
-                                   shadow.ignored_bits()==16u && shadow.tag_start_bit()==60u && shadow.stable_address() &&
+                                   shadow.ignored_bits()==16u && (shadow.tag_start_bit()==60u || hw_tag56) && shadow.stable_address() &&
                                    shadow.tag_data() && info.stable_memory_begin && info.stable_memory_length_p &&
                                    minimum>=mt::granule_size && minimum<=shadow.prepared_memory_bytes())
                                 {
-                                    // A literal span specializes only the extent. Both runtime
-                                    // modes still perform the same allocation transition.
-                                    if(one_granule)
+                                    auto emit_adm16_alloc{[&]<unsigned TagStart>() noexcept -> ::llvm::Value*
                                     {
-                                        auto const type{::llvm::FunctionType::get(wide,{native,wide,native},false)};
-                                        auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-granule-v1-",
-                                            static_cast<unsigned>(Operation))};
-                                        auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
-                                        return emit_private_allocation_call<llvm_jit_adm16_private_granule_bridge<Operation>>(
-                                            ir_builder,type,tag,{owner,operands[0],::llvm::ConstantInt::get(native,minimum)},true);
-                                    }
-                                    auto const type{::llvm::FunctionType::get(wide,{native,wide,wide,native},false)};
-                                    auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v1-",
-                                        static_cast<unsigned>(Operation))};
-                                    auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
-                                    return emit_private_allocation_call<llvm_jit_adm16_private_allocation_bridge<Operation>>(
-                                        ir_builder,type,tag,{owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)},true);
+                                        auto const suffix{TagStart == 60u ? ::uwvm2::utils::container::u8string_view{u8""}
+                                                                          : ::uwvm2::utils::container::u8string_view{u8"s56-"}};
+                                        auto const type{one_granule
+                                            ? ::llvm::FunctionType::get(wide,{native,wide,native},false)
+                                            : ::llvm::FunctionType::get(wide,{native,wide,wide,native},false)};
+                                        ::llvm::Value* call_val{};
+                                        ::llvm::Function* claim_peer{};
+                                        if(one_granule)
+                                        {
+#if defined(__linux__) && defined(__x86_64__) && defined(__GNUC__) && __STDC_HOSTED__
+                                            if constexpr(TagStart == 60u && Operation != mt::opcode::activate && Operation != mt::opcode::release)
+                                            {
+                                                if(mt::software_x86::host_features.bmi2_popcnt)
+                                                {
+                                                    auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-granule-v4-bmi2-",
+                                                        static_cast<unsigned>(Operation))};
+                                                    auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                                    call_val = emit_private_adm16_fast_call<
+                                                        llvm_jit_adm16_private_granule_bridge_bmi2<Operation>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                        llvm_jit_adm16_private_granule_ros_bridge_bmi2<Operation>
+#else
+                                                        llvm_jit_adm16_private_granule_bridge_bmi2<Operation>
+#endif
+                                                    >(ir_builder,type,tag,{owner,operands[0],::llvm::ConstantInt::get(native,minimum)});
+                                                    if constexpr(Operation == mt::opcode::reserve)
+                                                    {
+                                                        auto const cname{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-granule-v4-bmi2-",
+                                                            static_cast<unsigned>(mt::opcode::claim))};
+                                                        claim_peer = resolve_private_adm16_fast_callee<
+                                                            llvm_jit_adm16_private_granule_bridge_bmi2<mt::opcode::claim>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                            llvm_jit_adm16_private_granule_ros_bridge_bmi2<mt::opcode::claim>
+#else
+                                                            llvm_jit_adm16_private_granule_bridge_bmi2<mt::opcode::claim>
+#endif
+                                                        >(ir_builder,type,::uwvm2::utils::container::u8string_view{cname.data(),cname.size()});
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-granule-v4-gen-",
+                                                        static_cast<unsigned>(Operation))};
+                                                    auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                                    call_val = emit_private_adm16_fast_call<
+                                                        llvm_jit_adm16_private_granule_bridge_generic<Operation>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                        llvm_jit_adm16_private_granule_ros_bridge_generic<Operation>
+#else
+                                                        llvm_jit_adm16_private_granule_bridge_generic<Operation>
+#endif
+                                                    >(ir_builder,type,tag,{owner,operands[0],::llvm::ConstantInt::get(native,minimum)});
+                                                    if constexpr(Operation == mt::opcode::reserve)
+                                                    {
+                                                        auto const cname{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-granule-v4-gen-",
+                                                            static_cast<unsigned>(mt::opcode::claim))};
+                                                        claim_peer = resolve_private_adm16_fast_callee<
+                                                            llvm_jit_adm16_private_granule_bridge_generic<mt::opcode::claim>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                            llvm_jit_adm16_private_granule_ros_bridge_generic<mt::opcode::claim>
+#else
+                                                            llvm_jit_adm16_private_granule_bridge_generic<mt::opcode::claim>
+#endif
+                                                        >(ir_builder,type,::uwvm2::utils::container::u8string_view{cname.data(),cname.size()});
+                                                    }
+                                                }
+                                            }
+                                            else
+#endif
+                                            {
+                                                auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-granule-v3-",
+                                                    suffix,static_cast<unsigned>(Operation))};
+                                                auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                                call_val = emit_private_adm16_fast_call<
+                                                    llvm_jit_adm16_private_granule_bridge<Operation, TagStart>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                    llvm_jit_adm16_private_granule_ros_bridge<Operation, TagStart>,
+#else
+                                                    llvm_jit_adm16_private_granule_bridge<Operation, TagStart>,
+#endif
+                                                    TagStart
+                                                >(ir_builder,type,tag,{owner,operands[0],::llvm::ConstantInt::get(native,minimum)});
+                                                if constexpr(Operation == mt::opcode::reserve)
+                                                {
+                                                    auto const cname{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-granule-v3-",
+                                                        suffix,static_cast<unsigned>(mt::opcode::claim))};
+                                                    claim_peer = resolve_private_adm16_fast_callee<
+                                                        llvm_jit_adm16_private_granule_bridge<mt::opcode::claim, TagStart>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                        llvm_jit_adm16_private_granule_ros_bridge<mt::opcode::claim, TagStart>,
+#else
+                                                        llvm_jit_adm16_private_granule_bridge<mt::opcode::claim, TagStart>,
+#endif
+                                                        TagStart
+                                                    >(ir_builder,type,::uwvm2::utils::container::u8string_view{cname.data(),cname.size()});
+                                                }
+                                            }
+                                        }
+                                        else
+                                        {
+#if defined(__linux__) && defined(__x86_64__) && defined(__GNUC__) && __STDC_HOSTED__
+                                            if constexpr(TagStart == 60u && Operation != mt::opcode::activate && Operation != mt::opcode::release)
+                                            {
+                                                if(mt::software_x86::host_features.bmi2_popcnt)
+                                                {
+                                                    auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v4-bmi2-",
+                                                        static_cast<unsigned>(Operation))};
+                                                    auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                                    call_val = emit_private_adm16_fast_call<
+                                                        llvm_jit_adm16_private_allocation_bridge_bmi2<Operation>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                        llvm_jit_adm16_private_allocation_ros_bridge_bmi2<Operation>
+#else
+                                                        llvm_jit_adm16_private_allocation_bridge_bmi2<Operation>
+#endif
+                                                    >(ir_builder,type,tag,{owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)});
+                                                    if constexpr(Operation == mt::opcode::reserve)
+                                                    {
+                                                        auto const cname{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v4-bmi2-",
+                                                            static_cast<unsigned>(mt::opcode::claim))};
+                                                        claim_peer = resolve_private_adm16_fast_callee<
+                                                            llvm_jit_adm16_private_allocation_bridge_bmi2<mt::opcode::claim>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                            llvm_jit_adm16_private_allocation_ros_bridge_bmi2<mt::opcode::claim>
+#else
+                                                            llvm_jit_adm16_private_allocation_bridge_bmi2<mt::opcode::claim>
+#endif
+                                                        >(ir_builder,type,::uwvm2::utils::container::u8string_view{cname.data(),cname.size()});
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v4-gen-",
+                                                        static_cast<unsigned>(Operation))};
+                                                    auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                                    call_val = emit_private_adm16_fast_call<
+                                                        llvm_jit_adm16_private_allocation_bridge_generic<Operation>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                        llvm_jit_adm16_private_allocation_ros_bridge_generic<Operation>
+#else
+                                                        llvm_jit_adm16_private_allocation_bridge_generic<Operation>
+#endif
+                                                    >(ir_builder,type,tag,{owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)});
+                                                    if constexpr(Operation == mt::opcode::reserve)
+                                                    {
+                                                        auto const cname{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v4-gen-",
+                                                            static_cast<unsigned>(mt::opcode::claim))};
+                                                        claim_peer = resolve_private_adm16_fast_callee<
+                                                            llvm_jit_adm16_private_allocation_bridge_generic<mt::opcode::claim>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                            llvm_jit_adm16_private_allocation_ros_bridge_generic<mt::opcode::claim>
+#else
+                                                            llvm_jit_adm16_private_allocation_bridge_generic<mt::opcode::claim>
+#endif
+                                                        >(ir_builder,type,::uwvm2::utils::container::u8string_view{cname.data(),cname.size()});
+                                                    }
+                                                }
+                                            }
+                                            else
+#endif
+                                            {
+                                                auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v3-",
+                                                    suffix,static_cast<unsigned>(Operation))};
+                                                auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                                call_val = emit_private_adm16_fast_call<
+                                                    llvm_jit_adm16_private_allocation_bridge<Operation, TagStart>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                    llvm_jit_adm16_private_allocation_ros_bridge<Operation, TagStart>,
+#else
+                                                    llvm_jit_adm16_private_allocation_bridge<Operation, TagStart>,
+#endif
+                                                    TagStart
+                                                >(ir_builder,type,tag,{owner,operands[0],operands[1],::llvm::ConstantInt::get(native,minimum)});
+                                                if constexpr(Operation == mt::opcode::reserve)
+                                                {
+                                                    auto const cname{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-private-allocation-v3-",
+                                                        suffix,static_cast<unsigned>(mt::opcode::claim))};
+                                                    claim_peer = resolve_private_adm16_fast_callee<
+                                                        llvm_jit_adm16_private_allocation_bridge<mt::opcode::claim, TagStart>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                        llvm_jit_adm16_private_allocation_ros_bridge<mt::opcode::claim, TagStart>,
+#else
+                                                        llvm_jit_adm16_private_allocation_bridge<mt::opcode::claim, TagStart>,
+#endif
+                                                        TagStart
+                                                    >(ir_builder,type,::uwvm2::utils::container::u8string_view{cname.data(),cname.size()});
+                                                }
+                                            }
+                                        }
+                                        if(auto* const ci{::llvm::dyn_cast_or_null<::llvm::CallInst>(call_val)};
+                                           ci && !mt::pure_asynchronous_requested() && !mt::logging_requested())
+                                        {
+                                            if constexpr(Operation == mt::opcode::claim || Operation == mt::opcode::activate ||
+                                                         Operation == mt::opcode::release)
+                                            {
+                                                ci->setMetadata(::llvm::LLVMContext::MD_tbaa,
+                                                    get_llvm_jit_tbaa_access_tag(ir_builder.getContext(), "uwvm.tbaa.memtag_shadow"));
+                                            }
+                                            if constexpr(Operation == mt::opcode::claim || Operation == mt::opcode::claimz ||
+                                                         Operation == mt::opcode::activate || Operation == mt::opcode::reserve)
+                                            {
+                                                ci->setMetadata("uwvm.memtag.nonzero_tag", ::llvm::MDNode::get(ir_builder.getContext(), {}));
+                                            }
+                                            char const* const g_str{one_granule ? "1" : "0"};
+                                            if constexpr(Operation == mt::opcode::reserve)
+                                            {
+                                                ci->setMetadata("uwvm.memtag.private.no_shadow_write", ::llvm::MDNode::get(ir_builder.getContext(), {}));
+                                                if(state.checkpoint_plan == nullptr)
+                                                {
+                                                    if(auto* const fn{ci->getCalledFunction()})
+                                                    {
+                                                        fn->setMemoryEffects(
+                                                            ::llvm::MemoryEffects::inaccessibleMemOnly(::llvm::ModRefInfo::ModRef) |
+                                                            ::llvm::MemoryEffects(::llvm::IRMemLocation::Other, ::llvm::ModRefInfo::Ref));
+                                                        fn->addFnAttr("uwvm.memtag.priv_op", "reserve");
+                                                        fn->addFnAttr("uwvm.memtag.priv_granule", g_str);
+                                                        if(claim_peer != nullptr)
+                                                        {
+                                                            fn->addFnAttr("uwvm.memtag.claim_peer", claim_peer->getName());
+                                                            fn->getParent()->getOrInsertNamedMetadata("uwvm.memtag.priv_reserve");
+                                                        }
+                                                    }
+                                                    ci->setMetadata("uwvm.memtag.priv_mem_info", ::llvm::MDNode::get(ir_builder.getContext(), {
+                                                        ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(state.current_memory_index)),
+                                                        ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(shadow.maximum_memory_bytes()))}));
+                                                }
+                                            }
+                                            else if constexpr(Operation == mt::opcode::release)
+                                            {
+                                                if(state.checkpoint_plan == nullptr)
+                                                {
+                                                    if(auto* const fn{ci->getCalledFunction()})
+                                                    {
+                                                        fn->addFnAttr("uwvm.memtag.priv_op", "release");
+                                                        fn->addFnAttr("uwvm.memtag.priv_granule", g_str);
+                                                    }
+                                                    ci->setMetadata("uwvm.memtag.priv_mem_info", ::llvm::MDNode::get(ir_builder.getContext(), {
+                                                        ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(state.current_memory_index)),
+                                                        ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(shadow.maximum_memory_bytes()))}));
+                                                }
+                                            }
+                                            if constexpr(Operation == mt::opcode::claim || Operation == mt::opcode::claimz ||
+                                                         Operation == mt::opcode::activate)
+                                            {
+                                                ci->setMetadata("uwvm.memtag.private.disjoint_activate", ::llvm::MDNode::get(ir_builder.getContext(), {}));
+                                                if(one_granule || (length && length->getZExtValue() > 0u &&
+                                                   (length->getZExtValue() & (mt::granule_size - 1u)) == 0u))
+                                                {
+                                                    ci->setMetadata("uwvm.memtag.private.span", ::llvm::MDNode::get(ir_builder.getContext(), {
+                                                        ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(state.current_memory_index)),
+                                                        ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(
+                                                            one_granule ? mt::granule_size : length->getZExtValue()))}));
+                                                }
+                                                if constexpr(Operation == mt::opcode::activate)
+                                                {
+                                                    ci->setMetadata("uwvm.memtag.preserves.tag", ::llvm::MDNode::get(ir_builder.getContext(), {}));
+                                                    if(state.checkpoint_plan == nullptr)
+                                                    {
+                                                        if(auto* const fn{ci->getCalledFunction()})
+                                                        {
+                                                            fn->addFnAttr("uwvm.memtag.priv_op", "activate");
+                                                            fn->addFnAttr("uwvm.memtag.priv_granule", g_str);
+                                                        }
+                                                        ci->setMetadata("uwvm.memtag.priv_mem_info", ::llvm::MDNode::get(ir_builder.getContext(), {
+                                                            ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(state.current_memory_index)),
+                                                            ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(shadow.maximum_memory_bytes()))}));
+                                                    }
+                                                }
+                                                else if constexpr(Operation == mt::opcode::claim)
+                                                {
+                                                    if(state.checkpoint_plan == nullptr)
+                                                    {
+                                                        if(auto* const fn{ci->getCalledFunction()})
+                                                        {
+                                                            fn->addFnAttr("uwvm.memtag.priv_op", "claim");
+                                                            fn->addFnAttr("uwvm.memtag.priv_granule", g_str);
+                                                        }
+                                                        ci->setMetadata("uwvm.memtag.priv_mem_info", ::llvm::MDNode::get(ir_builder.getContext(), {
+                                                            ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(state.current_memory_index)),
+                                                            ::llvm::ConstantAsMetadata::get(ir_builder.getInt64(shadow.maximum_memory_bytes()))}));
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        return call_val;
+                                    }};
+#if defined(__linux__) && defined(__aarch64__)
+                                    if(hw_tag56) { return emit_adm16_alloc.template operator()<56u>(); }
+#endif
+                                    return emit_adm16_alloc.template operator()<60u>();
                                 }
                                 auto const type{::llvm::FunctionType::get(address_type,{native,address_type,address_type},false)};
                                 auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-private-allocation-v1-",
@@ -15072,6 +15750,83 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
                                         ir_builder,type,tag,{owner,operands[0],operands[1]}) :
                                     emit_private_allocation_call<llvm_jit_private_allocation_bridge<Operation,::std::uint32_t>>(
                                         ir_builder,type,tag,{owner,operands[0],operands[1]});
+                            }
+                            if(shared_ordinary)
+                            {
+                                auto const& info{selected_memory_access_info};
+                                auto const* length{::llvm::dyn_cast<::llvm::ConstantInt>(operands[1])};
+                                bool const one_granule{length && length->equalsInt(mt::granule_size)};
+                                if(address_type->getBitWidth()==64u &&
+                                   shadow.ignored_bits()==16u && shadow.tag_start_bit()==60u && shadow.stable_address() &&
+                                   shadow.tag_data() && shadow.shared_tag_lease_word() &&
+                                   info.stable_memory_begin && info.stable_memory_length_p)
+                                {
+                                    if(one_granule)
+                                    {
+                                        auto const type{::llvm::FunctionType::get(wide,{native,wide},false)};
+#if defined(__linux__) && defined(__x86_64__) && defined(__GNUC__) && __STDC_HOSTED__
+                                        if constexpr(Operation != mt::opcode::activate && Operation != mt::opcode::release)
+                                        {
+                                            if(mt::software_x86::host_features.bmi2_popcnt)
+                                            {
+                                                auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-shared-granule-v1-bmi2-",
+                                                    static_cast<unsigned>(Operation))};
+                                                auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                                return emit_private_adm16_fast_call<
+                                                    llvm_jit_adm16_shared_granule_bridge_bmi2<Operation>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                    llvm_jit_adm16_shared_granule_ros_bridge_bmi2<Operation>
+#else
+                                                    llvm_jit_adm16_shared_granule_bridge_bmi2<Operation>
+#endif
+                                                >(ir_builder,type,tag,{owner,operands[0]});
+                                            }
+                                        }
+#endif
+                                        auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-shared-granule-v1-gen-",
+                                            static_cast<unsigned>(Operation))};
+                                        auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                        return emit_private_adm16_fast_call<
+                                            llvm_jit_adm16_shared_granule_bridge<Operation>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                            llvm_jit_adm16_shared_granule_ros_bridge<Operation>
+#else
+                                            llvm_jit_adm16_shared_granule_bridge<Operation>
+#endif
+                                        >(ir_builder,type,tag,{owner,operands[0]});
+                                    }
+                                    auto const type{::llvm::FunctionType::get(wide,{native,wide,wide},false)};
+#if defined(__linux__) && defined(__x86_64__) && defined(__GNUC__) && __STDC_HOSTED__
+                                    if constexpr(Operation != mt::opcode::activate && Operation != mt::opcode::release)
+                                    {
+                                        if(mt::software_x86::host_features.bmi2_popcnt)
+                                        {
+                                            auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-shared-allocation-v1-bmi2-",
+                                                static_cast<unsigned>(Operation))};
+                                            auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                            return emit_private_adm16_fast_call<
+                                                llvm_jit_adm16_shared_allocation_bridge_bmi2<Operation>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                                llvm_jit_adm16_shared_allocation_ros_bridge_bmi2<Operation>
+#else
+                                                llvm_jit_adm16_shared_allocation_bridge_bmi2<Operation>
+#endif
+                                            >(ir_builder,type,tag,{owner,operands[0],operands[1]});
+                                        }
+                                    }
+#endif
+                                    auto const name{::uwvm2::utils::container::u8concat_uwvm(u8"memtag-adm16-shared-allocation-v1-gen-",
+                                        static_cast<unsigned>(Operation))};
+                                    auto const tag{::uwvm2::utils::container::u8string_view{name.data(),name.size()}};
+                                    return emit_private_adm16_fast_call<
+                                        llvm_jit_adm16_shared_allocation_bridge<Operation>,
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+                                        llvm_jit_adm16_shared_allocation_ros_bridge<Operation>
+#else
+                                        llvm_jit_adm16_shared_allocation_bridge<Operation>
+#endif
+                                    >(ir_builder,type,tag,{owner,operands[0],operands[1]});
+                                }
                             }
                         }
                         auto choose{[&]<typename Address,bool Shared>() noexcept
@@ -15129,7 +15884,7 @@ template<bool NormalizedScalarMemory, bool NormalizedPageMemory = false, bool No
             if(!lowered.valid) { return false; }
             if((descriptor->operation==mt::opcode::claim || descriptor->operation==mt::opcode::claimz) &&
                address_type->isIntegerTy(64u) && shadow.ignored_bits()==16u &&
-               shadow.stable_address() && !shadow.shared() && !shadow.hardware_selected() &&
+               shadow.stable_address() && !shadow.shared() &&
                !state.debug_activation_enabled && !state.emit_debug_safe_points && !threaded_host_emission_scope::selected())
             {
                 if(auto const* length=::llvm::dyn_cast<::llvm::ConstantInt>(arguments[1]))

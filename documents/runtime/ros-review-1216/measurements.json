@@ -1,0 +1,116 @@
+{
+  "fde_cpu_ns": {
+    "per_fde_cpu_ns": 4326769,
+    "grouped_cpu_ns": 145590
+  },
+  "raw_fde": [
+    {
+      "per_fde_cpu_ns": "4796719",
+      "grouped_cpu_ns": "177015"
+    },
+    {
+      "per_fde_cpu_ns": "4258874",
+      "grouped_cpu_ns": "157054"
+    },
+    {
+      "per_fde_cpu_ns": "4219927",
+      "grouped_cpu_ns": "169618"
+    },
+    {
+      "per_fde_cpu_ns": "4258255",
+      "grouped_cpu_ns": "145554"
+    },
+    {
+      "per_fde_cpu_ns": "4351664",
+      "grouped_cpu_ns": "147507"
+    },
+    {
+      "per_fde_cpu_ns": "4182529",
+      "grouped_cpu_ns": "142192"
+    },
+    {
+      "per_fde_cpu_ns": "4346528",
+      "grouped_cpu_ns": "130923"
+    },
+    {
+      "per_fde_cpu_ns": "4231752",
+      "grouped_cpu_ns": "130511"
+    },
+    {
+      "per_fde_cpu_ns": "4653402",
+      "grouped_cpu_ns": "151559"
+    },
+    {
+      "per_fde_cpu_ns": "4345057",
+      "grouped_cpu_ns": "145388"
+    },
+    {
+      "per_fde_cpu_ns": "4448238",
+      "grouped_cpu_ns": "145590"
+    },
+    {
+      "per_fde_cpu_ns": "4401330",
+      "grouped_cpu_ns": "143342"
+    },
+    {
+      "per_fde_cpu_ns": "4209743",
+      "grouped_cpu_ns": "160430"
+    },
+    {
+      "per_fde_cpu_ns": "4226706",
+      "grouped_cpu_ns": "134429"
+    },
+    {
+      "per_fde_cpu_ns": "4326769",
+      "grouped_cpu_ns": "177357"
+    }
+  ],
+  "abb_python_seconds": {
+    "int": {
+      "original": 0.3268588629998703,
+      "stream": 0.1200933480004096
+    },
+    "aot": {
+      "original": 5.77514773600069,
+      "stream": 0.7011538169999767
+    }
+  },
+  "raw_abb": [
+    {
+      "mode": "int",
+      "rep": 0,
+      "original": 0.3268588629998703,
+      "stream": 0.1200933480004096
+    },
+    {
+      "mode": "int",
+      "rep": 1,
+      "stream": 0.12423456899978191,
+      "original": 0.2580143329996645
+    },
+    {
+      "mode": "int",
+      "rep": 2,
+      "original": 0.4060070120003729,
+      "stream": 0.11106287900020106
+    },
+    {
+      "mode": "aot",
+      "rep": 0,
+      "original": 5.638223543999629,
+      "stream": 0.7011538169999767
+    },
+    {
+      "mode": "aot",
+      "rep": 1,
+      "stream": 0.6840924710004401,
+      "original": 6.057215690000703
+    },
+    {
+      "mode": "aot",
+      "rep": 2,
+      "original": 5.77514773600069,
+      "stream": 0.7914438799998607
+    }
+  ]
+}

@@ -343,7 +343,7 @@ static void adm16_committed_prefix()
 static void indexed_collisions()
 {
     mt::managed_allocations directory;
-    constexpr std::uint64_t first{24u}, stride{64u*32u};
+    constexpr std::uint64_t first{24u}, stride{64u*256u};
     for(unsigned i{}; i < 5u; ++i)
     {
         auto const start{first+i*stride};
@@ -374,8 +374,18 @@ static void indexed_collisions()
         CHECK(value.first == (covered++ == 0u ? first-3u : first));
     }));
     CHECK(covered==2u);
+    auto const check_colors=[&](std::uint8_t first_color) noexcept
+    {
+        CHECK(directory.visit_indexed_colors<5u>(first+4u,first+4u,[&](auto left,auto right) noexcept
+        {
+            CHECK(left[0]==first_color && left[1]==6u && left[2]==0u && left[3]==0u && left[4]==0u);
+            CHECK(std::all_of(right.begin(),right.end(),[](auto color) noexcept { return color==0u; }));
+        }));
+    };
+    check_colors(5u);
     directory.remove(directory.locate(first-3u,first-1u));
     CHECK(directory.add_private({first-3u,first-3u,5u,0u,false,false}));
+    check_colors(0u);
     unsigned neighbors{};
     CHECK(directory.visit_indexed_window<5u>(first+4u,first+4u,[&](mt::allocation_extent const& value) noexcept
     {
@@ -394,12 +404,45 @@ static void indexed_collisions()
     CHECK(restored.visit_indexed_window<5u>(first+4u,first+4u,ignore));
 }
 
+static void indexed_growing_heap()
+{
+    mt::managed_allocations directory;
+    constexpr std::uint64_t count{384u}, step{64u}, offset{10u};
+    auto const insert=[&](std::uint64_t page) noexcept
+    {
+        auto const first{page*step+offset};
+        CHECK(directory.add_private({first,first+1u,7u,0u,true,false}));
+        CHECK(directory.locate_indexed(first,first+1u).get());
+    };
+
+    // Alternating halves inserts after the recent page in one step and
+    // before it in the next. A growing heap must still read back in order.
+    for(std::uint64_t i{}; i < count/2u; ++i)
+    {
+        insert(count/2u+i);
+        insert(i);
+    }
+    auto const first_removed{(count/2u)*step+offset};
+    directory.remove(directory.locate(first_removed,first_removed+1u));
+    CHECK(!directory.exact(first_removed,first_removed+1u));
+    insert(count/2u); // Reuse the empty page between two live neighbors.
+
+    std::uint64_t visited{};
+    directory.visit(offset,count*step,[&](mt::allocation_extent const& item) noexcept
+    {
+        CHECK(item.first == visited*step+offset && item.last == item.first+1u && item.tag == 7u);
+        ++visited;
+    });
+    CHECK(visited==count);
+}
+
 #endif
 
 int main()
 {
 #if defined(__linux__)
     indexed_collisions();
+    indexed_growing_heap();
     adm16_committed_prefix();
     spare_with_tree_neighbors<std::uint32_t>();
     spare_with_tree_neighbors<std::uint64_t>();

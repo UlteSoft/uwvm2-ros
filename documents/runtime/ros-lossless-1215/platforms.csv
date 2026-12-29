@@ -1,0 +1,37 @@
+platform,topic,reference,variants,before,after,restored,languages,editable_readings,sdk_subsystems,native_declared,native_named,native_inventory,full_vendor_acceptance
+abb,abb_rapid_msgs/Pos,rosbags ros1,3,3,3,0,32,3,4,508,64,508,UNTESTED
+agibot,aimdk_msgs/JointState,rosbags cdr,5,4,5,1,32,4,4,18,18,18,UNTESTED
+agilex,scout_msgs/ScoutBmsStatus,rosbags ros1,9,4,9,5,32,4,4,16,16,16,UNTESTED
+booster,booster_interface/ImuState,rosbags cdr,9,3,9,6,32,3,4,16,16,16,UNTESTED
+boston_dynamics,bosdyn.api.PointCloud.data,"Spot PointCloud.data, generated Protobuf, XYZ_32F",6,3,6,3,32,3,4,16,16,16,UNTESTED
+clearpath,clearpath_dock_msgs/DockState,rosbags ros1,1,1,1,0,32,1,4,16,16,16,UNTESTED
+deep_robotics,drdds/ImuDataValue,rosbags cdr,9,4,9,5,32,4,4,16,16,16,UNTESTED
+dobot,dobot_msgs_v4/RobotStatus,rosbags cdr,2,2,2,0,32,2,4,16,16,16,UNTESTED
+doosan,dsr_msgs/LogAlarm,rosbags ros1,6,3,6,3,32,3,4,688,64,688,UNTESTED
+elephant,myarm_communication/MyArmPumpStatus,rosbags ros1,3,3,3,0,32,3,4,5187,64,5187,UNTESTED
+fanuc,fanuc_msgs/ForceSensor,rosbags cdr,7,4,7,3,32,4,4,64,64,65,UNTESTED
+flexiv,flexiv_msgs/Digital,rosbags cdr,2,2,2,0,32,2,4,55,55,55,UNTESTED
+fourier,simulator_pub_msg,upstream Python LCM simulator_pub_msg,23,5,23,18,32,5,4,16,16,16,UNTESTED
+franka,franka_msgs/Elbow,rosbags cdr,10,5,10,5,32,5,4,64,64,122,UNTESTED
+hello_robot,Wacc_Protocol_P0.unpack_status,"WACC P0 unpack_status, raw timestamp",12,5,12,7,32,5,4,168,64,1083,UNTESTED
+kinova,kortex_driver/ActuatorCyclic_Feedback,rosbags ros1,14,4,14,10,32,4,4,622,64,601,UNTESTED
+kuka,kuka_driver_interfaces/KssStatus,rosbags cdr,9,4,9,5,32,4,4,24,24,24,UNTESTED
+leju,kuavo_msgs/BatteryInfo,rosbags ros1,16,4,16,12,32,4,4,16,16,16,UNTESTED
+limx,limxsdk::msg::perception_msgs::HeightEstimateResult,LimX HeightEstimateResult C++ codec,2,1,2,1,32,2,4,16,16,16,UNTESTED
+nvidia,isaac_ros_nova_interfaces/EncoderTicks,rosbags cdr,6,3,6,3,32,3,4,16,16,16,UNTESTED
+nvidia-groot,DROID observation.state,DROID state metadata and float32 shape,17,3,17,14,32,3,4,16,16,16,UNTESTED
+nvidia-isaac-ros,isaac_ros_tensor_list_interfaces/TensorShape,rosbags cdr,3,2,3,1,32,2,4,16,16,16,UNTESTED
+nvidia-isaac-sim,Isaac Sim ROS2 Publish Clock / rosgraph_msgs/Clock,rosbags cdr,2,2,2,0,32,2,4,16,16,16,UNTESTED
+pal,pal_device_msgs/BatteryState,rosbags ros1,2,2,2,0,32,2,4,16,16,16,UNTESTED
+realman,rm_ros_interfaces/Jointerrorcode,rosbags cdr,3,2,3,1,32,2,4,16,16,16,UNTESTED
+robotis,turtlebot3_msgs/SensorState,rosbags ros1,14,4,14,10,32,4,4,16,16,16,UNTESTED
+ros,geometry_msgs/Quaternion,rosbags quaternion,4,4,4,0,32,4,4,16,16,16,UNTESTED
+ros1,std_msgs/Time,rosbags ros1,2,2,2,0,32,2,4,16,16,16,UNTESTED
+ros2,builtin_interfaces/Duration,rosbags cdr,2,2,2,0,32,2,4,16,16,16,UNTESTED
+trossen,interbotix_xs_msgs/JointTemps,rosbags ros1,4,1,4,3,32,1,4,16,16,16,UNTESTED
+ubtech,grab_demo_msgs/GraspCandidate,rosbags cdr,16,2,16,14,32,2,4,16,16,16,UNTESTED
+ufactory,xarm_msgs/IOState,rosbags ros1,4,4,4,0,32,4,4,16,16,16,UNTESTED
+unitree,unitree_go/BmsState,rosbags cdr,25,4,25,21,32,4,4,16,16,16,UNTESTED
+universal_robots,ur_dashboard_msgs/SafetyStatus,rosbags cdr,1,1,1,0,32,1,4,16,16,16,UNTESTED
+wasi,__wasi_fdstat_t,wasi-libc fdstat size and offsets,4,4,4,0,32,4,4,18,18,18,UNTESTED
+yaskawa,motoros2_interfaces/ErrorInfo,rosbags cdr,5,4,5,1,32,4,4,16,16,16,UNTESTED

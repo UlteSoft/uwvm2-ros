@@ -1,0 +1,429 @@
+{
+  "hosts": {
+    "x86_64": {
+      "deployments": 78,
+      "memory": 212
+    },
+    "i686": {
+      "deployments": 78,
+      "memory": 212
+    },
+    "aarch64": {
+      "deployments": 78,
+      "memory": 212,
+      "arm_mte": 332
+    },
+    "armhf": {
+      "deployments": 78,
+      "memory": 212
+    },
+    "arm": {
+      "deployments": 78,
+      "memory": 212
+    }
+  },
+  "deployments": 390,
+  "storage_gate": {
+    "audited": 30,
+    "clear": 29,
+    "quarantined": [
+      "work/multi/i686/final-fleet-0"
+    ],
+    "first_byte": 179819744,
+    "changed_bits": 2,
+    "independent_replay": 32,
+    "later_converged": true,
+    "release_blocked": true
+  },
+  "languages": 32,
+  "memory_cases": 1392,
+  "installations": 32,
+  "campaigns": {
+    "renew": {
+      "x86_64": {
+        "successes": 14,
+        "span_seconds": 160.27320252,
+        "generations": [
+          10,
+          4
+        ],
+        "latency_ms": {
+          "min": 988,
+          "median": 1749.5,
+          "p95": 16605,
+          "max": 16605,
+          "count": 14
+        },
+        "peak": {
+          "attempt": "58f96220b0f9d5a3b05aa360378b6eb1",
+          "ms": 16605,
+          "phase_us": {
+            "arguments": 500091,
+            "preflight": 14672352,
+            "approval": 763022,
+            "verification": 335807,
+            "permissions": 239,
+            "activation": 217022,
+            "supervision": 116576
+          },
+          "commits_us": [
+            373614,
+            7159,
+            3821
+          ]
+        }
+      },
+      "i686": {
+        "successes": 12,
+        "span_seconds": 223.554118418,
+        "generations": [
+          8,
+          4
+        ],
+        "latency_ms": {
+          "min": 1357,
+          "median": 1881.0,
+          "p95": 11497,
+          "max": 11497,
+          "count": 12
+        },
+        "peak": {
+          "attempt": "3cb8e9e991b547c71919168e0d2588e3",
+          "ms": 11497,
+          "phase_us": {
+            "arguments": 339956,
+            "preflight": 7834297,
+            "approval": 125064,
+            "verification": 1256329,
+            "permissions": 119,
+            "activation": 499051,
+            "supervision": 1442776
+          },
+          "commits_us": [
+            339767,
+            385815,
+            1027637
+          ]
+        }
+      },
+      "aarch64": {
+        "successes": 9,
+        "span_seconds": 316.022281418,
+        "generations": [
+          5,
+          4
+        ],
+        "latency_ms": {
+          "min": 8137,
+          "median": 13742,
+          "p95": 29766,
+          "max": 29766,
+          "count": 9
+        },
+        "peak": {
+          "attempt": "1a775d991cd12a2ee9893e3787c63a55",
+          "ms": 29766,
+          "phase_us": {
+            "arguments": 486565,
+            "preflight": 10331743,
+            "approval": 9629767,
+            "verification": 2386963,
+            "permissions": 10350,
+            "activation": 2571103,
+            "supervision": 4348652
+          },
+          "commits_us": [
+            442076,
+            708843,
+            221261
+          ]
+        }
+      },
+      "armhf": {
+        "successes": 11,
+        "span_seconds": 481.896311184,
+        "generations": [
+          7,
+          4
+        ],
+        "latency_ms": {
+          "min": 10018,
+          "median": 12014,
+          "p95": 35258,
+          "max": 35258,
+          "count": 11
+        },
+        "peak": {
+          "attempt": "a501111be739040c054e5db7cde62234",
+          "ms": 35258,
+          "phase_us": {
+            "arguments": 1959430,
+            "preflight": 11130906,
+            "approval": 5105636,
+            "verification": 7424940,
+            "permissions": 22365,
+            "activation": 5442315,
+            "supervision": 4166749
+          },
+          "commits_us": [
+            1799885,
+            25212,
+            21822
+          ]
+        }
+      },
+      "arm": {
+        "successes": 10,
+        "span_seconds": 481.317459488,
+        "generations": [
+          6,
+          4
+        ],
+        "latency_ms": {
+          "min": 10669,
+          "median": 17361.5,
+          "p95": 46676,
+          "max": 46676,
+          "count": 10
+        },
+        "peak": {
+          "attempt": "39e5eb0d935ed7e875737a415ca7df40",
+          "ms": 46676,
+          "phase_us": {
+            "arguments": 87329,
+            "preflight": 7976960,
+            "approval": 20362326,
+            "verification": 6811894,
+            "permissions": 24615,
+            "activation": 6744368,
+            "supervision": 4662806
+          },
+          "commits_us": [
+            37997,
+            24138,
+            22256
+          ]
+        }
+      }
+    },
+    "hour": {
+      "x86_64": {
+        "successes": 203,
+        "span_seconds": 3609.793462528,
+        "generations": [
+          98,
+          105
+        ],
+        "latency_ms": {
+          "min": 486,
+          "median": 566,
+          "p95": 2092,
+          "max": 13422,
+          "count": 203
+        },
+        "peak": {
+          "attempt": "efc4e2894b57eccdbc61d542a251e7d7",
+          "ms": 13422,
+          "phase_us": {
+            "arguments": 2983,
+            "preflight": 6150053,
+            "approval": 4179392,
+            "verification": 246835,
+            "permissions": 116,
+            "activation": 923508,
+            "supervision": 1919589
+          },
+          "commits_us": [
+            2309,
+            785533,
+            825460
+          ]
+        }
+      },
+      "i686": {
+        "successes": 133,
+        "span_seconds": 3616.887709137,
+        "generations": [
+          64,
+          69
+        ],
+        "latency_ms": {
+          "min": 797,
+          "median": 922,
+          "p95": 2497,
+          "max": 11199,
+          "count": 133
+        },
+        "peak": {
+          "attempt": "f3d8c15716a8fbec0f04e02cafc4acd8",
+          "ms": 11199,
+          "phase_us": {
+            "arguments": 4195492,
+            "preflight": 70799,
+            "approval": 90368,
+            "verification": 546339,
+            "permissions": 87,
+            "activation": 727889,
+            "supervision": 5567284
+          },
+          "commits_us": [
+            4195433,
+            1611393,
+            402790
+          ]
+        }
+      },
+      "aarch64": {
+        "successes": 74,
+        "span_seconds": 3605.822526306,
+        "generations": [
+          35,
+          39
+        ],
+        "latency_ms": {
+          "min": 4883,
+          "median": 5693.0,
+          "p95": 9205,
+          "max": 14358,
+          "count": 74
+        },
+        "peak": {
+          "attempt": "74298c11a7939be7244c3efba6352964",
+          "ms": 14358,
+          "phase_us": {
+            "arguments": 308440,
+            "preflight": 2613320,
+            "approval": 3052607,
+            "verification": 2838464,
+            "permissions": 13260,
+            "activation": 3335507,
+            "supervision": 2193532
+          },
+          "commits_us": [
+            291268,
+            14260,
+            15308
+          ]
+        }
+      },
+      "armhf": {
+        "successes": 70,
+        "span_seconds": 3639.919762224,
+        "generations": [
+          32,
+          38
+        ],
+        "latency_ms": {
+          "min": 6197,
+          "median": 7313.0,
+          "p95": 10782,
+          "max": 25596,
+          "count": 70
+        },
+        "peak": {
+          "attempt": "547a2706f0cba7169d59e2d68f50752c",
+          "ms": 25596,
+          "phase_us": {
+            "arguments": 648043,
+            "preflight": 10016352,
+            "approval": 3400734,
+            "verification": 4965787,
+            "permissions": 13106,
+            "activation": 3444431,
+            "supervision": 3104585
+          },
+          "commits_us": [
+            584643,
+            20252,
+            13107
+          ]
+        }
+      },
+      "arm": {
+        "successes": 68,
+        "span_seconds": 3619.822891184,
+        "generations": [
+          32,
+          36
+        ],
+        "latency_ms": {
+          "min": 7048,
+          "median": 8460.0,
+          "p95": 13908,
+          "max": 19712,
+          "count": 68
+        },
+        "peak": {
+          "attempt": "84fdf0e8e333e74257c8031bc06d23a0",
+          "ms": 19712,
+          "phase_us": {
+            "arguments": 32228,
+            "preflight": 2988857,
+            "approval": 3821287,
+            "verification": 4388569,
+            "permissions": 15520,
+            "activation": 5244533,
+            "supervision": 3215363
+          },
+          "commits_us": [
+            15634,
+            354886,
+            44428
+          ]
+        }
+      }
+    }
+  },
+  "cold_boots": 30,
+  "guest_oom_kills": 10,
+  "alerts": 20,
+  "storage": [
+    {
+      "time_ns": 1797320240421835080,
+      "different": [
+        39108542,
+        39108669
+      ]
+    },
+    {
+      "time_ns": 1797321495410207061,
+      "different": []
+    },
+    {
+      "time_ns": 1797324533730807321,
+      "different": []
+    }
+  ],
+  "native": {
+    "paired": {
+      "mmap": {
+        "count": 40,
+        "median_us": 84923.5,
+        "min_us": 80895,
+        "max_us": 94273,
+        "p95_us": 89138
+      },
+      "sha2_read": {
+        "count": 40,
+        "median_us": 107262.0,
+        "min_us": 96401,
+        "max_us": 118169,
+        "p95_us": 116406
+      },
+      "wins": 40
+    },
+    "runtime_sha256": "530c626e773966119df0472ca6328643dbed24aaa3e8c6e46426ec4c175e7e67",
+    "size": 137499773,
+    "sha": {
+      "top": "_RNvNtCs5FVLPgVsChZ_4hash11fast_sha25622compress_blocks_sha_ni",
+      "cpu_s": 2.042659,
+      "total_cpu_s": 6.021825000000001
+    },
+    "elf": {
+      "top": "sha512_block_data_order_avx2",
+      "cpu_s": 3.631944,
+      "total_cpu_s": 4.722216000000007
+    }
+  },
+  "vendor_steps": 3000
+}

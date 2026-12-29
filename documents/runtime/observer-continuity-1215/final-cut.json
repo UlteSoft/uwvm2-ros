@@ -1,0 +1,1510 @@
+{
+  "scope": "local read-only lab",
+  "hosts": [
+    {
+      "host": "x86_64",
+      "successful": 3,
+      "boot_ids": [
+        "6b4b623c-612c-4a64-9152-44941cca1a4d",
+        "0b20a57e-48b2-48d5-bcff-2b32f0446ccc"
+      ],
+      "approval": "14d08b2d41d61619d7884f86a31507eecc0d9b36115b94e8c6e81d0504142b81",
+      "service_pin": "eec0af8bba0e67a5b9a08d31336567521e31448751e784d0a83a89c0d7923b6f",
+      "deployer": "d9322cb3c0fbe7b1bfd0d5e76597086e070fd124b5ba1af3f91d7ff7cc065ff7",
+      "source": "f1e711c3122ed084a3e95bef02dec0e64ad71a81f88be2859a70ea1736892a4d",
+      "runtime": "c5bc8b976ad21ed9f25ddb824b3fca792acc7c116570884f526d72016cce5860",
+      "sdk": {
+        "__init__.py": "739ecc5bc0c8ba146ac71158cdd5e29c5eda368485b735b85da791e09112f68f",
+        "unattended.py": "03e25540b4207f641f5281d0ce83d7faa16522ce5b06f3f5e160145232b35776",
+        "commission.py": "623db9e45145e6c049dfecb2f152f55b47104ce5ff5656a97db3461c35ad076f",
+        "alarms.py": "1f8c94b499cf7e706335cd32984ae09fa8abcedc6b624f7ea6631c3f586a7c93",
+        "deployment.py": "aede52fd845ba9e407d137d111df1ee4545912d2e379b8527baf5954ece64abb",
+        "state.py": "e3069dbe60f539659ddef9ea6df33599ee33bd8ecbfc46894a49c62cadf2a61a",
+        "full.py": "925d64d0065a56ff5d407dcd273861f84e332e3c4b1b28a34f7842e248c3584a",
+        "registry.py": "394c32387a3c9c5a62a51999e69713fe54904370e06041712d311cbbd8e333b0",
+        "models.py": "32f6e82d4c4358c989901975af869fe7a3c386357fab385ea203177def00e814",
+        "routes.json": "d8101fe705b0ed99f91c0c84bee4622ab807d9509c08089778d9c78187be1d2d",
+        "models.json": "e9d64bf7566b1eefd69099ab014be24ab35b0d347860d54a532689293a684d31"
+      },
+      "image": "4461802f00467fd3a0cf5c4b2dd687de500f919adba39f84742ca0eb6013bd3b",
+      "suite": "f6c83686177f55883a310907575fa25c293b1c49a59f702608d28b63844d27e9",
+      "logs": [
+        "8860ade46ab9520dfd2a4ae0d18023fac9a14519ed035b0e862ad3d83bef5cc6",
+        "c05b03ce5bdba59d5322b1aa16c1581743564b90147e6ffb09c219558209a755"
+      ],
+      "not_after": 1797267206,
+      "journal_sha256": "89c5c3e85b09dd7983fbdc99819ae6e768519ec35cdfcda87713209b643dcb57",
+      "retained": 3,
+      "deployment_ms": {
+        "min": 792,
+        "median": 816,
+        "max": 1261
+      },
+      "incidents": [
+        {
+          "event": "HELD",
+          "label": "power_loss",
+          "incident": "3bc8d9b1dd7a81b0d7320d602c09325a",
+          "alarms": {
+            "FAIL": "19d608da220b8feaff6c3b27b3d8778d"
+          },
+          "reason": "interrupted",
+          "sequence": 3
+        }
+      ],
+      "failures": [
+        {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797264637193,
+          "updated_unix_ms": 1797264637838,
+          "attempt_id": "9cf6b9a900e790a46897c17dc8713aca",
+          "stage": "supervision",
+          "status": "STARTED",
+          "approval_sha256": "14d08b2d41d61619d7884f86a31507eecc0d9b36115b94e8c6e81d0504142b81"
+        }
+      ],
+      "cut": {
+        "request_sha256": "bcf95bb991cb5771a6afacf2e1c19851a71c352fbdbc72089347667ab236aaae",
+        "quarantined": "vm-7878a41d09c8c300322b09b201bbba46"
+      },
+      "relay_events": 5,
+      "expiry": {
+        "not_after": 1797262500,
+        "receipt": {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797263338874,
+          "updated_unix_ms": 1797263339394,
+          "attempt_id": "5a29ac29c3ab9dbf6611e84b40e39a27",
+          "stage": "verification",
+          "status": "FAIL",
+          "approval_sha256": "f135f509f344337fce3889a468f766a24d7c5c6124b067e07d978935640246d3",
+          "error": "unclassified verification, trust or policy failure: \"POL_004: manifest is not currently valid\\n\""
+        },
+        "alarm": "355b73cb5fb1604403bb6869d1d6bb78",
+        "log": "4229b72179afbb6c4fc7c3a6246a83c12faa4f4598bc6fe3bba9be0830a69610"
+      },
+      "samples": [
+        {
+          "event": "SAMPLE",
+          "frame": "f74a60ced5a953231901dc32ff61ed2d68d3b71b3b7d65abc7e6a61408deb109",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "14d08b2d41d61619d7884f86a31507eecc0d9b36115b94e8c6e81d0504142b81",
+            "attempt_id": "d754d061f6b92869184e513673fa6070",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "8fb9a956f7de03b321053317b9b3253617deedfe2974543495f8d15e38a7d807",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "9421e3b033fd311429b1ffdd965abf61e7de44ab2e4c7b47f086984c952c42da",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "c5bc8b976ad21ed9f25ddb824b3fca792acc7c116570884f526d72016cce5860",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264628894,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264630155,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "8e6feb38240b4efc61034470cf78c9c36b484be2cdac5bef0cda92caae7eb047"
+              }
+            ]
+          },
+          "sequence": 1,
+          "probe": "690bf0dc6d9406cd0332da08354e3474",
+          "resources": {
+            "rss_kib": 26820,
+            "descriptors": 6,
+            "journal_bytes": 1930,
+            "journal_files": 3,
+            "disk_free": 67420160,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "6b4b623c-612c-4a64-9152-44941cca1a4d",
+          "monotonic_ns": 2744316103
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "a4ce20036e68bb8643c0f3f5913db3e22d2987605d829c8446232880fe924b8f",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "14d08b2d41d61619d7884f86a31507eecc0d9b36115b94e8c6e81d0504142b81",
+            "attempt_id": "df5b6fde2d6ad58a0ac2c45cb865b1e7",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "8fb9a956f7de03b321053317b9b3253617deedfe2974543495f8d15e38a7d807",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "9421e3b033fd311429b1ffdd965abf61e7de44ab2e4c7b47f086984c952c42da",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "c5bc8b976ad21ed9f25ddb824b3fca792acc7c116570884f526d72016cce5860",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264633272,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264634088,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "8e6feb38240b4efc61034470cf78c9c36b484be2cdac5bef0cda92caae7eb047"
+              }
+            ]
+          },
+          "sequence": 2,
+          "probe": "c1b7a31b85e95b366bc4e45b0657f720",
+          "resources": {
+            "rss_kib": 26824,
+            "descriptors": 6,
+            "journal_bytes": 3472,
+            "journal_files": 3,
+            "disk_free": 67420160,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "6b4b623c-612c-4a64-9152-44941cca1a4d",
+          "monotonic_ns": 6666261578
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "2f4aaa0f79ba28664200805a27b7e9cb36df683d3cecc57eb6964bd057113572",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "14d08b2d41d61619d7884f86a31507eecc0d9b36115b94e8c6e81d0504142b81",
+            "attempt_id": "e68ca4a72c5c560378d64bfabc09cd13",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "8fb9a956f7de03b321053317b9b3253617deedfe2974543495f8d15e38a7d807",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "9421e3b033fd311429b1ffdd965abf61e7de44ab2e4c7b47f086984c952c42da",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "c5bc8b976ad21ed9f25ddb824b3fca792acc7c116570884f526d72016cce5860",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264640910,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264641702,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "8e6feb38240b4efc61034470cf78c9c36b484be2cdac5bef0cda92caae7eb047"
+              }
+            ]
+          },
+          "sequence": 4,
+          "probe": "2667b6c7ffdb9b450167861e59cad8f7",
+          "resources": {
+            "rss_kib": 26892,
+            "descriptors": 6,
+            "journal_bytes": 5184,
+            "journal_files": 3,
+            "disk_free": 67354624,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "0b20a57e-48b2-48d5-bcff-2b32f0446ccc",
+          "monotonic_ns": 3231962358
+        }
+      ]
+    },
+    {
+      "host": "i686",
+      "successful": 3,
+      "boot_ids": [
+        "530ac23e-4f92-4556-9cbb-31f9853c46ec",
+        "38f5fe5d-515b-4790-a36d-abf2b3d101eb"
+      ],
+      "approval": "1fc35f3a7a6f3bf42b62a264a4c818c2c7c40a0081a669fc655e344eba0ea95c",
+      "service_pin": "91b9cefbad0134dc733db74d7e12e2deed53ea465e0ca7af9c5e4fa7f50330af",
+      "deployer": "4c75a0ff97435b88a1f500196160d9496a68d4252413a4f8abacfc66eaffcd71",
+      "source": "01063a0f7d2c06b4a6db8a595b7d4afaddc82c7177449e898e5e7bd70cd2f900",
+      "runtime": "dc3074b7f1b4d919f29a828cf944bc014d51e6a112391351fcd87a10649e9b68",
+      "sdk": {
+        "__init__.py": "739ecc5bc0c8ba146ac71158cdd5e29c5eda368485b735b85da791e09112f68f",
+        "unattended.py": "03e25540b4207f641f5281d0ce83d7faa16522ce5b06f3f5e160145232b35776",
+        "commission.py": "623db9e45145e6c049dfecb2f152f55b47104ce5ff5656a97db3461c35ad076f",
+        "alarms.py": "1f8c94b499cf7e706335cd32984ae09fa8abcedc6b624f7ea6631c3f586a7c93",
+        "deployment.py": "aede52fd845ba9e407d137d111df1ee4545912d2e379b8527baf5954ece64abb",
+        "state.py": "e3069dbe60f539659ddef9ea6df33599ee33bd8ecbfc46894a49c62cadf2a61a",
+        "full.py": "925d64d0065a56ff5d407dcd273861f84e332e3c4b1b28a34f7842e248c3584a",
+        "registry.py": "394c32387a3c9c5a62a51999e69713fe54904370e06041712d311cbbd8e333b0",
+        "models.py": "32f6e82d4c4358c989901975af869fe7a3c386357fab385ea203177def00e814",
+        "routes.json": "d8101fe705b0ed99f91c0c84bee4622ab807d9509c08089778d9c78187be1d2d",
+        "models.json": "e9d64bf7566b1eefd69099ab014be24ab35b0d347860d54a532689293a684d31"
+      },
+      "image": "16b546cecc60a25a26147b4f40db6f701bc980fbdd3608bfabf70ce1a34855f0",
+      "suite": "0380df13a498ea91e59b220eac8808778c5ee4960f052b1a89cff70e121958a9",
+      "logs": [
+        "2b82bf197af6a2a30076fd0f6db36a1cbd7e16795e8aefddfd476b432ef4f941",
+        "b0fa29481a8d07ec630a4f586ddcc512adfd3601368a2fd62e5ce09692f39c11"
+      ],
+      "not_after": 1797267219,
+      "journal_sha256": "171115162d6eda783c2dd4476a403b8c59a028afb97ece391fa1d0f87f46be77",
+      "retained": 3,
+      "deployment_ms": {
+        "min": 1219,
+        "median": 1221,
+        "max": 1757
+      },
+      "incidents": [
+        {
+          "event": "HELD",
+          "label": "power_loss",
+          "incident": "84d20e556d898532b03a4102dfaacf90",
+          "alarms": {
+            "FAIL": "42a21fd8ef127505b876babbb13db62a"
+          },
+          "reason": "interrupted",
+          "sequence": 3
+        }
+      ],
+      "failures": [
+        {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797264639412,
+          "updated_unix_ms": 1797264640469,
+          "attempt_id": "ebc47e1df5fc4cb6e781e145b8946515",
+          "stage": "supervision",
+          "status": "STARTED",
+          "approval_sha256": "1fc35f3a7a6f3bf42b62a264a4c818c2c7c40a0081a669fc655e344eba0ea95c"
+        }
+      ],
+      "cut": {
+        "request_sha256": "bcf95bb991cb5771a6afacf2e1c19851a71c352fbdbc72089347667ab236aaae",
+        "quarantined": "vm-0b7ad5b680a2b5dbe5dd2e3e516de2ff"
+      },
+      "relay_events": 5,
+      "expiry": {
+        "not_after": 1797262554,
+        "receipt": {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797263341928,
+          "updated_unix_ms": 1797263342762,
+          "attempt_id": "681e70d7005afcac8c0ace0a54ae6b36",
+          "stage": "verification",
+          "status": "FAIL",
+          "approval_sha256": "f053ea42b408fe17a7f27010d79b1e4bd1a76483b42cd9a226f78abf159023c2",
+          "error": "unclassified verification, trust or policy failure: \"POL_004: manifest is not currently valid\\n\""
+        },
+        "alarm": "993b93c106e9b8af4e67cff8f4bcf978",
+        "log": "6d02b9810648a90f3c8c2dc295b2d6d46e4753dac71438236bc2f62423b5c3ae"
+      },
+      "samples": [
+        {
+          "event": "SAMPLE",
+          "frame": "f74a60ced5a953231901dc32ff61ed2d68d3b71b3b7d65abc7e6a61408deb109",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "1fc35f3a7a6f3bf42b62a264a4c818c2c7c40a0081a669fc655e344eba0ea95c",
+            "attempt_id": "5a9e1dd39adb06b006acc61bd2b78cb6",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "1ae9c5dae3dd9705e84a77f98548f65da35ce0a6737ab805a3941031790006a0",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "5044922d67d25f5a566516fc33e6f0242ac970280979dd227c508d54c20085ab",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "dc3074b7f1b4d919f29a828cf944bc014d51e6a112391351fcd87a10649e9b68",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264629039,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264630796,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "415c99265424bb37b78db8fabf853fd725eaf11955938d404c852f61c3fb464f"
+              }
+            ]
+          },
+          "sequence": 1,
+          "probe": "be44109bd3379efa0f754fa687980367",
+          "resources": {
+            "rss_kib": 16492,
+            "descriptors": 6,
+            "journal_bytes": 1930,
+            "journal_files": 3,
+            "disk_free": 67670016,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "530ac23e-4f92-4556-9cbb-31f9853c46ec",
+          "monotonic_ns": 3921220678
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "a4ce20036e68bb8643c0f3f5913db3e22d2987605d829c8446232880fe924b8f",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "1fc35f3a7a6f3bf42b62a264a4c818c2c7c40a0081a669fc655e344eba0ea95c",
+            "attempt_id": "6f767d2cb6b430074aedd6b3e12896ff",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "1ae9c5dae3dd9705e84a77f98548f65da35ce0a6737ab805a3941031790006a0",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "5044922d67d25f5a566516fc33e6f0242ac970280979dd227c508d54c20085ab",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "dc3074b7f1b4d919f29a828cf944bc014d51e6a112391351fcd87a10649e9b68",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264634459,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264635680,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "415c99265424bb37b78db8fabf853fd725eaf11955938d404c852f61c3fb464f"
+              }
+            ]
+          },
+          "sequence": 2,
+          "probe": "4bdbdcc6ebefb61bbfe57e41ac60063b",
+          "resources": {
+            "rss_kib": 16500,
+            "descriptors": 6,
+            "journal_bytes": 3472,
+            "journal_files": 3,
+            "disk_free": 67670016,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "530ac23e-4f92-4556-9cbb-31f9853c46ec",
+          "monotonic_ns": 8875916782
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "2f4aaa0f79ba28664200805a27b7e9cb36df683d3cecc57eb6964bd057113572",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "1fc35f3a7a6f3bf42b62a264a4c818c2c7c40a0081a669fc655e344eba0ea95c",
+            "attempt_id": "f0495092d6a30b00ea376392b5aefcda",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "1ae9c5dae3dd9705e84a77f98548f65da35ce0a6737ab805a3941031790006a0",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "5044922d67d25f5a566516fc33e6f0242ac970280979dd227c508d54c20085ab",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "dc3074b7f1b4d919f29a828cf944bc014d51e6a112391351fcd87a10649e9b68",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264642870,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264644089,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "415c99265424bb37b78db8fabf853fd725eaf11955938d404c852f61c3fb464f"
+              }
+            ]
+          },
+          "sequence": 4,
+          "probe": "953e0f8ada4a64f6ff803a2e85f2476f",
+          "resources": {
+            "rss_kib": 16380,
+            "descriptors": 6,
+            "journal_bytes": 5184,
+            "journal_files": 3,
+            "disk_free": 67612672,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "38f5fe5d-515b-4790-a36d-abf2b3d101eb",
+          "monotonic_ns": 3987264133
+        }
+      ]
+    },
+    {
+      "host": "aarch64",
+      "successful": 3,
+      "boot_ids": [
+        "e352cf4b-d5f8-4b5a-b729-fd37b56ba030",
+        "35dfaf51-fb92-451f-bc2f-06ad81f75496"
+      ],
+      "approval": "a81595fa2569dae707b4f52a4849b079d3be1f306e2d0844e77beb34202c00e9",
+      "service_pin": "8609190c845cd9142b27175f9a98f12c20cda6eb41d301c3ce21724837da6782",
+      "deployer": "750fb49a57a726a2802cddfe59070c6abd6a5499a0cc854ca3aa3f840bdc6a2b",
+      "source": "b74a76c40273cdde07e55065a0003bf859961a621d8c590049ba957c82550678",
+      "runtime": "94ce7a94f8e6800ec57efa7f52589edfe08ed8da5c95fca0854ab13fd6a9c11a",
+      "sdk": {
+        "__init__.py": "739ecc5bc0c8ba146ac71158cdd5e29c5eda368485b735b85da791e09112f68f",
+        "unattended.py": "03e25540b4207f641f5281d0ce83d7faa16522ce5b06f3f5e160145232b35776",
+        "commission.py": "623db9e45145e6c049dfecb2f152f55b47104ce5ff5656a97db3461c35ad076f",
+        "alarms.py": "1f8c94b499cf7e706335cd32984ae09fa8abcedc6b624f7ea6631c3f586a7c93",
+        "deployment.py": "aede52fd845ba9e407d137d111df1ee4545912d2e379b8527baf5954ece64abb",
+        "state.py": "e3069dbe60f539659ddef9ea6df33599ee33bd8ecbfc46894a49c62cadf2a61a",
+        "full.py": "925d64d0065a56ff5d407dcd273861f84e332e3c4b1b28a34f7842e248c3584a",
+        "registry.py": "394c32387a3c9c5a62a51999e69713fe54904370e06041712d311cbbd8e333b0",
+        "models.py": "32f6e82d4c4358c989901975af869fe7a3c386357fab385ea203177def00e814",
+        "routes.json": "d8101fe705b0ed99f91c0c84bee4622ab807d9509c08089778d9c78187be1d2d",
+        "models.json": "e9d64bf7566b1eefd69099ab014be24ab35b0d347860d54a532689293a684d31"
+      },
+      "image": "a6c68062be9da36032f1d37550ab0592e27d9178c4b6139ac740eb256aefaac3",
+      "suite": "ea777c65a187a8c5fd4b0a23fb3bd04690811a58791ecca1cd0ccdfacd255818",
+      "logs": [
+        "82c375a6798d373b0b6a7a6b7c86b64df0b19f26601231fae4ec7d20f34b7f66",
+        "848159378b9e8c40ea3939bd4b40c2e9a64de0994edb64aa7d8b30ab3e802e36"
+      ],
+      "not_after": 1797267216,
+      "journal_sha256": "f85c56fc1781fcf7ffa710b089c6d20a31fe862cc9b678f805270c3c41503cc2",
+      "retained": 3,
+      "deployment_ms": {
+        "min": 10194,
+        "median": 11283,
+        "max": 13073
+      },
+      "incidents": [
+        {
+          "event": "HELD",
+          "label": "power_loss",
+          "incident": "d8a829af372d7b7b7e88ab01609a3c47",
+          "alarms": {
+            "FAIL": "95bc1da1535cb060d51d0dfb6dc0a732"
+          },
+          "reason": "interrupted",
+          "sequence": 3
+        }
+      ],
+      "failures": [
+        {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797264684298,
+          "updated_unix_ms": 1797264694011,
+          "attempt_id": "0e5c2f165926f0a1b56c253b3a93bc83",
+          "stage": "supervision",
+          "status": "STARTED",
+          "approval_sha256": "a81595fa2569dae707b4f52a4849b079d3be1f306e2d0844e77beb34202c00e9"
+        }
+      ],
+      "cut": {
+        "request_sha256": "bcf95bb991cb5771a6afacf2e1c19851a71c352fbdbc72089347667ab236aaae",
+        "quarantined": "vm-c2faa8669e7dc05cda0a8ab97ea49fbe"
+      },
+      "relay_events": 5,
+      "expiry": {
+        "not_after": 1797262553,
+        "receipt": {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797263357533,
+          "updated_unix_ms": 1797263362282,
+          "attempt_id": "a2ff36ddd089d970c1426dfa243a93bf",
+          "stage": "verification",
+          "status": "FAIL",
+          "approval_sha256": "b10983dacb8d7b867846a61b88dadca2e8dde349a52a4cd57f77b184e09b84a2",
+          "error": "unclassified verification, trust or policy failure: \"POL_004: manifest is not currently valid\\n\""
+        },
+        "alarm": "fff9bfb912dfeb39b7c1b748e0436779",
+        "log": "d2a003b713bc936b2f8619db03c121fd32659adca93f4f1826c85073ec0e2a96"
+      },
+      "samples": [
+        {
+          "event": "SAMPLE",
+          "frame": "f74a60ced5a953231901dc32ff61ed2d68d3b71b3b7d65abc7e6a61408deb109",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "a81595fa2569dae707b4f52a4849b079d3be1f306e2d0844e77beb34202c00e9",
+            "attempt_id": "ad73b2768159d5b6a7ede9ac000526ec",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "572548b99c9677e3dc3497674e46500d30e518952083540aa971223116974475",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "d71317a3073efee5d171210127f8e9c53f98aeb8bd7f933ca76a5ce09e3741f0",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "94ce7a94f8e6800ec57efa7f52589edfe08ed8da5c95fca0854ab13fd6a9c11a",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264644086,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264654280,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "e8727f72a02a7e790a5792a1af88a228e0f4e6856fbf1b9c1978dd5830c3feee"
+              }
+            ]
+          },
+          "sequence": 1,
+          "probe": "f0c4bd61a37a1af9ec6f6fff83af86f4",
+          "resources": {
+            "rss_kib": 21008,
+            "descriptors": 6,
+            "journal_bytes": 1931,
+            "journal_files": 3,
+            "disk_free": 66293760,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "e352cf4b-d5f8-4b5a-b729-fd37b56ba030",
+          "monotonic_ns": 30931925942
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "a4ce20036e68bb8643c0f3f5913db3e22d2987605d829c8446232880fe924b8f",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "a81595fa2569dae707b4f52a4849b079d3be1f306e2d0844e77beb34202c00e9",
+            "attempt_id": "9dd9fec91eaa56ca93629c8fcfef6c03",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "572548b99c9677e3dc3497674e46500d30e518952083540aa971223116974475",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "d71317a3073efee5d171210127f8e9c53f98aeb8bd7f933ca76a5ce09e3741f0",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "94ce7a94f8e6800ec57efa7f52589edfe08ed8da5c95fca0854ab13fd6a9c11a",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264659132,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264670415,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "e8727f72a02a7e790a5792a1af88a228e0f4e6856fbf1b9c1978dd5830c3feee"
+              }
+            ]
+          },
+          "sequence": 2,
+          "probe": "92b3fd65dd831546a9e532c7d174066f",
+          "resources": {
+            "rss_kib": 21008,
+            "descriptors": 6,
+            "journal_bytes": 3473,
+            "journal_files": 3,
+            "disk_free": 66293760,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "e352cf4b-d5f8-4b5a-b729-fd37b56ba030",
+          "monotonic_ns": 47005562419
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "2f4aaa0f79ba28664200805a27b7e9cb36df683d3cecc57eb6964bd057113572",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "a81595fa2569dae707b4f52a4849b079d3be1f306e2d0844e77beb34202c00e9",
+            "attempt_id": "29b229809e4b1bb947a8dd80ba2f2f61",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "572548b99c9677e3dc3497674e46500d30e518952083540aa971223116974475",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "d71317a3073efee5d171210127f8e9c53f98aeb8bd7f933ca76a5ce09e3741f0",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "94ce7a94f8e6800ec57efa7f52589edfe08ed8da5c95fca0854ab13fd6a9c11a",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264737530,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264750603,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "e8727f72a02a7e790a5792a1af88a228e0f4e6856fbf1b9c1978dd5830c3feee"
+              }
+            ]
+          },
+          "sequence": 4,
+          "probe": "acc8dd02726bca01890d53abe6875894",
+          "resources": {
+            "rss_kib": 21012,
+            "descriptors": 6,
+            "journal_bytes": 5185,
+            "journal_files": 3,
+            "disk_free": 66236416,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "35dfaf51-fb92-451f-bc2f-06ad81f75496",
+          "monotonic_ns": 56764839272
+        }
+      ]
+    },
+    {
+      "host": "armhf",
+      "successful": 3,
+      "boot_ids": [
+        "dfc39016-4627-4160-bd06-1e27015e35fb",
+        "04514d9a-0cdf-4612-a53a-c144c79a6813"
+      ],
+      "approval": "fffda0dd31d5a5c4feef5609d07da2dc3e651ae772ad002605c53a5b3cad5ad3",
+      "service_pin": "22d5415e610975e703d078acaafdd5b4d1e4e6fceabaf8cf4224843574cd4326",
+      "deployer": "627eb625c341ad9f7fc55cfe673949d47421da2eb356ea6733d77821801d2c4e",
+      "source": "25645b700899fc4d6b658ae27329f0c5be161c8d707c601d065df4e7f1abeb40",
+      "runtime": "25880cbfb85a390ac708b044b9d50d6cb8d0aba9e16d02795d5a01f0ed7fcffd",
+      "sdk": {
+        "__init__.py": "739ecc5bc0c8ba146ac71158cdd5e29c5eda368485b735b85da791e09112f68f",
+        "unattended.py": "03e25540b4207f641f5281d0ce83d7faa16522ce5b06f3f5e160145232b35776",
+        "commission.py": "623db9e45145e6c049dfecb2f152f55b47104ce5ff5656a97db3461c35ad076f",
+        "alarms.py": "1f8c94b499cf7e706335cd32984ae09fa8abcedc6b624f7ea6631c3f586a7c93",
+        "deployment.py": "aede52fd845ba9e407d137d111df1ee4545912d2e379b8527baf5954ece64abb",
+        "state.py": "e3069dbe60f539659ddef9ea6df33599ee33bd8ecbfc46894a49c62cadf2a61a",
+        "full.py": "925d64d0065a56ff5d407dcd273861f84e332e3c4b1b28a34f7842e248c3584a",
+        "registry.py": "394c32387a3c9c5a62a51999e69713fe54904370e06041712d311cbbd8e333b0",
+        "models.py": "32f6e82d4c4358c989901975af869fe7a3c386357fab385ea203177def00e814",
+        "routes.json": "d8101fe705b0ed99f91c0c84bee4622ab807d9509c08089778d9c78187be1d2d",
+        "models.json": "e9d64bf7566b1eefd69099ab014be24ab35b0d347860d54a532689293a684d31"
+      },
+      "image": "f680f036aa9a1e8b1676cc1a388b3403bd5004bc89a1201008604b9d954c9f41",
+      "suite": "1411a33c903acb9e668e20deb64501342bbfabd1f716e28d93dfb3e371fe42c5",
+      "logs": [
+        "2509f72076037ef6314ef42a51e6b6777416846cfa26b9e31c3a6f3ae3092f48",
+        "4f0ff41b791330fb8e806ea6a613aa97b458368d636dcf1076ee574b06a5300e"
+      ],
+      "not_after": 1797267213,
+      "journal_sha256": "4f3305c5935c70002462c621e28a551deae097f22cf5b0fa06f4a362a2815c2e",
+      "retained": 3,
+      "deployment_ms": {
+        "min": 14387,
+        "median": 15907,
+        "max": 16046
+      },
+      "incidents": [
+        {
+          "event": "HELD",
+          "label": "power_loss",
+          "incident": "e5d1dc18696d737ee9b8289b5ca7a2e1",
+          "alarms": {
+            "FAIL": "f90c7ff19bc858b483554c042c39bd21"
+          },
+          "reason": "interrupted",
+          "sequence": 3
+        }
+      ],
+      "failures": [
+        {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797264697835,
+          "updated_unix_ms": 1797264709493,
+          "attempt_id": "7bc93ac1fa0becb3144ae1fa6efbea4d",
+          "stage": "supervision",
+          "status": "STARTED",
+          "approval_sha256": "fffda0dd31d5a5c4feef5609d07da2dc3e651ae772ad002605c53a5b3cad5ad3"
+        }
+      ],
+      "cut": {
+        "request_sha256": "bcf95bb991cb5771a6afacf2e1c19851a71c352fbdbc72089347667ab236aaae",
+        "quarantined": "vm-96609e868864eade3aa970497bbd234f"
+      },
+      "relay_events": 5,
+      "expiry": {
+        "not_after": 1797262503,
+        "receipt": {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797263359925,
+          "updated_unix_ms": 1797263365241,
+          "attempt_id": "48941df9d9b5b02f57eb8721bb63ea1f",
+          "stage": "verification",
+          "status": "FAIL",
+          "approval_sha256": "ab9a93b8f588be7c56b705a7d86a9d8953e02b1ac6f8b69b0e559ae6377bbb25",
+          "error": "unclassified verification, trust or policy failure: \"POL_004: manifest is not currently valid\\n\""
+        },
+        "alarm": "ff0c0b20d876daa68b4aaaa75030a55b",
+        "log": "6f65700069f46589b56217c03d697937990f9ce7307c41a6a78058ffb6491e91"
+      },
+      "samples": [
+        {
+          "event": "SAMPLE",
+          "frame": "f74a60ced5a953231901dc32ff61ed2d68d3b71b3b7d65abc7e6a61408deb109",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "fffda0dd31d5a5c4feef5609d07da2dc3e651ae772ad002605c53a5b3cad5ad3",
+            "attempt_id": "a632bbb132211a9ab743cea1faaafdc6",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "6f0349bd83e6e64c17cf576aaf20ecad1edd47ec8947f08672de80bda3045314",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "ef3c248553649af2144daf6a556756ea7b16b5eea80ba2870133eecbd58c734c",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "25880cbfb85a390ac708b044b9d50d6cb8d0aba9e16d02795d5a01f0ed7fcffd",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264644262,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264658649,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "c7974ece10d123b78059f0451c9997e4beafd6e86907333bd2b1e36fcce86cc8"
+              }
+            ]
+          },
+          "sequence": 1,
+          "probe": "6c4bdf165ea707383d1c440850442f36",
+          "resources": {
+            "rss_kib": 14516,
+            "descriptors": 6,
+            "journal_bytes": 1931,
+            "journal_files": 3,
+            "disk_free": 51097600,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "dfc39016-4627-4160-bd06-1e27015e35fb",
+          "monotonic_ns": 37602598464
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "a4ce20036e68bb8643c0f3f5913db3e22d2987605d829c8446232880fe924b8f",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "fffda0dd31d5a5c4feef5609d07da2dc3e651ae772ad002605c53a5b3cad5ad3",
+            "attempt_id": "f4a54e0fd36850320f6378656e77948f",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "6f0349bd83e6e64c17cf576aaf20ecad1edd47ec8947f08672de80bda3045314",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "ef3c248553649af2144daf6a556756ea7b16b5eea80ba2870133eecbd58c734c",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "25880cbfb85a390ac708b044b9d50d6cb8d0aba9e16d02795d5a01f0ed7fcffd",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264667151,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264683058,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "c7974ece10d123b78059f0451c9997e4beafd6e86907333bd2b1e36fcce86cc8"
+              }
+            ]
+          },
+          "sequence": 2,
+          "probe": "0a3ab84fc9d4bc8a906f3e38aa58c72d",
+          "resources": {
+            "rss_kib": 14520,
+            "descriptors": 6,
+            "journal_bytes": 3473,
+            "journal_files": 3,
+            "disk_free": 51097600,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "dfc39016-4627-4160-bd06-1e27015e35fb",
+          "monotonic_ns": 61561551136
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "2f4aaa0f79ba28664200805a27b7e9cb36df683d3cecc57eb6964bd057113572",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "fffda0dd31d5a5c4feef5609d07da2dc3e651ae772ad002605c53a5b3cad5ad3",
+            "attempt_id": "40d2c663b4d77b6bd8d7dea10eefb864",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "6f0349bd83e6e64c17cf576aaf20ecad1edd47ec8947f08672de80bda3045314",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "ef3c248553649af2144daf6a556756ea7b16b5eea80ba2870133eecbd58c734c",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "25880cbfb85a390ac708b044b9d50d6cb8d0aba9e16d02795d5a01f0ed7fcffd",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264762187,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264778233,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "c7974ece10d123b78059f0451c9997e4beafd6e86907333bd2b1e36fcce86cc8"
+              }
+            ]
+          },
+          "sequence": 4,
+          "probe": "50f979c864c212b52953a2320481f121",
+          "resources": {
+            "rss_kib": 14520,
+            "descriptors": 6,
+            "journal_bytes": 5185,
+            "journal_files": 3,
+            "disk_free": 51040256,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "04514d9a-0cdf-4612-a53a-c144c79a6813",
+          "monotonic_ns": 71427293872
+        }
+      ]
+    },
+    {
+      "host": "arm",
+      "successful": 3,
+      "boot_ids": [
+        "e1400d9c-3d12-4722-8af9-593da91871be",
+        "937c6503-d06c-44ac-bb78-1cc831d03a2f"
+      ],
+      "approval": "2f9e5439fa229e293326624e7992aa38e7f8cd37d5957298c757735b46338d96",
+      "service_pin": "918aafbbb2e59666db38543b09d63f8d3b796ce90f1bc8670a4f923ef51ca6a9",
+      "deployer": "0f8eb542e901d79dc097497d18a6c38c17ee87ba21da2a17addff4eee21aec36",
+      "source": "33fb464b827df12c1793b7e43dbd8fb1b0f04f8ee53457ecc791bff405aa3777",
+      "runtime": "b8d0cb9287946b5a72fecc84068ba8553af448a09387bd2a5d1266d9c491d204",
+      "sdk": {
+        "__init__.py": "739ecc5bc0c8ba146ac71158cdd5e29c5eda368485b735b85da791e09112f68f",
+        "unattended.py": "03e25540b4207f641f5281d0ce83d7faa16522ce5b06f3f5e160145232b35776",
+        "commission.py": "623db9e45145e6c049dfecb2f152f55b47104ce5ff5656a97db3461c35ad076f",
+        "alarms.py": "1f8c94b499cf7e706335cd32984ae09fa8abcedc6b624f7ea6631c3f586a7c93",
+        "deployment.py": "aede52fd845ba9e407d137d111df1ee4545912d2e379b8527baf5954ece64abb",
+        "state.py": "e3069dbe60f539659ddef9ea6df33599ee33bd8ecbfc46894a49c62cadf2a61a",
+        "full.py": "925d64d0065a56ff5d407dcd273861f84e332e3c4b1b28a34f7842e248c3584a",
+        "registry.py": "394c32387a3c9c5a62a51999e69713fe54904370e06041712d311cbbd8e333b0",
+        "models.py": "32f6e82d4c4358c989901975af869fe7a3c386357fab385ea203177def00e814",
+        "routes.json": "d8101fe705b0ed99f91c0c84bee4622ab807d9509c08089778d9c78187be1d2d",
+        "models.json": "e9d64bf7566b1eefd69099ab014be24ab35b0d347860d54a532689293a684d31"
+      },
+      "image": "11dbb5cedb569672f78a537a00e8682032e6df7991db398e807a6394cd15f802",
+      "suite": "3d9ee4479ce8297153d337739904ef5b8558f25275df3bd64d318802146a066d",
+      "logs": [
+        "a4501cd799e6f51664ae5e5e98aac416baeb14eab42e9dd07dd5d5c487c55bba",
+        "1db8d833ec78351a242c75a0d004419f80c16ec843ca1c7fae9b92da2fc53928"
+      ],
+      "not_after": 1797267208,
+      "journal_sha256": "cb7aa1640f7b482f04ecf0129380f02ac7705aa10148418b4f96e50a5f4762ee",
+      "retained": 3,
+      "deployment_ms": {
+        "min": 17172,
+        "median": 17666,
+        "max": 17688
+      },
+      "incidents": [
+        {
+          "event": "HELD",
+          "label": "power_loss",
+          "incident": "75bfe0cff002eb8b355fe2c6d66dc136",
+          "alarms": {
+            "FAIL": "c36153f181a0d570c16c7aefd36b3178"
+          },
+          "reason": "interrupted",
+          "sequence": 3
+        }
+      ],
+      "failures": [
+        {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797264697740,
+          "updated_unix_ms": 1797264710971,
+          "attempt_id": "6666dc73cdea0440b7a4395eafaf3f5d",
+          "stage": "supervision",
+          "status": "STARTED",
+          "approval_sha256": "2f9e5439fa229e293326624e7992aa38e7f8cd37d5957298c757735b46338d96"
+        }
+      ],
+      "cut": {
+        "request_sha256": "bcf95bb991cb5771a6afacf2e1c19851a71c352fbdbc72089347667ab236aaae",
+        "quarantined": "vm-b48e59c2c657f0566c58be076041b140"
+      },
+      "relay_events": 5,
+      "expiry": {
+        "not_after": 1797262502,
+        "receipt": {
+          "schema": "wros-deploy/2",
+          "started_unix_ms": 1797263352955,
+          "updated_unix_ms": 1797263360598,
+          "attempt_id": "e2a8d179b2e6f9eb7506460909c0c066",
+          "stage": "verification",
+          "status": "FAIL",
+          "approval_sha256": "65e82b69862acc0cd2f65c9285830450c4408f7023d08ec2b68bc1da10f9d0d0",
+          "error": "unclassified verification, trust or policy failure: \"POL_004: manifest is not currently valid\\n\""
+        },
+        "alarm": "cf891a1cfa8edfeccfc7ff76a37a3b9e",
+        "log": "570359bc38f74e374d317ba93f03e5641a9fa479472bc336085879fc40380972"
+      },
+      "samples": [
+        {
+          "event": "SAMPLE",
+          "frame": "f74a60ced5a953231901dc32ff61ed2d68d3b71b3b7d65abc7e6a61408deb109",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "2f9e5439fa229e293326624e7992aa38e7f8cd37d5957298c757735b46338d96",
+            "attempt_id": "6f9f81f6c20fd5ec4762d4505a0ca784",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "34111098fc42fcdd5fec4502f453264f813ba67e7aac043389efa0cf19f271c0",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "6f4e48c895aa0f48e78ee9f3edf108d2d97d49c3e03954340056729bcd16e312",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "b8d0cb9287946b5a72fecc84068ba8553af448a09387bd2a5d1266d9c491d204",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264643003,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264660175,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "16bec6afe7da772513074eee8466522ebee3cb7eab6d94b6f991bab0cd0568ca"
+              }
+            ]
+          },
+          "sequence": 1,
+          "probe": "b632b0a4c2216f10c1e85bbc1fb5486e",
+          "resources": {
+            "rss_kib": 17856,
+            "descriptors": 6,
+            "journal_bytes": 1931,
+            "journal_files": 3,
+            "disk_free": 49295360,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "e1400d9c-3d12-4722-8af9-593da91871be",
+          "monotonic_ns": 39034982496
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "a4ce20036e68bb8643c0f3f5913db3e22d2987605d829c8446232880fe924b8f",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "2f9e5439fa229e293326624e7992aa38e7f8cd37d5957298c757735b46338d96",
+            "attempt_id": "e154d1edde596399390870d6c14403f9",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "34111098fc42fcdd5fec4502f453264f813ba67e7aac043389efa0cf19f271c0",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "6f4e48c895aa0f48e78ee9f3edf108d2d97d49c3e03954340056729bcd16e312",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "b8d0cb9287946b5a72fecc84068ba8553af448a09387bd2a5d1266d9c491d204",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264668026,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264685714,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "16bec6afe7da772513074eee8466522ebee3cb7eab6d94b6f991bab0cd0568ca"
+              }
+            ]
+          },
+          "sequence": 2,
+          "probe": "938beeaa3d34ea2df941a23211dcc7d1",
+          "resources": {
+            "rss_kib": 17864,
+            "descriptors": 6,
+            "journal_bytes": 3473,
+            "journal_files": 3,
+            "disk_free": 49295360,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "e1400d9c-3d12-4722-8af9-593da91871be",
+          "monotonic_ns": 64092658896
+        },
+        {
+          "event": "SAMPLE",
+          "frame": "2f4aaa0f79ba28664200805a27b7e9cb36df683d3cecc57eb6964bd057113572",
+          "receipt": {
+            "anti_ros1_ros2_bypass": true,
+            "approval_sha256": "2f9e5439fa229e293326624e7992aa38e7f8cd37d5957298c757735b46338d96",
+            "attempt_id": "2f56e8e6fcb551449b50e1088e9b4e02",
+            "cgroup": {
+              "memory_max": 1610612736,
+              "memory_swap_max": 0,
+              "path": "/sys/fs/cgroup/manager"
+            },
+            "dds_exchanges": [],
+            "dds_link_only": false,
+            "dds_links": [],
+            "deployer_attestation_enforced": true,
+            "deployment_id": "observer",
+            "dev_shm_present": false,
+            "driver_elfs_verified": 1,
+            "drivers": [
+              {
+                "grant": "driver/joint-state/tesla-optimus-site-full@1.0.0:read:/state",
+                "id": "observer",
+                "observation_delivered": true,
+                "sha256": "34111098fc42fcdd5fec4502f453264f813ba67e7aac043389efa0cf19f271c0",
+                "vm": "main"
+              }
+            ],
+            "manifest_sha256": "6f4e48c895aa0f48e78ee9f3edf108d2d97d49c3e03954340056729bcd16e312",
+            "max_risk_threshold": 6,
+            "observations_verified": 1,
+            "require_signed": true,
+            "run_shm_present": false,
+            "runtime_elf_verified": true,
+            "runtime_sha256": "b8d0cb9287946b5a72fecc84068ba8553af448a09387bd2a5d1266d9c491d204",
+            "schema": "wros-deploy/2",
+            "security_warnings": [],
+            "stage": "complete",
+            "started_unix_ms": 1797264761128,
+            "status": "PASS",
+            "supervised": true,
+            "updated_unix_ms": 1797264778794,
+            "vms": [
+              {
+                "engine": "interpreter",
+                "exit_code": 0,
+                "id": "main",
+                "imports_count": 7,
+                "libraries_count": 0,
+                "max_effective_risk": 6,
+                "permissions_count": 6,
+                "raw_uwvm_warning_absent": null,
+                "seccomp_enforced": true,
+                "unassessed_count": 0,
+                "wasm_sha256": "16bec6afe7da772513074eee8466522ebee3cb7eab6d94b6f991bab0cd0568ca"
+              }
+            ]
+          },
+          "sequence": 4,
+          "probe": "cf3e7b62627537fccc945ad124bf6d88",
+          "resources": {
+            "rss_kib": 17836,
+            "descriptors": 6,
+            "journal_bytes": 5185,
+            "journal_files": 3,
+            "disk_free": 49238016,
+            "residual_groups": 0,
+            "scratch_files": 0
+          },
+          "boot": "937c6503-d06c-44ac-bb78-1cc831d03a2f",
+          "monotonic_ns": 68323680640
+        }
+      ]
+    }
+  ]
+}

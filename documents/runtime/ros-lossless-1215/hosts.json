@@ -1,0 +1,545 @@
+{
+  "hosts": {
+    "x86_64": {
+      "vm_sha256": "179a6451d0a8b6f74db4a880bdde7b7653b59cd515065d46286d7655c464a008",
+      "batches": {
+        "core": {
+          "cases": 3372,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1704,
+            "122": 1400,
+            "121": 120,
+            "127": 148
+          },
+          "manifest": "1cbe9108c16c41685a6671a1b03ea5d5e9b709549474bb9196f96df85c4365c2",
+          "receipts": {
+            "core.json": "3681ae5fea7694b1b07a6a5f965ecedf483f3a8e09b7ab1580582427826e57e4"
+          }
+        },
+        "vm": {
+          "cases": 1720,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1560,
+            "122": 72,
+            "121": 40,
+            "37": 48
+          },
+          "manifest": "268365264a4db19e53f092c687737e7ef75fbdfc985054bf6db5236c0af681fa",
+          "receipts": {
+            "native.json": "5a4bb71e1bad88dff647f0d73fa45d4e69915a16d04a22d0b918217d66484e16"
+          }
+        },
+        "delivery": {
+          "cases": 660,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 660
+          },
+          "manifest": "23e7e713e8ca14a6f416bc41dc00ce4eed5361e841bef15a48cdb2823da69e89",
+          "receipts": {
+            "delivery.json": "d2cbb3da881e652f1ddb0f5f64ecd111b57bb60ed75dd3063251b5948c29d0da"
+          }
+        },
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "03b63f505f4ce9b6d4c02c105e7bc8823aa31e0124cddf34d04f1513f435c847",
+          "receipts": {
+            "frames.json": "a535417459cae138f4aaba581ec0fb78e458887965846c98cd4b5d8f74088fa1"
+          }
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "90a56dcfaee774ed37accd93601b6545a757fb79869c390d10b1a794303c8024",
+          "receipts": {
+            "codecs.json": "3834c1a0044fa739c98094736b717aeab4686713ffa40967fdf0a070f36e9f79"
+          }
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch.json": "f82c61490a12578a4ecfd4cd982a74bc9944defc1675d316fdab3c1ede6b9581"
+          }
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "5db43b0c77bdac940990b2de26b153acc9593894a7776c6d8653f081a6c6025a",
+          "receipts": {
+            "carriers.json": "7ecbf8de67f4c9d34d4959f8b99d809c75f9b21191b9581a5416dca3ace48721"
+          }
+        }
+      },
+      "cases": 6400
+    },
+    "i686": {
+      "vm_sha256": "b303ba34a928005ee14e9d007657ad21380a32050dba00cff2b3c97aee651533",
+      "batches": {
+        "core": {
+          "cases": 3372,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1704,
+            "122": 1400,
+            "121": 120,
+            "127": 148
+          },
+          "manifest": "1cbe9108c16c41685a6671a1b03ea5d5e9b709549474bb9196f96df85c4365c2",
+          "receipts": {
+            "core.json": "3681ae5fea7694b1b07a6a5f965ecedf483f3a8e09b7ab1580582427826e57e4"
+          }
+        },
+        "vm": {
+          "cases": 1718,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1558,
+            "122": 72,
+            "121": 40,
+            "37": 48
+          },
+          "manifest": "aff52f762c2411941e05ded435165fe7a12380d75873aab5952cef650490d83d",
+          "receipts": {
+            "native.json": "6866d567837bbd60098a6e5b3847809a41875b7897bc0f754b377bc64631f466"
+          }
+        },
+        "delivery": {
+          "cases": 660,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 660
+          },
+          "manifest": "23e7e713e8ca14a6f416bc41dc00ce4eed5361e841bef15a48cdb2823da69e89",
+          "receipts": {
+            "delivery.json": "24ec7f799cb57307019beb3b611aaa5829e8cd9c991838aeeb6ecdf226d77367"
+          }
+        },
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "03b63f505f4ce9b6d4c02c105e7bc8823aa31e0124cddf34d04f1513f435c847",
+          "receipts": {
+            "frames.json": "5492be3bc08d840057ba40c717c80ccd0469f49aa0ad910235e36461e4179a3d"
+          }
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "90a56dcfaee774ed37accd93601b6545a757fb79869c390d10b1a794303c8024",
+          "receipts": {
+            "codecs.json": "f19c1d7147d6f132ee6c605dd6fa8f3de46aac923180e477eef6cfd7e57fdb92"
+          }
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch.json": "209bef4567de5206788ffe2cc69a8c420ee696a5198a0c9b688c613c82689017"
+          }
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "5db43b0c77bdac940990b2de26b153acc9593894a7776c6d8653f081a6c6025a",
+          "receipts": {
+            "carriers.json": "82d9bcff7249fc8874cd47df817bbb530752258020b1c1b328115072fadf9742"
+          }
+        }
+      },
+      "cases": 6398
+    },
+    "aarch64": {
+      "vm_sha256": "66c1e0cd00bc79ae05a822619a7e0de31b57cb963310e53d2a0c168b094f4ccc",
+      "batches": {
+        "core": {
+          "cases": 3372,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1704,
+            "122": 1400,
+            "121": 120,
+            "127": 148
+          },
+          "manifest": "1cbe9108c16c41685a6671a1b03ea5d5e9b709549474bb9196f96df85c4365c2",
+          "receipts": {
+            "core-vm-0-of-4-1-aarch64-kernel": "c48a7a46725b761b91e8cb9c7b38e0526d2d5df2bba32ff16c866aa121153d75",
+            "core-vm-1-of-4-1-aarch64-kernel": "535ba22fd8f1bb61577aaf60a5c08d3f736c36e382f5a9e8db84f3c1c5347c16",
+            "core-vm-2-of-4-1-aarch64-kernel": "2df0d48bf207778df6040259d680a1f06fb808fb86f46051938d6f4dd0bbb67e",
+            "core-vm-3-of-4-1-aarch64-kernel": "9ec76e1158d9d614b69c28fb1ad362173731138522d37b5e6337e678f6d92ff8"
+          }
+        },
+        "vm": {
+          "cases": 1720,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1560,
+            "122": 72,
+            "121": 40,
+            "37": 48
+          },
+          "manifest": "268365264a4db19e53f092c687737e7ef75fbdfc985054bf6db5236c0af681fa",
+          "receipts": {
+            "vm-0-of-4-1-aarch64-kernel": "cab43b751a6be4e829e7d224b1f5b9d2907defa8f6e1dcf89f565146135cc003",
+            "vm-1-of-4-1-aarch64-kernel": "eb35146d9130730ba70865cdaf911df122ee23ea67e7c05a76a5a9ddf028f57f",
+            "vm-2-of-4-1-aarch64-kernel": "9f4d3d7175d1abd7e71a8689d991c13da511a36f68145f2b2f309b29870bc521",
+            "vm-3-of-4-1-aarch64-kernel": "a7718890a2d84ddefd46b77fc21ad739488693d901d189538a6a00dae382d3e5"
+          }
+        },
+        "delivery": {
+          "cases": 660,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 660
+          },
+          "manifest": "23e7e713e8ca14a6f416bc41dc00ce4eed5361e841bef15a48cdb2823da69e89",
+          "receipts": {
+            "delivery-0-of-4-1-aarch64-kernel": "9e0fe9f31d9ece51d5550e9c1ffe618f2c613ed3495666715ea7ccf64399164d",
+            "delivery-1-of-4-1-aarch64-kernel": "f07bea60e9c1400c746a9a9f98b75c2dbb68fb23ee46c8e780ac348a534c19da",
+            "delivery-2-of-4-1-aarch64-kernel": "84a18a8f73f9180e4eea9220c43c93d37e600c1a7e44ceb8617f22a3314def01",
+            "delivery-3-of-4-1-aarch64-kernel": "08c036174004f39e431526ded61ce3a18362ecc5af8e44b92f31be4ecad90567"
+          }
+        },
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "03b63f505f4ce9b6d4c02c105e7bc8823aa31e0124cddf34d04f1513f435c847",
+          "receipts": {
+            "frames-0-of-2-1-aarch64-kernel": "1a1627f7dd5b53226952bcd67acd6daa2af75b17bc8badeedaf59622966e5000",
+            "frames-1-of-2-1-aarch64-kernel": "6d7946e29bc418b25966b957aeefebfb5c618a3e87ea5dd7a7505ae67be27bc7"
+          }
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "90a56dcfaee774ed37accd93601b6545a757fb79869c390d10b1a794303c8024",
+          "receipts": {
+            "codecs-0-of-6-1-aarch64-kernel": "520d9ca0461c9b1a84768090c99156e14f6dd320f4ea0b333aa86da51997269f",
+            "codecs-1-of-6-1-aarch64-kernel": "5086b8541b1fde33776d5dc2559ed0b384ccf9b3ced12547810f72f312fe4d36",
+            "codecs-2-of-6-1-aarch64-kernel": "b637eb53974dc08b71bbb6eb2f4627225923183c7087d7c4a5cedc04d1df2ef0",
+            "codecs-3-of-6-1-aarch64-kernel": "9f230c5ee64027859d69ce8b4e84e861f4ca4d3ed505ac6d5ddcb4c62a760588",
+            "codecs-4-of-6-1-aarch64-kernel": "5d576ee3b377fcd5342c09354594332d3bf229f30eaefa16c5d2d861be1fa18b",
+            "codecs-5-of-6-1-aarch64-kernel": "8ad1929edc9a07935f0c3de3a8ef09f064126907de8a4c7446d7588fd0046197"
+          }
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch-0-of-1-1-aarch64-kernel": "99e244bd04d213f4e3539e3a0810a8c12b63f1a211daaef393b1174335c6fcc8"
+          }
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "5db43b0c77bdac940990b2de26b153acc9593894a7776c6d8653f081a6c6025a",
+          "receipts": {
+            "carriers-0-of-1-1-aarch64-kernel": "790998214a02d04e0007e562f21189f0fd51ee1fd2dc88214a9dad7c0081acef"
+          }
+        },
+        "tagged": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "b29d42450babd89c86d82b245315a1805faee554d928ec2cff863db4a9a520d6",
+          "receipts": {
+            "tagged-0-of-1-1-aarch64-kernel": "04dabad7ca5b086ce78491d15390c617438a0447cfa32ca9642a16745ff07aa7"
+          }
+        }
+      },
+      "cases": 6472
+    },
+    "armhf": {
+      "vm_sha256": "1e924acde070214315da638d2c998a69fd0426847536c8dab374622ca300f5cd",
+      "batches": {
+        "core": {
+          "cases": 3372,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1704,
+            "122": 1400,
+            "121": 120,
+            "127": 148
+          },
+          "manifest": "1cbe9108c16c41685a6671a1b03ea5d5e9b709549474bb9196f96df85c4365c2",
+          "receipts": {
+            "core-vm-0-of-4-1-armhf-kernel": "f21e2d91be9d12cdaf44fc6349ad0920b2b442b3ff4c47c9aa0ebd9582a252ab",
+            "core-vm-1-of-4-1-armhf-kernel": "e01f2878070160585e956990b34861b3ec3ea01c52a44a36f3f3e8cbd965ab54",
+            "core-vm-2-of-4-1-armhf-kernel": "f65d0d81c1863cfc0e234a6e3b8cec9cf72cb1341b8c5fbd6858a1d299165f9d",
+            "core-vm-3-of-4-1-armhf-kernel": "e957023e753623f7a9e5179fb425bbd150f9051c63a4d6250fa889ac3222d940"
+          }
+        },
+        "vm": {
+          "cases": 1718,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1558,
+            "122": 72,
+            "121": 40,
+            "37": 48
+          },
+          "manifest": "aff52f762c2411941e05ded435165fe7a12380d75873aab5952cef650490d83d",
+          "receipts": {
+            "vm-0-of-4-1-armhf-kernel": "d04feaa699ca7ddfdc356a5a40fedae47e4a0604b039aa1fd597ad99fcc44f6a",
+            "vm-1-of-4-1-armhf-kernel": "79ec8e043cf8c4e0901edf76ad379a24cab7d301fa4444fb8c84271e2e2daed4",
+            "vm-2-of-4-1-armhf-kernel": "d258b18a2b669bf60201fc5ab0aafc9e8f9609f938444518b64f372af2e584b5",
+            "vm-3-of-4-1-armhf-kernel": "54089d20fe92ee4d733dc6164ffc1f4661bb9ab3cb4cfc3118b12cd7df2236eb"
+          }
+        },
+        "delivery": {
+          "cases": 660,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 660
+          },
+          "manifest": "23e7e713e8ca14a6f416bc41dc00ce4eed5361e841bef15a48cdb2823da69e89",
+          "receipts": {
+            "delivery-0-of-4-1-armhf-kernel": "bb858c2da9e022b3dad60b562e21d45ff87ea758f13b6cd1e0e127fd77352046",
+            "delivery-1-of-4-1-armhf-kernel": "495a3a51d62918586d8b58f46472a6a189843c809e4120dcb103286b1b408214",
+            "delivery-2-of-4-1-armhf-kernel": "816c13eee3ea18732bb000be09fd4bc0adb1070574358ae093b8f3b007850833",
+            "delivery-3-of-4-1-armhf-kernel": "3ffbf55656ef47e8f0a82ad1f4b1ad40cbc758e40736259a631668a7b2757f3d"
+          }
+        },
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "03b63f505f4ce9b6d4c02c105e7bc8823aa31e0124cddf34d04f1513f435c847",
+          "receipts": {
+            "frames-0-of-2-1-armhf-kernel": "db8c6d7c3ff7db3403320be5a92dccb790b0381781cdeb11024615c0cfce482b",
+            "frames-1-of-2-1-armhf-kernel": "eda379e4f6c6647d5425a3d361e5f18c8e566ef785acc833925e76c03485b5c8"
+          }
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "90a56dcfaee774ed37accd93601b6545a757fb79869c390d10b1a794303c8024",
+          "receipts": {
+            "codecs-0-of-6-1-armhf-kernel": "51cf53a8087e6d87e7c14565d4d0983b365c4ac315ecc33c71b6e8ef9c68f195",
+            "codecs-1-of-6-1-armhf-kernel": "6b0cd3c50fded78c589ba35fc72f4b4d71bef353ee9e3774468545062956b788",
+            "codecs-2-of-6-1-armhf-kernel": "38d19d496292cafc3707b6c36a7fd83e5c4ed68ddc4e3bccafec9c312642b49d",
+            "codecs-3-of-6-1-armhf-kernel": "b43e7b3b3bfa5f96e9acacb0fbdf8773287744c47cd12de23b414d7f26cc2acf",
+            "codecs-4-of-6-1-armhf-kernel": "8c1ed71dbf2830ead848e00629f845e3342d238f4583e2ff36ad49f5e9430be5",
+            "codecs-5-of-6-1-armhf-kernel": "ce24cb45b2c4f87d1d27a83704fa967b0fc85dc2c012fc9a99dcb88d2daba2e3"
+          }
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch-0-of-1-1-armhf-kernel": "5a744a357f650b87e9c23f04a31874e84ca4a2e4294700fe2a73cf504891d58e"
+          }
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "5db43b0c77bdac940990b2de26b153acc9593894a7776c6d8653f081a6c6025a",
+          "receipts": {
+            "carriers-0-of-1-1-armhf-kernel": "fdaf22f76c47ca21b11223afb0ba9dc6b90d63f96f690bbc77662a405afd1232"
+          }
+        }
+      },
+      "cases": 6398
+    },
+    "arm": {
+      "vm_sha256": "4209c903011dc2e2a6d9f534c12e3485c464f47a20f007a1227af2bcee4c3b96",
+      "batches": {
+        "core": {
+          "cases": 3372,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1704,
+            "122": 1400,
+            "121": 120,
+            "127": 148
+          },
+          "manifest": "1cbe9108c16c41685a6671a1b03ea5d5e9b709549474bb9196f96df85c4365c2",
+          "receipts": {
+            "core-vm-0-of-4-1-arm-kernel": "12e0c21207ec9f7021d04675d125b5bf33f609d7cf06eaad82ab595f16342e1b",
+            "core-vm-1-of-4-1-arm-kernel": "2574b6cd161a0117f89590fa37595fee613959b365ed72cf749cbbd0ae7d2c01",
+            "core-vm-2-of-4-1-arm-kernel": "d13740bebac274270fe547c1f273871e73ea49ea647c4ace68218e1041bdbfc5",
+            "core-vm-3-of-4-1-arm-kernel": "3a4195b888c4113e65b50ec33ae866a2f4a56c649bc6d727f96a7051564c18b8"
+          }
+        },
+        "vm": {
+          "cases": 1718,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 1558,
+            "122": 72,
+            "121": 40,
+            "37": 48
+          },
+          "manifest": "aff52f762c2411941e05ded435165fe7a12380d75873aab5952cef650490d83d",
+          "receipts": {
+            "vm-0-of-4-1-arm-kernel": "27e7638865f89b513320560541957c2e328497b7df1fc71f32636a824ddc7869",
+            "vm-1-of-4-1-arm-kernel": "2f5a6f8ea67f8713398834a926edba6ebbf8f7992a62fedd68f1b5804cf5ed26",
+            "vm-2-of-4-1-arm-kernel": "79e52d2731377bfd06811e5838e06274f68a7bcf7cd28ff70e3310620066d70f",
+            "vm-3-of-4-1-arm-kernel": "0c5cc9f0618ed0c5074f8211dfcc2e050143a31c14d02189d548c6e810b9863c"
+          }
+        },
+        "delivery": {
+          "cases": 660,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 660
+          },
+          "manifest": "23e7e713e8ca14a6f416bc41dc00ce4eed5361e841bef15a48cdb2823da69e89",
+          "receipts": {
+            "delivery-0-of-4-1-arm-kernel": "81b43d79ccb44440b8ac5a93e8c4fbdf89c74ea8874ed36af629c64a21ef8545",
+            "delivery-1-of-4-1-arm-kernel": "f3ffff6eb23e5bfaa015db0a7f2af5bfe2fbcb91f4dfcfc3922bf17fc2514e84",
+            "delivery-2-of-4-1-arm-kernel": "b4f8d690422897685fe37dda16981292a677b51dd7b211651f276934bc269269",
+            "delivery-3-of-4-1-arm-kernel": "c9fd1f85418fd7a20860d44ebfc764f21e7e4a56d2ba82fe9c5055731dc06c7b"
+          }
+        },
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "03b63f505f4ce9b6d4c02c105e7bc8823aa31e0124cddf34d04f1513f435c847",
+          "receipts": {
+            "frames-0-of-2-1-arm-kernel": "1988a53d7722d6a57421cc364dca4ce5705a743185d5c2846e9389bd4c1050a6",
+            "frames-1-of-2-1-arm-kernel": "7bc57c2060a597f5f19feee2557af608c8c84e14694d7bab2eac05ac6298a288"
+          }
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "90a56dcfaee774ed37accd93601b6545a757fb79869c390d10b1a794303c8024",
+          "receipts": {
+            "codecs-0-of-6-1-arm-kernel": "b44ba1557fb26d599e98071f07ef0ad546a9334255b13cd82bc2ebae05a08b86",
+            "codecs-1-of-6-1-arm-kernel": "007f414a989407eec8315a3dc60c6630cbbbf2bd61c60daf06f220a5dcb43f41",
+            "codecs-2-of-6-1-arm-kernel": "4f075bc944ff41a73ef2a57a47ba52c2f93f9e50abeeea9fd663a6f91de19cc4",
+            "codecs-3-of-6-1-arm-kernel": "51657e01d7ff285b952a4ce6a69ad6324bf36c9d8c6fc93bae7809d46b1455ba",
+            "codecs-4-of-6-1-arm-kernel": "636ec6928acd53bce3d8b15c7501b4eaad621b7598d56989ca95901f2b74402e",
+            "codecs-5-of-6-1-arm-kernel": "b35f9f3b4de5c655f1d834c9f977528f715577279b5fb29f551511a57864f5de"
+          }
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch-0-of-1-1-arm-kernel": "598306e0f60f9caa29c55e3019c5a431212285c635bad58a7f151428e2fbb93a"
+          }
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "5db43b0c77bdac940990b2de26b153acc9593894a7776c6d8653f081a6c6025a",
+          "receipts": {
+            "carriers-0-of-1-1-arm-kernel": "e16fc54694a73d2af5eecd0cd40f7802c22558b620ed022fc3ebbb4280fe388b"
+          }
+        }
+      },
+      "cases": 6398
+    }
+  },
+  "total": 32066,
+  "cases_sha256": "ffa833c1176bc9bf3bdf7ead9c489f6c50c0f141d8d7bbc1e17d5088486d4d47",
+  "language_cells": 5760,
+  "language_cells_sha256": "32b84bd388428bba6ed6308263eb8062c95d66cbf696a903223554d4c1ec8f24"
+}

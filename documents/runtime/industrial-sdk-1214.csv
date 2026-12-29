@@ -1,0 +1,1217 @@
+platform,language,binding_source,example_dir,selection,linux-x86_64,linux-i686,linux-aarch64,linux-arm,linux-armhf
+generic,ada,indexed-inventory,0,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+generic,as,indexed-inventory,0,as/binary,plan,plan,plan,plan,plan
+generic,c,indexed-inventory,0,c/binary,plan,plan,plan,plan,plan
+generic,c++,indexed-inventory,0,cpp/binary,plan,plan,plan,plan,plan
+generic,cl,indexed-inventory,0,cl/binary,plan,plan,plan,plan,plan
+generic,csharp,indexed-inventory,0,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+generic,d,indexed-inventory,0,d/binary,plan,plan,plan,plan,plan
+generic,fortran,indexed-inventory,0,fortran/binary,plan,plan,plan,plan,plan
+generic,fsharp,indexed-inventory,0,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+generic,go,indexed-inventory,0,go/binary,plan,plan,plan,plan,plan
+generic,java,indexed-inventory,0,java/binary,plan,plan,plan,plan,plan
+generic,js,indexed-inventory,0,js/binary,plan,plan,plan,plan,plan
+generic,kotlin,indexed-inventory,0,kotlin/binary,plan,plan,plan,plan,plan
+generic,lua,indexed-inventory,0,lua/binary,plan,plan,plan,plan,plan
+generic,moonbit,indexed-inventory,0,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+generic,nim,indexed-inventory,0,nim/binary,plan,plan,plan,plan,plan
+generic,objc,indexed-inventory,0,objc/binary,plan,plan,plan,plan,plan
+generic,objcpp,indexed-inventory,0,objcpp/binary,plan,plan,plan,plan,plan
+generic,odin,indexed-inventory,0,odin/binary,plan,plan,plan,plan,plan
+generic,pascal,indexed-inventory,0,pascal/binary,plan,plan,plan,plan,plan
+generic,perl,indexed-inventory,0,perl/binary,plan,plan,plan,plan,plan
+generic,php,indexed-inventory,0,php/binary,plan,plan,plan,plan,plan
+generic,py,indexed-inventory,0,py/binary,plan,plan,plan,plan,plan
+generic,r,indexed-inventory,0,r/binary,plan,plan,plan,plan,plan
+generic,ruby,indexed-inventory,0,ruby/binary,plan,plan,plan,plan,plan
+generic,rust,indexed-inventory,0,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+generic,swift,indexed-inventory,0,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+generic,tcl,indexed-inventory,0,tcl/binary,plan,plan,plan,plan,plan
+generic,typescript,indexed-inventory,0,typescript/binary,plan,plan,plan,plan,plan
+generic,visual-basic,indexed-inventory,0,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+generic,wat,indexed-inventory,0,wat/binary,plan,plan,plan,plan,plan
+generic,zig,indexed-inventory,0,zig/binary,plan,plan,plan,plan,plan
+abb,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+abb,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+abb,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+abb,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+abb,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+abb,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+abb,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+abb,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+abb,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+abb,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+abb,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+abb,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+abb,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+abb,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+abb,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+abb,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+abb,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+abb,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+abb,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+abb,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+abb,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+abb,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+abb,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+abb,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+abb,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+abb,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+abb,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+abb,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+abb,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+abb,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+abb,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+abb,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+agibot,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+agibot,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+agibot,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+agibot,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+agibot,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+agibot,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+agibot,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+agibot,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+agibot,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+agibot,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+agibot,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+agibot,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+agibot,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+agibot,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+agibot,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+agibot,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+agibot,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+agibot,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+agibot,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+agibot,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+agibot,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+agibot,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+agibot,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+agibot,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+agibot,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+agibot,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+agibot,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+agibot,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+agibot,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+agibot,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+agibot,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+agibot,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+agilex,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+agilex,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+agilex,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+agilex,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+agilex,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+agilex,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+agilex,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+agilex,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+agilex,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+agilex,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+agilex,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+agilex,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+agilex,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+agilex,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+agilex,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+agilex,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+agilex,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+agilex,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+agilex,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+agilex,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+agilex,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+agilex,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+agilex,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+agilex,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+agilex,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+agilex,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+agilex,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+agilex,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+agilex,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+agilex,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+agilex,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+agilex,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+booster,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+booster,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+booster,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+booster,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+booster,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+booster,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+booster,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+booster,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+booster,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+booster,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+booster,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+booster,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+booster,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+booster,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+booster,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+booster,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+booster,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+booster,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+booster,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+booster,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+booster,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+booster,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+booster,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+booster,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+booster,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+booster,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+booster,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+booster,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+booster,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+booster,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+booster,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+booster,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+boston_dynamics,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+boston_dynamics,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+boston_dynamics,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+boston_dynamics,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+boston_dynamics,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+boston_dynamics,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+boston_dynamics,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+boston_dynamics,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+boston_dynamics,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+boston_dynamics,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+boston_dynamics,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+boston_dynamics,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+boston_dynamics,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+boston_dynamics,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+boston_dynamics,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+boston_dynamics,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+boston_dynamics,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+boston_dynamics,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+boston_dynamics,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+boston_dynamics,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+boston_dynamics,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+boston_dynamics,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+boston_dynamics,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+boston_dynamics,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+boston_dynamics,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+boston_dynamics,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+boston_dynamics,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+boston_dynamics,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+boston_dynamics,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+boston_dynamics,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+boston_dynamics,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+boston_dynamics,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+clearpath,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+clearpath,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+clearpath,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+clearpath,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+clearpath,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+clearpath,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+clearpath,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+clearpath,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+clearpath,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+clearpath,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+clearpath,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+clearpath,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+clearpath,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+clearpath,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+clearpath,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+clearpath,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+clearpath,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+clearpath,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+clearpath,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+clearpath,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+clearpath,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+clearpath,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+clearpath,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+clearpath,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+clearpath,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+clearpath,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+clearpath,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+clearpath,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+clearpath,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+clearpath,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+clearpath,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+clearpath,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+deep_robotics,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+deep_robotics,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+deep_robotics,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+deep_robotics,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+deep_robotics,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+deep_robotics,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+deep_robotics,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+deep_robotics,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+deep_robotics,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+deep_robotics,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+deep_robotics,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+deep_robotics,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+deep_robotics,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+deep_robotics,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+deep_robotics,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+deep_robotics,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+deep_robotics,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+deep_robotics,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+deep_robotics,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+deep_robotics,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+deep_robotics,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+deep_robotics,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+deep_robotics,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+deep_robotics,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+deep_robotics,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+deep_robotics,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+deep_robotics,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+deep_robotics,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+deep_robotics,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+deep_robotics,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+deep_robotics,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+deep_robotics,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+dobot,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+dobot,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+dobot,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+dobot,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+dobot,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+dobot,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+dobot,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+dobot,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+dobot,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+dobot,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+dobot,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+dobot,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+dobot,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+dobot,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+dobot,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+dobot,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+dobot,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+dobot,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+dobot,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+dobot,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+dobot,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+dobot,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+dobot,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+dobot,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+dobot,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+dobot,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+dobot,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+dobot,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+dobot,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+dobot,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+dobot,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+dobot,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+doosan,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+doosan,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+doosan,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+doosan,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+doosan,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+doosan,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+doosan,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+doosan,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+doosan,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+doosan,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+doosan,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+doosan,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+doosan,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+doosan,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+doosan,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+doosan,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+doosan,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+doosan,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+doosan,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+doosan,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+doosan,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+doosan,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+doosan,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+doosan,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+doosan,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+doosan,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+doosan,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+doosan,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+doosan,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+doosan,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+doosan,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+doosan,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+elephant,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+elephant,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+elephant,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+elephant,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+elephant,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+elephant,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+elephant,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+elephant,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+elephant,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+elephant,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+elephant,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+elephant,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+elephant,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+elephant,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+elephant,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+elephant,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+elephant,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+elephant,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+elephant,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+elephant,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+elephant,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+elephant,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+elephant,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+elephant,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+elephant,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+elephant,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+elephant,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+elephant,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+elephant,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+elephant,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+elephant,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+elephant,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+fanuc,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+fanuc,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+fanuc,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+fanuc,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+fanuc,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+fanuc,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+fanuc,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+fanuc,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+fanuc,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+fanuc,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+fanuc,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+fanuc,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+fanuc,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+fanuc,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+fanuc,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+fanuc,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+fanuc,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+fanuc,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+fanuc,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+fanuc,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+fanuc,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+fanuc,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+fanuc,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+fanuc,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+fanuc,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+fanuc,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+fanuc,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+fanuc,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+fanuc,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+fanuc,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+fanuc,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+fanuc,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+flexiv,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+flexiv,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+flexiv,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+flexiv,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+flexiv,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+flexiv,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+flexiv,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+flexiv,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+flexiv,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+flexiv,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+flexiv,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+flexiv,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+flexiv,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+flexiv,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+flexiv,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+flexiv,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+flexiv,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+flexiv,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+flexiv,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+flexiv,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+flexiv,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+flexiv,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+flexiv,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+flexiv,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+flexiv,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+flexiv,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+flexiv,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+flexiv,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+flexiv,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+flexiv,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+flexiv,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+flexiv,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+fourier,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+fourier,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+fourier,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+fourier,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+fourier,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+fourier,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+fourier,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+fourier,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+fourier,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+fourier,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+fourier,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+fourier,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+fourier,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+fourier,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+fourier,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+fourier,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+fourier,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+fourier,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+fourier,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+fourier,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+fourier,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+fourier,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+fourier,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+fourier,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+fourier,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+fourier,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+fourier,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+fourier,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+fourier,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+fourier,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+fourier,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+fourier,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+franka,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+franka,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+franka,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+franka,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+franka,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+franka,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+franka,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+franka,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+franka,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+franka,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+franka,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+franka,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+franka,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+franka,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+franka,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+franka,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+franka,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+franka,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+franka,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+franka,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+franka,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+franka,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+franka,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+franka,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+franka,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+franka,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+franka,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+franka,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+franka,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+franka,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+franka,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+franka,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+hello_robot,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+hello_robot,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+hello_robot,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+hello_robot,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+hello_robot,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+hello_robot,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+hello_robot,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+hello_robot,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+hello_robot,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+hello_robot,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+hello_robot,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+hello_robot,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+hello_robot,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+hello_robot,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+hello_robot,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+hello_robot,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+hello_robot,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+hello_robot,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+hello_robot,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+hello_robot,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+hello_robot,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+hello_robot,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+hello_robot,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+hello_robot,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+hello_robot,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+hello_robot,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+hello_robot,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+hello_robot,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+hello_robot,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+hello_robot,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+hello_robot,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+hello_robot,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+kinova,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+kinova,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+kinova,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+kinova,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+kinova,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+kinova,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+kinova,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+kinova,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+kinova,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+kinova,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+kinova,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+kinova,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+kinova,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+kinova,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+kinova,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+kinova,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+kinova,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+kinova,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+kinova,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+kinova,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+kinova,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+kinova,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+kinova,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+kinova,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+kinova,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+kinova,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+kinova,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+kinova,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+kinova,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+kinova,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+kinova,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+kinova,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+kuka,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+kuka,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+kuka,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+kuka,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+kuka,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+kuka,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+kuka,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+kuka,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+kuka,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+kuka,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+kuka,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+kuka,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+kuka,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+kuka,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+kuka,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+kuka,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+kuka,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+kuka,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+kuka,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+kuka,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+kuka,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+kuka,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+kuka,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+kuka,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+kuka,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+kuka,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+kuka,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+kuka,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+kuka,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+kuka,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+kuka,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+kuka,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+leju,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+leju,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+leju,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+leju,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+leju,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+leju,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+leju,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+leju,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+leju,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+leju,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+leju,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+leju,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+leju,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+leju,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+leju,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+leju,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+leju,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+leju,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+leju,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+leju,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+leju,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+leju,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+leju,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+leju,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+leju,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+leju,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+leju,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+leju,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+leju,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+leju,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+leju,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+leju,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+limx,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+limx,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+limx,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+limx,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+limx,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+limx,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+limx,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+limx,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+limx,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+limx,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+limx,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+limx,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+limx,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+limx,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+limx,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+limx,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+limx,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+limx,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+limx,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+limx,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+limx,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+limx,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+limx,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+limx,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+limx,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+limx,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+limx,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+limx,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+limx,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+limx,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+limx,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+limx,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+nvidia,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+nvidia,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+nvidia,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+nvidia,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+nvidia,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+nvidia,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+nvidia,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+nvidia,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+nvidia,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+nvidia,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+nvidia,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+nvidia,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+nvidia,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+nvidia,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+nvidia,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+nvidia,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+nvidia,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+nvidia,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+nvidia,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+nvidia,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+nvidia,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+nvidia,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+nvidia,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+nvidia,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+nvidia,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+nvidia,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+nvidia,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+nvidia,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+nvidia,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+nvidia,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+nvidia,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+nvidia,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+nvidia-groot,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+nvidia-groot,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+nvidia-groot,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+nvidia-groot,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+nvidia-groot,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+nvidia-groot,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+nvidia-groot,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+nvidia-groot,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+nvidia-groot,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+nvidia-groot,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+nvidia-groot,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+nvidia-groot,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+nvidia-groot,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+nvidia-groot,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+nvidia-groot,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+nvidia-groot,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+nvidia-groot,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+nvidia-groot,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+nvidia-groot,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+nvidia-groot,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+nvidia-groot,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+nvidia-groot,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+nvidia-groot,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+nvidia-groot,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+nvidia-groot,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+nvidia-groot,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+nvidia-groot,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+nvidia-groot,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+nvidia-groot,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+nvidia-groot,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+nvidia-groot,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+nvidia-groot,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+nvidia-isaac-ros,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+nvidia-isaac-ros,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+nvidia-isaac-ros,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+nvidia-isaac-ros,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+nvidia-isaac-ros,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+nvidia-isaac-ros,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+nvidia-isaac-ros,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+nvidia-isaac-ros,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+nvidia-isaac-sim,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+nvidia-isaac-sim,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+nvidia-isaac-sim,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+nvidia-isaac-sim,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+nvidia-isaac-sim,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+nvidia-isaac-sim,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+nvidia-isaac-sim,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+nvidia-isaac-sim,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+pal,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+pal,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+pal,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+pal,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+pal,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+pal,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+pal,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+pal,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+pal,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+pal,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+pal,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+pal,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+pal,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+pal,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+pal,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+pal,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+pal,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+pal,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+pal,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+pal,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+pal,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+pal,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+pal,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+pal,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+pal,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+pal,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+pal,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+pal,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+pal,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+pal,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+pal,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+pal,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+realman,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+realman,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+realman,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+realman,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+realman,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+realman,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+realman,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+realman,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+realman,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+realman,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+realman,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+realman,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+realman,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+realman,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+realman,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+realman,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+realman,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+realman,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+realman,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+realman,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+realman,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+realman,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+realman,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+realman,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+realman,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+realman,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+realman,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+realman,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+realman,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+realman,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+realman,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+realman,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+robot_state,ada,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,as,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,c,guest.h,0,c/bindings,plan,plan,plan,plan,plan
+robot_state,c++,guest.h,0,cpp/bindings,plan,plan,plan,plan,plan
+robot_state,cl,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,csharp,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,d,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,fortran,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,fsharp,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,go,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,java,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,js,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,kotlin,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,lua,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,moonbit,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,nim,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,objc,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,objcpp,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,odin,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,pascal,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,perl,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,php,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,py,site,0,py/bindings,plan,plan,plan,plan,plan
+robot_state,r,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,ruby,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,rust,wrrs,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+robot_state,swift,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,tcl,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,typescript,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,visual-basic,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,wat,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robot_state,zig,missing,0,reject,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest,reject: robot_state provides C/C++ and Python bindings for an external site or guest
+robotis,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+robotis,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+robotis,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+robotis,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+robotis,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+robotis,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+robotis,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+robotis,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+robotis,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+robotis,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+robotis,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+robotis,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+robotis,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+robotis,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+robotis,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+robotis,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+robotis,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+robotis,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+robotis,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+robotis,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+robotis,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+robotis,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+robotis,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+robotis,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+robotis,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+robotis,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+robotis,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+robotis,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+robotis,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+robotis,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+robotis,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+robotis,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+ros,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+ros,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+ros,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+ros,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+ros,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+ros,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+ros,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+ros,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+ros,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+ros,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+ros,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+ros,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+ros,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+ros,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+ros,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+ros,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+ros,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+ros,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+ros,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+ros,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+ros,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+ros,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+ros,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+ros,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+ros,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+ros,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+ros,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+ros,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+ros,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+ros,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+ros,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+ros,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+ros1,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+ros1,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+ros1,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+ros1,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+ros1,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+ros1,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+ros1,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+ros1,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+ros1,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+ros1,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+ros1,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+ros1,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+ros1,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+ros1,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+ros1,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+ros1,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+ros1,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+ros1,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+ros1,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+ros1,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+ros1,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+ros1,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+ros1,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+ros1,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+ros1,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+ros1,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+ros1,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+ros1,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+ros1,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+ros1,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+ros1,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+ros1,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+ros2,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+ros2,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+ros2,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+ros2,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+ros2,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+ros2,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+ros2,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+ros2,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+ros2,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+ros2,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+ros2,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+ros2,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+ros2,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+ros2,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+ros2,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+ros2,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+ros2,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+ros2,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+ros2,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+ros2,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+ros2,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+ros2,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+ros2,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+ros2,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+ros2,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+ros2,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+ros2,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+ros2,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+ros2,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+ros2,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+ros2,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+ros2,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+trossen,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+trossen,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+trossen,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+trossen,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+trossen,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+trossen,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+trossen,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+trossen,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+trossen,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+trossen,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+trossen,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+trossen,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+trossen,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+trossen,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+trossen,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+trossen,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+trossen,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+trossen,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+trossen,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+trossen,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+trossen,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+trossen,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+trossen,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+trossen,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+trossen,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+trossen,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+trossen,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+trossen,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+trossen,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+trossen,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+trossen,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+trossen,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+ubtech,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+ubtech,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+ubtech,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+ubtech,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+ubtech,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+ubtech,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+ubtech,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+ubtech,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+ubtech,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+ubtech,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+ubtech,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+ubtech,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+ubtech,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+ubtech,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+ubtech,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+ubtech,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+ubtech,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+ubtech,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+ubtech,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+ubtech,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+ubtech,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+ubtech,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+ubtech,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+ubtech,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+ubtech,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+ubtech,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+ubtech,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+ubtech,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+ubtech,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+ubtech,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+ubtech,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+ubtech,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+ufactory,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+ufactory,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+ufactory,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+ufactory,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+ufactory,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+ufactory,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+ufactory,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+ufactory,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+ufactory,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+ufactory,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+ufactory,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+ufactory,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+ufactory,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+ufactory,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+ufactory,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+ufactory,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+ufactory,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+ufactory,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+ufactory,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+ufactory,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+ufactory,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+ufactory,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+ufactory,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+ufactory,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+ufactory,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+ufactory,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+ufactory,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+ufactory,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+ufactory,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+ufactory,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+ufactory,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+ufactory,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+unitree,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+unitree,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+unitree,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+unitree,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+unitree,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+unitree,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+unitree,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+unitree,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+unitree,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+unitree,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+unitree,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+unitree,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+unitree,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+unitree,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+unitree,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+unitree,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+unitree,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+unitree,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+unitree,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+unitree,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+unitree,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+unitree,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+unitree,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+unitree,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+unitree,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+unitree,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+unitree,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+unitree,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+unitree,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+unitree,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+unitree,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+unitree,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+universal_robots,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+universal_robots,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+universal_robots,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+universal_robots,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+universal_robots,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+universal_robots,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+universal_robots,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+universal_robots,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+universal_robots,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+universal_robots,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+universal_robots,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+universal_robots,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+universal_robots,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+universal_robots,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+universal_robots,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+universal_robots,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+universal_robots,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+universal_robots,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+universal_robots,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+universal_robots,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+universal_robots,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+universal_robots,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+universal_robots,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+universal_robots,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+universal_robots,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+universal_robots,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+universal_robots,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+universal_robots,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+universal_robots,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+universal_robots,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+universal_robots,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+universal_robots,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+wasi,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+wasi,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+wasi,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+wasi,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+wasi,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+wasi,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+wasi,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+wasi,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+wasi,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+wasi,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+wasi,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+wasi,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+wasi,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+wasi,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+wasi,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+wasi,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+wasi,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+wasi,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+wasi,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+wasi,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+wasi,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+wasi,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+wasi,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+wasi,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+wasi,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+wasi,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+wasi,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+wasi,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+wasi,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+wasi,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+wasi,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+wasi,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan
+yaskawa,ada,indexed-inventory,1,ada/binary,plan,reject: no prebuilt ada toolchain for linux-i686,reject: no prebuilt ada toolchain for linux-aarch64,reject: no prebuilt ada toolchain for linux-arm,reject: no prebuilt ada toolchain for linux-armhf
+yaskawa,as,indexed-inventory,1,as/binary,plan,plan,plan,plan,plan
+yaskawa,c,indexed-inventory,1,c/binary,plan,plan,plan,plan,plan
+yaskawa,c++,indexed-inventory,1,cpp/binary,plan,plan,plan,plan,plan
+yaskawa,cl,indexed-inventory,1,cl/binary,plan,plan,plan,plan,plan
+yaskawa,csharp,indexed-inventory,1,csharp/binary,plan,reject: this revision has no prebuilt csharp toolchain for linux-i686,plan,reject: this revision has no prebuilt csharp toolchain for linux-arm,plan
+yaskawa,d,indexed-inventory,1,d/binary,plan,plan,plan,plan,plan
+yaskawa,fortran,indexed-inventory,1,fortran/binary,plan,plan,plan,plan,plan
+yaskawa,fsharp,indexed-inventory,1,fsharp/binary,plan,reject: this revision has no prebuilt fsharp toolchain for linux-i686,plan,reject: this revision has no prebuilt fsharp toolchain for linux-arm,plan
+yaskawa,go,indexed-inventory,1,go/binary,plan,plan,plan,plan,plan
+yaskawa,java,indexed-inventory,1,java/binary,plan,plan,plan,plan,plan
+yaskawa,js,indexed-inventory,1,js/binary,plan,plan,plan,plan,plan
+yaskawa,kotlin,indexed-inventory,1,kotlin/binary,plan,plan,plan,plan,plan
+yaskawa,lua,indexed-inventory,1,lua/binary,plan,plan,plan,plan,plan
+yaskawa,moonbit,indexed-inventory,1,moonbit/binary,plan,reject: no prebuilt MoonBit toolchain for this Linux host,plan,reject: no prebuilt MoonBit toolchain for this Linux host,reject: no prebuilt MoonBit toolchain for this Linux host
+yaskawa,nim,indexed-inventory,1,nim/binary,plan,plan,plan,plan,plan
+yaskawa,objc,indexed-inventory,1,objc/binary,plan,plan,plan,plan,plan
+yaskawa,objcpp,indexed-inventory,1,objcpp/binary,plan,plan,plan,plan,plan
+yaskawa,odin,indexed-inventory,1,odin/binary,plan,plan,plan,plan,plan
+yaskawa,pascal,indexed-inventory,1,pascal/binary,plan,plan,plan,plan,plan
+yaskawa,perl,indexed-inventory,1,perl/binary,plan,plan,plan,plan,plan
+yaskawa,php,indexed-inventory,1,php/binary,plan,plan,plan,plan,plan
+yaskawa,py,indexed-inventory,1,py/binary,plan,plan,plan,plan,plan
+yaskawa,r,indexed-inventory,1,r/binary,plan,plan,plan,plan,plan
+yaskawa,ruby,indexed-inventory,1,ruby/binary,plan,plan,plan,plan,plan
+yaskawa,rust,indexed-inventory,1,rust/binary,plan,reject: this SDK revision has no rust binary selection for linux-i686,reject: this SDK revision has no rust binary selection for linux-aarch64,reject: this SDK revision has no rust binary selection for linux-arm,reject: this SDK revision has no rust binary selection for linux-armhf
+yaskawa,swift,indexed-inventory,1,swift/binary,plan,reject: no prebuilt swift toolchain for linux-i686,plan,reject: no prebuilt swift toolchain for linux-arm,reject: no prebuilt swift toolchain for linux-armhf
+yaskawa,tcl,indexed-inventory,1,tcl/binary,plan,plan,plan,plan,plan
+yaskawa,typescript,indexed-inventory,1,typescript/binary,plan,plan,plan,plan,plan
+yaskawa,visual-basic,indexed-inventory,1,visual-basic/binary,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-i686,plan,reject: this revision has no prebuilt visual-basic toolchain for linux-arm,plan
+yaskawa,wat,indexed-inventory,1,wat/binary,plan,plan,plan,plan,plan
+yaskawa,zig,indexed-inventory,1,zig/binary,plan,plan,plan,plan,plan

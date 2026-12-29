@@ -305,17 +305,17 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
     };
 
     template <typename Visit>
-    inline constexpr void visit_runtime_llvm_jit_eh_frame_fdes(::std::uint8_t* addr, ::std::size_t size, Visit visit) noexcept
+    inline constexpr bool visit_runtime_llvm_jit_eh_frame_fdes(::std::uint8_t* addr, ::std::size_t size, Visit visit) noexcept
     {
-        // Apple's __register_frame ABI accepts one FDE, unlike GNU libgcc's whole-section ABI. Keep this bounded
-        // parser for the Apple path: a CIE has a zero ID, and a zero-length record terminates .eh_frame. Neither is
-        // itself an FDE. LLVM's RTDyldMemoryManager.cpp documents and selects the other configured unwind ABIs.
+        // Only compiler-generated, relocated CFI is accepted here. Skip CIEs and
+        // stop at the section terminator. A short record must fail publication.
+        if(addr == nullptr || size == 0uz) [[unlikely]] { return false; }
         auto const end{addr + size};
         auto curr{addr};
         while(curr < end)
         {
             auto const record{curr};
-            if(static_cast<::std::size_t>(end - curr) < sizeof(::std::uint_least32_t)) [[unlikely]] { return; }
+            if(static_cast<::std::size_t>(end - curr) < sizeof(::std::uint_least32_t)) [[unlikely]] { return false; }
 
             ::std::uint_least32_t length32{};
             ::std::memcpy(::std::addressof(length32), curr, sizeof(length32));
@@ -325,13 +325,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
             curr += sizeof(length32);
             // [safe 4 bytes] unsafe (could be end)
             //                ^^ curr may be one-past.
-            if(length32 == 0u) { return; }
+            if(length32 == 0u) { return true; }
 
             ::std::size_t length{};
             ::std::size_t cie_offset_size{sizeof(::std::uint_least32_t)};
             if(length32 == 0xffffffffu)
             {
-                if(static_cast<::std::size_t>(end - curr) < sizeof(::std::uint_least64_t)) [[unlikely]] { return; }
+                if(static_cast<::std::size_t>(end - curr) < sizeof(::std::uint_least64_t)) [[unlikely]] { return false; }
                 ::std::uint_least64_t length64{};
                 ::std::memcpy(::std::addressof(length64), curr, sizeof(length64));
                 // CFI length64 ... end
@@ -340,7 +340,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
                 curr += sizeof(length64);
                 // [safe 8 bytes] unsafe (could be end)
                 //                ^^ curr may be one-past.
-                if(length64 > static_cast<::std::uint_least64_t>(::std::numeric_limits<::std::size_t>::max())) [[unlikely]] { return; }
+                if(length64 > static_cast<::std::uint_least64_t>(::std::numeric_limits<::std::size_t>::max())) [[unlikely]] { return false; }
                 length = static_cast<::std::size_t>(length64);
                 cie_offset_size = sizeof(::std::uint_least64_t);
             }
@@ -349,23 +349,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
                 length = static_cast<::std::size_t>(length32);
             }
 
-            if(length > static_cast<::std::size_t>(end - curr)) [[unlikely]] { return; }
+            if(length > static_cast<::std::size_t>(end - curr)) [[unlikely]] { return false; }
             auto const next{curr + length};
-            if(length < cie_offset_size) [[unlikely]]
-            {
-                // bounded CFI record ... code_end
-                // [safe consumed bytes] unsafe (could be code_end)
-                // ^^ next: length <= end-curr proved next is within this section.
-                curr = next;
-                // bounded CFI record ... code_end
-                // [safe consumed bytes] unsafe (could be code_end)
-                //                       ^^ cursor may be one-past; no read occurs here.
-                continue;
-            }
+            if(length < cie_offset_size) [[unlikely]] { return false; }
 
             ::std::uint_least64_t cie_offset{};
             ::std::memcpy(::std::addressof(cie_offset), curr, cie_offset_size);
-            if(cie_offset != 0u) { visit(record); }
+            if(cie_offset != 0u && !visit(record)) [[unlikely]] { return false; }
             // bounded CFI record ... code_end
             // [safe consumed bytes] unsafe (could be code_end)
             // ^^ next: length <= end-curr proved next is within this section.
@@ -374,7 +364,43 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
             // [safe consumed bytes] unsafe (could be code_end)
             //                       ^^ cursor may be one-past; no read occurs here.
         }
+        return true;
     }
+
+#  if defined(__linux__) && !defined(__USING_SJLJ_EXCEPTIONS__)
+    // A stable, unique owner key replaces per-FDE deregistration (quadratic
+    // cache compaction). Both memory managers retire it before unmapping code.
+    // A partial registration is rollable back even when the heap is exhausted.
+    class runtime_llvm_jit_fde_group
+    {
+        bool active_{};
+
+    public:
+        runtime_llvm_jit_fde_group() noexcept = default;
+        runtime_llvm_jit_fde_group(runtime_llvm_jit_fde_group const&) = delete;
+        runtime_llvm_jit_fde_group& operator=(runtime_llvm_jit_fde_group const&) = delete;
+
+        [[nodiscard]] bool register_section(::std::uint8_t* addr, ::std::size_t size) noexcept
+        {
+            return visit_runtime_llvm_jit_eh_frame_fdes(addr, size, [this](::std::uint8_t* fde) noexcept
+            {
+                if(!::uwvm2::runtime::compiler::llvm_jit::native_unwind_abi::__uwvm_unw_add_fde_v1(this, fde)) [[unlikely]]
+                { return false; }
+                active_ = true;
+                return true;
+            });
+        }
+
+        constexpr void retire() noexcept
+        {
+            if(!active_) { return; }
+            ::uwvm2::runtime::compiler::llvm_jit::native_unwind_abi::__uwvm_unw_retire_fdes_v1(this);
+            active_ = false;
+        }
+
+        constexpr ~runtime_llvm_jit_fde_group() { retire(); }
+    };
+#  endif
 # endif
 
     class runtime_llvm_jit_section_memory_manager final : public ::llvm::SectionMemoryManager
@@ -396,19 +422,18 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
 #  include "native_eh_private_leaf_cfi_observer.h"
 # endif
     public:
-        inline constexpr runtime_llvm_jit_section_memory_manager() noexcept :
+        inline runtime_llvm_jit_section_memory_manager() noexcept :
 # if UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_RESERVE_ALLOC
 #  if UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_RISCV64_LOW_MAPPER
             ::llvm::SectionMemoryManager(::std::addressof(get_runtime_llvm_jit_riscv64_low_address_memory_mapper()), true)
-#  elif defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__) || defined(_M_ARM)
-            // AArch64 jump tables still use ADRP with the large code model;
-            // ARM unwind/constant references also have finite displacement.
-            // An unrelated Wasm reservation can separate independent mmap
-            // allocations by many GiB. Reserve each object's actual sections
-            // together; LLVM still applies RX/R/RW protections separately.
-            ::llvm::SectionMemoryManager(nullptr, true)
 #  else
-            ::llvm::SectionMemoryManager(nullptr, UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_WIN64_SEH != 0)
+            // Large Wasm linear-memory and memtag shadow reservations can separate
+            // independent CodeMem, RODataMem (.rodata/.eh_frame) and RWDataMem
+            // mmap allocations by >8 GiB, silently truncating 32-bit R_X86_64_PC32
+            // FDE PC-begin relocations as well as ARM/AArch64 finite-range
+            // references. Reserve each object's actual sections together; LLVM
+            // still applies RX/R/RW protections separately.
+            ::llvm::SectionMemoryManager(nullptr, true)
 #  endif
 # else
 #  if UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_RISCV64_LOW_MAPPER
@@ -417,8 +442,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
             ::llvm::SectionMemoryManager(nullptr)
 #  endif
 # endif
-        {
-        }
+        {}
 
         inline constexpr ~runtime_llvm_jit_section_memory_manager() override { deregisterEHFrames(); }
 
@@ -734,15 +758,21 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
 #  endif
             // The Apple unwinder accepts FDE pointers one at a time for JIT code. Keep the original section
             // range so the exact same FDE set can be deregistered before MCJIT releases the underlying memory.
-            visit_runtime_llvm_jit_eh_frame_fdes(addr, size, [](::std::uint8_t* fde) constexpr noexcept
-            { ::uwvm2::runtime::compiler::llvm_jit::native_unwind_abi::register_frame_noexcept(fde); });
+            if(!visit_runtime_llvm_jit_eh_frame_fdes(addr, size, [](::std::uint8_t* fde) constexpr noexcept
+            { ::uwvm2::runtime::compiler::llvm_jit::native_unwind_abi::register_frame_noexcept(fde); return true; }))
+            { finalization_failure_ = true; }
             eh_frame_records_.push_back(runtime_llvm_jit_eh_frame_record{addr, size});
+# elif UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_DWARF_EH_FRAME && defined(__linux__) && !defined(__USING_SJLJ_EXCEPTIONS__)
+            static_cast<void>(load_addr);
+            if(finalization_failure_) [[unlikely]] { return; }
+            if(!fde_group_.register_section(addr, size)) [[unlikely]]
+            {
+                finalization_failure_ = true;
+                return;
+            }
 # else
-            // Do not infer the registration ABI from the compiler or the presence of <unwind.h>. LLVM's
-            // RTDyldMemoryManager selects per-FDE registration for its configured LLVM libunwind backend and
-            // whole-section registration for GNU libgcc. Registering every suffix as a libgcc section duplicates
-            // overlapping FDE ranges. Delegate this backend choice and its matching ownership to LLVM.
-            // https://github.com/llvm/llvm-project/blob/main/llvm/lib/ExecutionEngine/RuntimeDyld/RTDyldMemoryManager.cpp
+            // Delegate other providers to LLVM with matching registration and retirement.
+            if(finalization_failure_) [[unlikely]] { return; }
             ::llvm::SectionMemoryManager::registerEHFrames(addr, load_addr, size);
 # endif
 # if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1
@@ -778,9 +808,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
             for(auto const& frame: eh_frame_records_)
             {
                 visit_runtime_llvm_jit_eh_frame_fdes(frame.addr, frame.size, [](::std::uint8_t* fde) constexpr noexcept
-                { ::uwvm2::runtime::compiler::llvm_jit::native_unwind_abi::deregister_frame_noexcept(fde); });
+                { ::uwvm2::runtime::compiler::llvm_jit::native_unwind_abi::deregister_frame_noexcept(fde); return true; });
             }
             eh_frame_records_.clear();
+# elif UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_DWARF_EH_FRAME && defined(__linux__) && !defined(__USING_SJLJ_EXCEPTIONS__)
+            fde_group_.retire();
 # else
             ::llvm::SectionMemoryManager::deregisterEHFrames();
 # endif
@@ -1301,6 +1333,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::runtime::compiler::llvm_jit::details
 
 # if UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_DWARF_EH_FRAME && defined(__APPLE__)
         ::uwvm2::utils::container::vector<runtime_llvm_jit_eh_frame_record> eh_frame_records_{};
+# elif UWVM2_RUNTIME_LLVM_JIT_SECTION_MEMORY_MANAGER_HAS_DWARF_EH_FRAME && defined(__linux__) && !defined(__USING_SJLJ_EXCEPTIONS__)
+        runtime_llvm_jit_fde_group fde_group_{};
 # endif
     };
 #endif

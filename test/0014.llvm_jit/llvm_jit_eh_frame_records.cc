@@ -31,6 +31,7 @@ namespace
                 auto const offset{static_cast<::std::size_t>(frame - bytes.data())};
                 valid = valid && count < expected_count && offset == (count == 0 ? first : second);
                 ++count;
+                return true;
             });
         return valid && count == expected_count;
     }
@@ -54,6 +55,12 @@ int main()
     put(bytes, 32, ::std::uint32_t{32});
     if(!visits(bytes, bytes.size(), 2, 8, 16)) { return 2; }
     if(!visits(bytes, 15, 0) || !visits(bytes, 16, 1, 8)) { return 3; }
+
+    auto const reject = [](::std::uint8_t*) noexcept { return false; };
+    using ::uwvm2::runtime::compiler::llvm_jit::details::visit_runtime_llvm_jit_eh_frame_fdes;
+    if(visit_runtime_llvm_jit_eh_frame_fdes(bytes.data(), 16, reject) ||
+       !visit_runtime_llvm_jit_eh_frame_fdes(bytes.data(), 8, reject) ||
+       visit_runtime_llvm_jit_eh_frame_fdes(bytes.data(), 15, reject)) { return 10; }
 
     // Truncated extended length, extended FDE, and an oversized length.
     bytes = {};

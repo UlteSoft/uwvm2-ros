@@ -1,0 +1,106 @@
+{
+  "vm_sha256": "179a6451d0a8b6f74db4a880bdde7b7653b59cd515065d46286d7655c464a008",
+  "guest_sha256": "51a101d6496d41b341bdd76c4506276024dd1fd4fb3285eaaf6c4ccc6245d85e",
+  "host": "x86_64",
+  "platform": "agilex",
+  "language": "go",
+  "engine": "aot",
+  "previous_observed_failure": "SIGSEGV",
+  "diagnosis": "RESOLVED_FIXED_LIBUNWIND_FDE_CACHE_OOM_AND_MCJIT_PC32_PLACEMENT",
+  "root_causes": [
+    "libunwind::DwarfFDECache<LocalAddressSpace>::add unchecked malloc NULL dereference in memcpy under 64 GiB swap-disabled cgroup ENOMEM during MCJIT::finalizeObject -> __register_frame on 2500+ FDE Go WASIp1 modules",
+    "llvm::SectionMemoryManager ReservePlacement=false on Linux x86_64 allowing +8.01 GiB separation between CodeMem and RODataMem (.eh_frame) across 8 GiB Wasm linear memory reservation"
+  ],
+  "patched_files": [
+    "src/uwvm2/runtime/compiler/llvm_jit/compile_all_from_uwvm/translate/dwarf_eh_frame_registration.h",
+    "src/uwvm2/runtime/compiler/llvm_jit/compile_all_from_uwvm/translate/section_memory_manager.h",
+    "src/uwvm2/runtime/lib/uwvm_runtime_threaded_llvm_memory.h"
+  ],
+  "complete_runs": {
+    "typed": {
+      "cases": 432,
+      "passed": 432,
+      "sha256": "0151d6324c979b176276b4a4ca69c70a564474bdbdd9f30b62f92407996fd269"
+    },
+    "typed-next": {
+      "cases": 432,
+      "passed": 432,
+      "sha256": "b3196204c82270751c051d2662f9748a1ba5685ea18223662143840ea16619c9"
+    },
+    "typed-final": {
+      "cases": 432,
+      "passed": 432,
+      "sha256": "0af5ca4e74cfd954ac6c292c0e975b25175ba114e9d88b47dcf5530adccef5da"
+    }
+  },
+  "repeats": {
+    "direct_exit_codes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "direct_single_thread_runs": 25,
+    "direct_four_thread_runs": 25,
+    "gdb_inferiors_normal": 10,
+    "gdb_wrapper_exit_codes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "qemu_retries": {}
+}

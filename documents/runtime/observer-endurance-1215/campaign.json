@@ -1,0 +1,127 @@
+{
+  "scope": "Read-only signed Robot State observer, Rust wasm32 guest, Linux QEMU system guests",
+  "data_source": "isolated deterministic fixture with no external network or live hardware",
+  "lab_only": true,
+  "authorizes_production": false,
+  "machine_health": "hold for independent investigation",
+  "alarm_boundary": "durable local inbox held by a second UID, no external dispatch",
+  "auto_activation": "preissued signed release catalog, systemd user manager in a fixture",
+  "power_cut": "terminate the QEMU system guest while the observation is in flight, reboot the same ext4 image",
+  "pre_fix_attempts": {
+    "x86_64": {
+      "managed": 33,
+      "switched": false,
+      "boot6": "0b85204337bb50b45b8cb78c5985b8fb11af624b4bf0b66f5bfbba4bc93455e5",
+      "completed": false
+    },
+    "i686": {
+      "managed": 275,
+      "switched": true,
+      "boot6": "51bb8ee685502f8b2e180acc62347ebe1e5b6a07bca91242bdfc6db1768c2da0",
+      "completed": false
+    },
+    "aarch64": {
+      "managed": 88,
+      "switched": true,
+      "boot6": "d64a7283a7463229fa43309d9cc121f464730d070b8009d70d7d2f5eac668d01",
+      "completed": false
+    },
+    "armhf": {
+      "managed": 98,
+      "switched": true,
+      "boot6": "2e243fbc5f1ce307805edaf061304ed25d09e2916d8467cb7ff8cb54e45302d8",
+      "completed": true
+    },
+    "arm": {
+      "managed": 11,
+      "switched": false,
+      "boot6": "da03f6ccc05870dccfcbfd9c5a3668d4b72c264821e10164d0a15c3d2d577441",
+      "completed": false
+    }
+  },
+  "quarantine": [
+    "commissioned-x86_64",
+    "disks-preparation",
+    "hour-arm-switch",
+    "hour-armhf-17",
+    "hour-x86-pressure",
+    "pair-b2-cache",
+    "rejected-b1",
+    "sdk-discrepancy",
+    "services-arm",
+    "stop-0217"
+  ],
+  "storage_discrepancies": 9,
+  "after_sealing": [
+    "twins/before/x86_64/root.ext4",
+    "services/arm/root.ext4"
+  ],
+  "compression_stopped": true,
+  "initial_readback_issues": 7,
+  "additional_readback_issues": 2,
+  "first_archive_sha256": "deaf906924303cd8df959c29d2f7c492a9792620544e21704a746e88ef90b3c0",
+  "armhf_matched": false,
+  "historic_matched": false,
+  "arm_first_read_matched": true,
+  "original_search_excluded": "final SHA-256 assertion on the immutable process input failed",
+  "original_extra_excluded": "SIGTERM before completion",
+  "original_scanned_aligned_inputs": {
+    "retained-history": 12531,
+    "extra-history": 4177,
+    "cross-history": 16708
+  },
+  "armhf_scanned_aligned_inputs": {
+    "historical-armhf": 10623,
+    "additional-armhf": 3541,
+    "cross-armhf": 14164
+  },
+  "retention": "verified 241",
+  "heap_control": {
+    "elapsed": 2401.1332332720012,
+    "unix_ns": 1797270315798579925,
+    "mib": 1024,
+    "rounds": 153,
+    "failed": []
+  },
+  "preparation_rejections": [
+    "aarch64 signed source",
+    "x86_64 native I/O comparison disk"
+  ],
+  "interrupted_by_sigterm": {
+    "x86_64": {
+      "managed": 86,
+      "switched": false,
+      "boot6": "8a242ad0849ad9c052b9e248c21416464ae27bf8a61e86c4bdb7c7faf10fbe90",
+      "completed": false
+    },
+    "i686": {
+      "managed": 78,
+      "switched": false,
+      "boot6": "78dfdb9be7e9f80f1a1cd614502658da7a77b51a3a2efb23ee88a4600a8a2251",
+      "completed": false
+    },
+    "aarch64": {
+      "managed": 37,
+      "switched": false,
+      "boot6": "07559783be47f4e85e798f2570f5f1e5ca4e5e85a1e718075a9225adf7768536",
+      "completed": false
+    },
+    "armhf": {
+      "managed": 29,
+      "switched": true,
+      "boot6": "927aadd6ebf0e308cce83f8c85d226cbb80eea05607eb40cfa2fd7c8b7f91538",
+      "completed": false
+    },
+    "arm": {
+      "managed": 29,
+      "switched": true,
+      "boot6": "d347d870f8f4e14ad3d8a89acf253f963cafde75417c5c6f14102d4f8783070d",
+      "completed": false
+    }
+  },
+  "release_rebuilt_after": "500 ms audit worker deadline rejected the 291st attempt",
+  "tests": "test-only watchdog outside the guest application",
+  "unit_test_retries": "Initial temporary directory access failures, parallel EAGAIN and slow UDP test excluded. Debug and release passed unchanged checks in serial and parallel.",
+  "final_run": "fresh test disks, transient lab jobs under wrosvendor.slice, minimum monotonic observation span 3600s on each target",
+  "approval_mode": "lab only, independent stored per-release digests. New application changes require new review."
+}

@@ -1,0 +1,255 @@
+{
+  "baseline_native_default_plans": {
+    "plan": 5336,
+    "reject": 744
+  },
+  "offline_pairs_by_language": {
+    "ada": 148,
+    "csharp": 74,
+    "fsharp": 74,
+    "moonbit": 111,
+    "rust": 152,
+    "swift": 111,
+    "visual-basic": 74
+  },
+  "offline_pairs_by_target": {
+    "linux-aarch64": 75,
+    "linux-arm": 260,
+    "linux-armhf": 149,
+    "linux-i686": 260
+  },
+  "signed_by_host": {
+    "x86_64": 47,
+    "i686": 47,
+    "aarch64": 77,
+    "armhf": 77,
+    "arm": 77
+  },
+  "engines": {
+    "int": 375,
+    "aot": 375
+  },
+  "kit_sha256": "c40778f9b4ac4ef4d251adf43f6fedf602ede98a377683f5d4f77289e856d4a3",
+  "archives": [
+    {
+      "path": "guest-prebuilt-744.tar.zst",
+      "size": 1563212589,
+      "sha256": "2f513dc002b52a7d93b6075f16e14909779ef391ce6b4b4c3099993bbfcf6c63"
+    },
+    {
+      "path": "robot-state-guest.tar.zst",
+      "size": 7962009,
+      "sha256": "c517375a06092b64526967603b6f1293645f39bf8dd9bcdd9f8e6773c3fb4486"
+    }
+  ],
+  "offline_rebuilds": [
+    {
+      "language": "ada",
+      "target": "linux-aarch64",
+      "platform": "abb",
+      "wasm": "df3100e55f6f2d268e7d433b66d18384af3f4c0fd4aaf129731db510c9f656a9",
+      "vm": "952f7b9dc9db9dfc1f84d23e1365ee7448f8807029adf57686afed2ccd7bccf3",
+      "compiler": "76b7784306e0f3d8a594e7528178b91047d7324b42ad4233cae251b8fe324990",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "ada",
+      "target": "linux-arm",
+      "platform": "abb",
+      "wasm": "df3100e55f6f2d268e7d433b66d18384af3f4c0fd4aaf129731db510c9f656a9",
+      "vm": "a72555a3fa9a37e18fec9d0e89d1dbe09e19e79f6800feb90e02a6792ff464c1",
+      "compiler": "76b7784306e0f3d8a594e7528178b91047d7324b42ad4233cae251b8fe324990",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "ada",
+      "target": "linux-armhf",
+      "platform": "abb",
+      "wasm": "df3100e55f6f2d268e7d433b66d18384af3f4c0fd4aaf129731db510c9f656a9",
+      "vm": "c848211a16806e8a7f2563d37b9e4206b9014b57e6b2643c99d61a58f6f92272",
+      "compiler": "76b7784306e0f3d8a594e7528178b91047d7324b42ad4233cae251b8fe324990",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "ada",
+      "target": "linux-i686",
+      "platform": "abb",
+      "wasm": "df3100e55f6f2d268e7d433b66d18384af3f4c0fd4aaf129731db510c9f656a9",
+      "vm": "5e43c8695a7ca3d93b7cbdc969ed4b0a21c7ca117d83840d27aa166145b8101e",
+      "compiler": "76b7784306e0f3d8a594e7528178b91047d7324b42ad4233cae251b8fe324990",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "csharp",
+      "target": "linux-arm",
+      "platform": "abb",
+      "wasm": "f32eae94a00eed5751e4c95e8def012d53d215cd26476862c1b08872b120cd0d",
+      "vm": "a72555a3fa9a37e18fec9d0e89d1dbe09e19e79f6800feb90e02a6792ff464c1",
+      "compiler": "15910dd081dba815cdcdca6d11d124caebb1293615d7e0298d12a76dd357d27a",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "csharp",
+      "target": "linux-i686",
+      "platform": "abb",
+      "wasm": "a3d693cb1b60b6d4a2a304228886e81707ca6372d8a4a1c37141ab58bbc7e57a",
+      "vm": "5e43c8695a7ca3d93b7cbdc969ed4b0a21c7ca117d83840d27aa166145b8101e",
+      "compiler": "15910dd081dba815cdcdca6d11d124caebb1293615d7e0298d12a76dd357d27a",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "fsharp",
+      "target": "linux-arm",
+      "platform": "abb",
+      "wasm": "830d43b0c554edd011eb8f8b8240cc2d08c826351f8dc76f4f6829819993830f",
+      "vm": "a72555a3fa9a37e18fec9d0e89d1dbe09e19e79f6800feb90e02a6792ff464c1",
+      "compiler": "6b6fbf711ff9b18c0cebb333d4f18f3b31a275266e1020f723072e3983d3c65e",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "fsharp",
+      "target": "linux-i686",
+      "platform": "abb",
+      "wasm": "0efbf3297454fc13b5bcb0323332a3fa23b6894830602f02ca71944295f3ac39",
+      "vm": "5e43c8695a7ca3d93b7cbdc969ed4b0a21c7ca117d83840d27aa166145b8101e",
+      "compiler": "6b6fbf711ff9b18c0cebb333d4f18f3b31a275266e1020f723072e3983d3c65e",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "moonbit",
+      "target": "linux-arm",
+      "platform": "abb",
+      "wasm": "bad4b2e64c1676509715f81fca1c57dd584f60d92c7b14ec0307165bce989440",
+      "vm": "a72555a3fa9a37e18fec9d0e89d1dbe09e19e79f6800feb90e02a6792ff464c1",
+      "compiler": "08b2249d04a48ffef4679241c56da85ddb579f33a1fefaee963d80eddd683947",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "moonbit",
+      "target": "linux-armhf",
+      "platform": "abb",
+      "wasm": "bad4b2e64c1676509715f81fca1c57dd584f60d92c7b14ec0307165bce989440",
+      "vm": "c848211a16806e8a7f2563d37b9e4206b9014b57e6b2643c99d61a58f6f92272",
+      "compiler": "08b2249d04a48ffef4679241c56da85ddb579f33a1fefaee963d80eddd683947",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "moonbit",
+      "target": "linux-i686",
+      "platform": "abb",
+      "wasm": "bad4b2e64c1676509715f81fca1c57dd584f60d92c7b14ec0307165bce989440",
+      "vm": "5e43c8695a7ca3d93b7cbdc969ed4b0a21c7ca117d83840d27aa166145b8101e",
+      "compiler": "08b2249d04a48ffef4679241c56da85ddb579f33a1fefaee963d80eddd683947",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "rust",
+      "target": "linux-aarch64",
+      "platform": "abb",
+      "wasm": "9fd96207d0d6abd75790ca6b4a3ed7d8e22153b564423375c9cfe0ab32f7f0c1",
+      "vm": "952f7b9dc9db9dfc1f84d23e1365ee7448f8807029adf57686afed2ccd7bccf3",
+      "compiler": "00770a702b04cde1b26f59b103bb6002b549283f99d85d4335cc820077e020db",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "rust",
+      "target": "linux-arm",
+      "platform": "abb",
+      "wasm": "44a9a48c0d4ae1c71449ff75618f73676475a5a5c6abb6ec8ba368da634117b6",
+      "vm": "a72555a3fa9a37e18fec9d0e89d1dbe09e19e79f6800feb90e02a6792ff464c1",
+      "compiler": "00770a702b04cde1b26f59b103bb6002b549283f99d85d4335cc820077e020db",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "rust",
+      "target": "linux-armhf",
+      "platform": "abb",
+      "wasm": "ccb0e8a163cfd4b145e2f80d1057b44c24d5f1d927037df98992cc17c3a4ca17",
+      "vm": "c848211a16806e8a7f2563d37b9e4206b9014b57e6b2643c99d61a58f6f92272",
+      "compiler": "00770a702b04cde1b26f59b103bb6002b549283f99d85d4335cc820077e020db",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "rust",
+      "target": "linux-i686",
+      "platform": "abb",
+      "wasm": "1c816044dc7dffae28fba59d732aaa6060ab30c88b43cd5c07c57e22bf1be2c3",
+      "vm": "5e43c8695a7ca3d93b7cbdc969ed4b0a21c7ca117d83840d27aa166145b8101e",
+      "compiler": "00770a702b04cde1b26f59b103bb6002b549283f99d85d4335cc820077e020db",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "swift",
+      "target": "linux-arm",
+      "platform": "abb",
+      "wasm": "2cc50f55e9e14d41ec338c20dadf4109cc110e23d98410c29c816e3dca15a526",
+      "vm": "a72555a3fa9a37e18fec9d0e89d1dbe09e19e79f6800feb90e02a6792ff464c1",
+      "compiler": "7458b18b134a2d4c1dbd8703f1fcdecd859eab8df672dd15dafc648c0588599c",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "swift",
+      "target": "linux-armhf",
+      "platform": "abb",
+      "wasm": "2cc50f55e9e14d41ec338c20dadf4109cc110e23d98410c29c816e3dca15a526",
+      "vm": "c848211a16806e8a7f2563d37b9e4206b9014b57e6b2643c99d61a58f6f92272",
+      "compiler": "7458b18b134a2d4c1dbd8703f1fcdecd859eab8df672dd15dafc648c0588599c",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "swift",
+      "target": "linux-i686",
+      "platform": "abb",
+      "wasm": "2cc50f55e9e14d41ec338c20dadf4109cc110e23d98410c29c816e3dca15a526",
+      "vm": "5e43c8695a7ca3d93b7cbdc969ed4b0a21c7ca117d83840d27aa166145b8101e",
+      "compiler": "7458b18b134a2d4c1dbd8703f1fcdecd859eab8df672dd15dafc648c0588599c",
+      "same_wasm": true,
+      "exit_code": 0
+    },
+    {
+      "language": "visual-basic",
+      "target": "linux-arm",
+      "platform": "abb",
+      "wasm": "8fc18cb44051a526c8665623cb25db0f5a3dc581a473b34fc00a2a0225fc81e3",
+      "vm": "a72555a3fa9a37e18fec9d0e89d1dbe09e19e79f6800feb90e02a6792ff464c1",
+      "compiler": "d0f3ad209577130631d2e93466fc4e3af329df3a4b59f256dabbf9de7534ec45",
+      "same_wasm": false,
+      "exit_code": 0
+    },
+    {
+      "language": "visual-basic",
+      "target": "linux-i686",
+      "platform": "abb",
+      "wasm": "5deb14f28af4ea8d9f54ad9b37db942cd4faa6c5989d8fdefab21479c86e82c2",
+      "vm": "5e43c8695a7ca3d93b7cbdc969ed4b0a21c7ca117d83840d27aa166145b8101e",
+      "compiler": "d0f3ad209577130631d2e93466fc4e3af329df3a4b59f256dabbf9de7534ec45",
+      "same_wasm": false,
+      "exit_code": 0
+    }
+  ],
+  "reports": {
+    "approved.json": "f5b22998fb94f5bbb474fdd777cebda67e328a2de89b9896ff3f36f1a321d7a5",
+    "rust-signed.json": "cf46b7ab7f476e96ccc58f5ed98cea966f11a00bcdc588cc9c3f988cd31fcb85",
+    "restored-signed.json": "c626ca39c4045435654ae9064275d1abccd16ddd6dde64107eb2a4125ba9368f",
+    "engines.json": "66f6378a57e005ae4fdfef9a716f2c1d59b2b455483d657d0df2784e0eb717a6",
+    "approved-pairs.csv": "8e99577b6e7735d5bcefec7659515387e9cafe9eeb5364927f4163d8566eee60",
+    "guest-storage.json": "4000c5317827e5825b476ff1026437fd99bb5920b66a2f22e7db877b8ed9fb55"
+  }
+}

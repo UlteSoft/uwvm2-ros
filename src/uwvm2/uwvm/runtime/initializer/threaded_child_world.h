@@ -307,9 +307,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
         }
         [[nodiscard]] bool initialize_private_global_tags() const noexcept
         {
-            // The parent has validated the entire graph's static descriptors.
-            // In process-wide no mode there is no tag storage to initialize.
-            if(!parent_->memory_policy.maintain_tags()) { return true; }
+            // The parent has validated the static descriptors, including
+            // descriptors on owners that disable runtime tag storage.
             namespace mt=::uwvm2::extension::memtag;
             namespace rt_mt=::uwvm2::runtime::memtag;
             // Source sections were validated before admission. Resolve aliases
@@ -337,7 +336,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                         [&](::std::uint32_t index,::std::uint64_t& bytes) noexcept
                         {
                             auto* mem=native_memory(m,index);
-                            if(!mem || !mem->memtag_shadow.enabled())return false;
+                            if(!mem)return false;
                             bytes=mem->memory_length_p->load(::std::memory_order_acquire);
                             return true;
                         },
@@ -348,8 +347,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                             bool owned{};
                             for(::std::size_t n{};n<module_count();++n)for(auto const& local:module(n)->local_defined_memory_vec_storage)
                                 owned|=&local.memory==mem;
-                            if(!owned)return;
-                            if(!mem->memtag_shadow.enabled()){success=false;return;}
+                            if(!owned || !mem->memtag_shadow.enabled())return;
                             ::std::uint8_t tag{};
                             auto const& shadow{mem->memtag_shadow};
                             try
@@ -909,7 +907,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
             if(x.link_kind != imported_memory_storage_t::imported_memory_link_kind::defined ||
                 x.target.defined_ptr != resolved_private_import_memory(i) ||
                 x.import_type_ptr != y.import_type_ptr || x.effective_limits.min != y.effective_limits.min ||
-                x.effective_limits.max != y.effective_limits.max || x.effective_limits.present_max != y.effective_limits.present_max)
+                x.effective_limits.max != y.effective_limits.max || x.effective_limits.present_max != y.effective_limits.present_max ||
+                x.requested_mode != y.requested_mode || x.skip_tag_checks != y.skip_tag_checks)
             { return false; }
         }
         for(::std::size_t i{}; i != shared_globals_.size(); ++i)
@@ -972,6 +971,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
         {
             auto owner=owner_->lock();if(!owner||index>=owner->parent_->local_defined_memory_vec_storage.size())throw ::std::bad_alloc{};
             auto const& source=owner->parent_->local_defined_memory_vec_storage.index_unchecked(index);
+            if(source.stores_memory_tags() != record.stores_memory_tags() ||
+               source.stores_memory_tags() != source.memory.memtag_shadow.enabled())throw ::std::bad_alloc{};
             auto prepare=[&]<typename Memory>(Memory& memory, Memory const& original)
             {
                 if constexpr(requires{typename Memory::fallible_construction_t;})
@@ -1008,7 +1009,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
                     record.backend = original.memtag_shadow.resolved_backend();
                     auto const saved_tag_start{original.memtag_shadow.enabled() ?
                         ::std::optional<unsigned>{original.memtag_shadow.tag_start_bit()} : ::std::nullopt};
-                    if(!configure_owner_addressing(record, current_module(), owner->parent_->memory_policy.check_tags(), saved_tag_start)) { throw ::std::bad_alloc{}; }
+                    if(!configure_owner_addressing(record, current_module(), record.checks_memory_tags(), saved_tag_start)) { throw ::std::bad_alloc{}; }
                     if(memory.memtag_shadow.enabled())
                     {
                         namespace mt=::uwvm2::extension::memtag;
@@ -1405,6 +1406,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::runtime::initializer
             target.import_type_ptr = original.import_type_ptr;
             target.effective_limits = original.effective_limits;
             target.is_opposite_side_imported = original.is_opposite_side_imported;
+            target.requested_mode = original.requested_mode;
+            target.skip_tag_checks = original.skip_tag_checks;
         }
         for(::std::size_t i{}; i != shared_globals_.size(); ++i)
         {

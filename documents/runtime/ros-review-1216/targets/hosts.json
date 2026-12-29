@@ -1,0 +1,331 @@
+{
+  "hosts": {
+    "x86_64": {
+      "vm_sha256": "7bb905261070d4389d374a81289177d229c4699d34fb1a904203df5b939f2c43",
+      "batches": {
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "2ef69258e6b7d3b16e62bda9b98f40e7df45c583b10d366bdb254eaf52ac6d6a",
+          "receipts": {
+            "frames.json": "20d3321d117c95126bf97e40806f449a9c7f47254b3e8e03fde4ff159ed01605"
+          }
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch.json": "27fa871aa5501343b431a72b437f2111f6893956a3da0d544c168659a7b38dea"
+          }
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "23d7f2f9569f1030fa23117036ea0a7d37e7a7c2bfa2447d10161f130b62b3ea",
+          "receipts": {
+            "carriers.json": "9719eba826f129dab77ad14d04adeb36d5f19640b6e4110a4288e88c0a211a77"
+          }
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "746ffcbd2dbf303d37f770e802d545a1b0a98ea6f5213035182291368a523785",
+          "receipts": {
+            "codecs.json": "ab3ca5f6866c2238b27f3ffb747fb4a6d59112a742fc7e8a77f611df2cd351c9"
+          }
+        }
+      },
+      "execution": "native",
+      "cases": 648
+    },
+    "i686": {
+      "vm_sha256": "b11382de6b28424755e9932369aa9c8813b1361940871b820a8116431de5ebb7",
+      "batches": {
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "2ef69258e6b7d3b16e62bda9b98f40e7df45c583b10d366bdb254eaf52ac6d6a",
+          "receipts": {
+            "frames.json": "ba49b42be687844d0c72e1b8221b3309069305512cbd1281423878b39de318a1"
+          }
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch.json": "b73ed23f8e11f429ac674494eb26b7ff1fd02e78942c1b6413d4792ffaa98f38"
+          }
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "23d7f2f9569f1030fa23117036ea0a7d37e7a7c2bfa2447d10161f130b62b3ea",
+          "receipts": {
+            "carriers.json": "0f22ebcf6e8772830c20a14c77d766be2b99510d2106d3fe5a8b26700c4adcfc"
+          }
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "746ffcbd2dbf303d37f770e802d545a1b0a98ea6f5213035182291368a523785",
+          "receipts": {
+            "codecs.json": "903fcf963573765bfaf2a32c087458778332343245682f0998813c438f1e1b24"
+          }
+        }
+      },
+      "execution": "native",
+      "cases": 648
+    },
+    "aarch64": {
+      "vm_sha256": "ba6678dba55b6d8f3fe7f0d0f403dfdfa5afe3fed7c4b389e37636938293b6ef",
+      "batches": {
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "2ef69258e6b7d3b16e62bda9b98f40e7df45c583b10d366bdb254eaf52ac6d6a",
+          "receipts": {
+            "frames.linux-user.json": "daf4853a646eac7e86947df94496fd38914f1f639bb972647832ca81c00f7610"
+          }
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch.linux-user.json": "5d2d02b3bdd7119e2e773ed1685791737500de4dae1b7f280a6bba7188edbf0b"
+          }
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "23d7f2f9569f1030fa23117036ea0a7d37e7a7c2bfa2447d10161f130b62b3ea",
+          "receipts": {
+            "carriers.linux-user.json": "d955bd43014317da5d8f627a0aa2e7a64476871ad78144e3d6181892e51748be"
+          }
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "746ffcbd2dbf303d37f770e802d545a1b0a98ea6f5213035182291368a523785",
+          "receipts": {
+            "codecs.linux-user.json": "a8079ed1a06c2e50b4017610b5fe9339885516adcada18e3842942e12437812a"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "6f91c45404c03da46f42c3bcecf90c7bdeccd5ffa7125827e321e121294c58be"
+        },
+        "tagged": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "b29d42450babd89c86d82b245315a1805faee554d928ec2cff863db4a9a520d6",
+          "receipts": {
+            "tagged.linux-user.json": "687a21827c7255f924721adf07bac82d84c024b83d5efb055130e49ff0c015c3"
+          }
+        }
+      },
+      "execution": "linux-user",
+      "emulator": {
+        "mode": "linux-user",
+        "cpu": "max",
+        "binary": "d1e62de58bc53965da495299ed52788620f23850e59b4dfdc0fd7371d51d601a",
+        "loader": "de9354274cf75ec36e280d3a1a072c4c5736bfb77299b1dba8a10c9ea6efbd3b"
+      },
+      "cases": 720
+    },
+    "armhf": {
+      "vm_sha256": "92e50ff8521c2abda148f7a536280c925c21978bd0bf87dfbe39fa8a7bc868fa",
+      "batches": {
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "2ef69258e6b7d3b16e62bda9b98f40e7df45c583b10d366bdb254eaf52ac6d6a",
+          "receipts": {
+            "frames.linux-user.json": "a5c020b8d7601ad38d83140e36e85d0243d866debf41bcb55a537754f23901e3"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "1c6a5427986dc6f89716002922e72b7f1082bf8b0c2cd11f091125666260625b"
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch.linux-user.json": "c5cfb1c1b02701ed4b9342643fd41c8cdeed452c985d231ce9e3ba072a22277e"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "e5b1e96a010e771af6c772a1e296fbaeddd81e5eccfbbd0252f68348e134d12a"
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "23d7f2f9569f1030fa23117036ea0a7d37e7a7c2bfa2447d10161f130b62b3ea",
+          "receipts": {
+            "carriers.linux-user.json": "9d1b08c6c0f5e6c0b466c20e1e60d3ab68c9aedabebbdd168c2e8b2a02aa3add"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "05be7fcccce4240a4a2ba74ef3c5376a3ce932759160282a494967807ca4030c"
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "746ffcbd2dbf303d37f770e802d545a1b0a98ea6f5213035182291368a523785",
+          "receipts": {
+            "codecs.linux-user.json": "536b50c885633b9d5fad10ac4b33cd6d08e0adf6056501f2857121fb27591f60"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "6f91c45404c03da46f42c3bcecf90c7bdeccd5ffa7125827e321e121294c58be"
+        }
+      },
+      "execution": "linux-user",
+      "emulator": {
+        "mode": "linux-user",
+        "cpu": "max",
+        "binary": "fa252357f6314be227945e79a4882c528bf5077768024dbe1972c7e39d0cb4b4",
+        "loader": "0edae6b0f0dba44a1fdf08f36175783c049fef62c54cb6c96ac4e2038e192cb6"
+      },
+      "cases": 648
+    },
+    "arm": {
+      "vm_sha256": "8e6f3716c9c5be6e38546cce0d4bd53bd92ac6a03bfa953b2a33dd09a06a4bd1",
+      "batches": {
+        "frames": {
+          "cases": 216,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 216
+          },
+          "manifest": "2ef69258e6b7d3b16e62bda9b98f40e7df45c583b10d366bdb254eaf52ac6d6a",
+          "receipts": {
+            "frames.linux-user.json": "52335ec8590eb28fc5ac873a7142e34225b2a593bc876d5aab7ea7cfeda6c901"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "1c6a5427986dc6f89716002922e72b7f1082bf8b0c2cd11f091125666260625b"
+        },
+        "dispatch": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "802db73ad625bf9238fa496c3dd90a7f91c669bffc7cca3ea90b1607ecb72096",
+          "receipts": {
+            "dispatch.linux-user.json": "f536fda4278e4bbfc8df9a17914a9a2b612a1cf526671d75818b9d2a6d9670d3"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "e5b1e96a010e771af6c772a1e296fbaeddd81e5eccfbbd0252f68348e134d12a"
+        },
+        "carriers": {
+          "cases": 72,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 72
+          },
+          "manifest": "23d7f2f9569f1030fa23117036ea0a7d37e7a7c2bfa2447d10161f130b62b3ea",
+          "receipts": {
+            "carriers.linux-user.json": "b44d037bdbd0777cbdedd49b214ab016de5078d27b632a30d600358eacb7ba07"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "05be7fcccce4240a4a2ba74ef3c5376a3ce932759160282a494967807ca4030c"
+        },
+        "codecs": {
+          "cases": 288,
+          "retried_after_timeout": [],
+          "superseded": {},
+          "statuses": {
+            "0": 288
+          },
+          "manifest": "746ffcbd2dbf303d37f770e802d545a1b0a98ea6f5213035182291368a523785",
+          "receipts": {
+            "codecs.linux-user.json": "46c0edc80a3467d4acbc3c23f5fac5206b32970af1d64d65dfb9ca90479541c7"
+          },
+          "aot_policy": "debug",
+          "commands_sha256": "6f91c45404c03da46f42c3bcecf90c7bdeccd5ffa7125827e321e121294c58be"
+        }
+      },
+      "execution": "linux-user",
+      "emulator": {
+        "mode": "linux-user",
+        "cpu": "max",
+        "binary": "fa252357f6314be227945e79a4882c528bf5077768024dbe1972c7e39d0cb4b4",
+        "loader": "dbd639835e7a873e98b36e1c0fae5dc9739620c928d4f3306b5a535f7397785b"
+      },
+      "cases": 648
+    }
+  },
+  "total": 3312,
+  "cases_sha256": "d65dd91e524c63ab55f13c9ea8edb78a05b186d988a1a6d2c0066ab681147b0a",
+  "language_cells": 5760,
+  "language_cells_sha256": "d0ff9509de3183f77e1e5457978bd4ebf489efa8f7ec02ba3f528464c1f31028"
+}

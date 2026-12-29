@@ -1,0 +1,89 @@
+--- a/third-parties/llvm-runtimes/upstream/libunwind/src/UnwindCursor.hpp
++++ b/third-parties/llvm-runtimes/upstream/libunwind/src/UnwindCursor.hpp
+@@ -124,7 +124,7 @@
+   template <typename R>
+   static pint_t findFDE(pint_t mh, typename R::link_hardened_reg_arg_t pc);
+ 
+-  static void add(pint_t mh, pint_t ip_start, pint_t ip_end, pint_t fde);
++  static bool add(pint_t mh, pint_t ip_start, pint_t ip_end, pint_t fde);
+   static void removeAllIn(pint_t mh);
+   static void iterateCacheEntries(void (*func)(unw_word_t ip_start,
+                                                unw_word_t ip_end,
+@@ -194,15 +194,24 @@
+ }
+ 
+ template <typename A>
+-void DwarfFDECache<A>::add(pint_t mh, pint_t ip_start, pint_t ip_end,
++bool DwarfFDECache<A>::add(pint_t mh, pint_t ip_start, pint_t ip_end,
+                            pint_t fde) {
+ #if !defined(_LIBUNWIND_NO_HEAP)
+-  _LIBUNWIND_LOG_IF_FALSE(_lock.lock());
++  if (!_lock.lock())
++    return false;
+   if (_bufferUsed >= _bufferEnd) {
+     size_t oldSize = (size_t)(_bufferEnd - _buffer);
++    if (oldSize > SIZE_MAX / sizeof(entry) / 4) {
++      _LIBUNWIND_LOG_IF_FALSE(_lock.unlock());
++      return false;
++    }
+     size_t newSize = oldSize * 4;
+     // Can't use operator new (we are below it).
+     entry *newBuffer = (entry *)malloc(newSize * sizeof(entry));
++    if (newBuffer == nullptr) {
++      _LIBUNWIND_LOG_IF_FALSE(_lock.unlock());
++      return false;
++    }
+     memcpy(newBuffer, _buffer, oldSize * sizeof(entry));
+     if (_buffer != _initialBuffer)
+       free(_buffer);
+@@ -222,12 +231,17 @@
+   }
+ #endif
+   _LIBUNWIND_LOG_IF_FALSE(_lock.unlock());
++  return true;
++#else
++  return false;
+ #endif
+ }
+ 
+ template <typename A>
+ void DwarfFDECache<A>::removeAllIn(pint_t mh) {
+-  _LIBUNWIND_LOG_IF_FALSE(_lock.lock());
++  // A dynamic group must be retired before its owner releases the mapping.
++  if (!_lock.lock())
++    _LIBUNWIND_ABORT("cannot retire unwind cache entries");
+   entry *d = _buffer;
+   for (const entry *s = _buffer; s < _bufferUsed; ++s) {
+     if (s->mh != mh) {
+--- a/third-parties/llvm-runtimes/upstream/libunwind/src/libunwind.cpp
++++ b/third-parties/llvm-runtimes/upstream/libunwind/src/libunwind.cpp
+@@ -354,6 +354,29 @@
+ _LIBUNWIND_WEAK_ALIAS(__unw_iterate_dwarf_unwind_cache,
+                       unw_iterate_dwarf_unwind_cache)
+ 
++#if defined(__linux__)
++// Private ABI for the paired UWVM runtime. The owner is unique for the
++// lifetime of its JIT mappings. Keep the standard registration ABI intact.
++extern "C" {
++_LIBUNWIND_HIDDEN bool __uwvm_unw_add_fde_v1(const void *owner, const void *fde);
++_LIBUNWIND_HIDDEN void __uwvm_unw_retire_fdes_v1(const void *owner);
++
++bool __uwvm_unw_add_fde_v1(const void *owner, const void *fde) {
++  CFI_Parser<LocalAddressSpace>::FDE_Info info;
++  CFI_Parser<LocalAddressSpace>::CIE_Info cie;
++  if (CFI_Parser<LocalAddressSpace>::decodeFDE(
++          LocalAddressSpace::sThisAddressSpace, (uintptr_t)fde, &info, &cie))
++    return false;
++  return DwarfFDECache<LocalAddressSpace>::add(
++      (uintptr_t)owner, info.pcStart, info.pcEnd, info.fdeStart);
++}
++
++void __uwvm_unw_retire_fdes_v1(const void *owner) {
++  DwarfFDECache<LocalAddressSpace>::removeAllIn((uintptr_t)owner);
++}
++}
++#endif
++
+ /// IPI: for __register_frame()
+ void __unw_add_dynamic_fde(unw_word_t fde) {
+   CFI_Parser<LocalAddressSpace>::FDE_Info fdeInfo;

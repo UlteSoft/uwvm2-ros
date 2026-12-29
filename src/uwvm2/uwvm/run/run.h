@@ -103,7 +103,9 @@
 # include <uwvm2/uwvm/cmdline/impl.h>
 # include <uwvm2/uwvm/wasm/impl.h>
 # include <uwvm2/uwvm/runtime/impl.h>
+# include <uwvm2/uwvm/crtmain/global/process_time.h>
 # include <uwvm2/uwvm/debugger/impl.h>
+# include <uwvm2/utils/security/deployer_attestation.h>
 # if defined(__unix__) || defined(__APPLE__)
 #  include <unistd.h>
 # endif
@@ -1422,9 +1424,11 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
         completion.retirement = signal ? signal->wait_next() : runtime::runtime_threaded_profile_wait_host_api(deadline);
         if(!completion.retirement.physically_joined)
         {
+            ::uwvm2::uwvm::global::discard_total_wasm_time_record();
             completion.status = runtime::threaded_main_status::retirement_pending;
             return completion;
         }
+        ::uwvm2::uwvm::global::record_total_wasm_time_end();
         if(completion.start_status==runtime::threaded_main_status::running ||
            completion.start_status==runtime::threaded_main_status::finished)
         {
@@ -1758,7 +1762,8 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
             else
             {
                 auto const requested_compile_threads{::uwvm2::uwvm::runtime::runtime_mode::global_runtime_compile_threads};
-                if(requested_compile_threads >= 0)
+                auto const max_offset{::uwvm2::uwvm::runtime::runtime_mode::global_runtime_compile_threads_max_offset};
+                if(requested_compile_threads >= 0 && !max_offset)
                 {
                     resolved_compile_threads = 0uz;
 
@@ -1812,7 +1817,23 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
                                                       u8"): the absolute value of a negative setting must not exceed the detected max thread count.");
                     }
 
+# ifdef UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD
                     resolved_compile_threads = max_compile_threads - static_cast<::std::size_t>(requested_compile_threads_abs);
+# else
+                    resolved_compile_threads = 0uz;
+                    auto const reduced{max_compile_threads - static_cast<::std::size_t>(requested_compile_threads_abs)};
+                    if(reduced != 0uz && ::uwvm2::uwvm::io::show_runtime_compile_threads_warning)
+                    {
+                        runtime_compile_threads_warn(
+                            u8"Requested runtime compile thread count resolved to ",
+                            ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_YELLOW),
+                            reduced,
+                            ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_WHITE),
+                            u8", but this platform does not provide fast_io::native_thread. Falling back to 0 extra compile threads.");
+
+                        if(::uwvm2::uwvm::io::runtime_compile_threads_warning_fatal) [[unlikely]] { runtime_compile_threads_warn_to_fatal(); }
+                    }
+# endif
                 }
             }
         }
@@ -2094,8 +2115,22 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
     }
 
 #include "threaded_debug_cli.h"
+
+#if defined(UWVM_ROS_ZERO_HOST_DEFAULTS)
+    inline void run_process_exit_finalizer() noexcept
+    {
+        ::uwvm2::uwvm::global::record_total_wasm_time_end_if_unset();
+        ::uwvm2::runtime::lib::runtime_stop_before_proc_exit_host_api();
+        ::uwvm2::uwvm::global::report_process_time_once();
+    }
+#endif
+
     inline constexpr int run() noexcept
     {
+#if defined(UWVM_ROS_ZERO_HOST_DEFAULTS)
+        ::uwvm2::utils::thread::process_exit::register_finalizer(
+            ::uwvm2::uwvm::run::run_process_exit_finalizer);
+#endif
         // Check the requested debugger backend before permissions can change debug mode to run.
         // An inherited debugger endpoint requests live control even in ordinary run mode.
         if(!prepare_debug_jit_mode() || !prepare_debug_control_fd_mode() || !prepare_debug_control_handle_mode())
@@ -2354,6 +2389,25 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
         }
 #endif
 #if (defined(UWVM_RUNTIME_LLVM_JIT) || defined(UWVM_RUNTIME_UWVM_INTERPRETER)) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD) && defined(UWVM_CPP_EXCEPTIONS)
+        {
+            bool const executing_mode{
+                (::uwvm2::uwvm::wasm::storage::execute_wasm_mode == ::uwvm2::uwvm::wasm::base::mode::run ||
+                 ::uwvm2::uwvm::wasm::storage::execute_wasm_mode == ::uwvm2::uwvm::wasm::base::mode::debug_jit)
+# if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2)
+                && !::uwvm2::uwvm::imported::ros::diagnostic_only()
+# endif
+            };
+            if(executing_mode)
+            {
+                if(char const* attest_err{::uwvm2::utils::security::deployer_attestation::check_required_before_load()})
+                {
+                    ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                        u8"uwvm: [DEPLOYER_ATTEST_001] DENIED: ",
+                        ::fast_io::mnp::code_cvt(::fast_io::mnp::os_c_str(attest_err)));
+                    return static_cast<int>(retval::parameter_error);
+                }
+            }
+        }
         if(!owned_full_prepared)
         {
         namespace runtime_mode = ::uwvm2::uwvm::runtime::runtime_mode;
@@ -2399,6 +2453,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2)
                 || ::uwvm2::imported::ros::buffer_audit::journal.enabled()
 #endif
+                || ::uwvm2::utils::security::deployer_attestation::is_attested()
             };
             auto const prepared{prepare_owned_full_cli_generation(retain_debug_image, false, nullptr, reserve_restore_peer)};
             if(prepared != static_cast<int>(::uwvm2::uwvm::run::retval::ok)) { return prepared; }
@@ -2531,6 +2586,30 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
         // Initialize runtime storage, link metadata, and backend-visible module data after import resolution succeeds.
         if(!owned_full_prepared && !::uwvm2::uwvm::runtime::initializer::initialize_runtime(true))
         { return static_cast<int>(retval::check_module_error); }
+
+        if(char const* attest_err{::uwvm2::utils::security::deployer_attestation::verify_loaded_main_module(
+               reinterpret_cast<::std::byte const*>(::uwvm2::uwvm::wasm::storage::active_execute_wasm().source_cbegin()),
+               ::uwvm2::uwvm::wasm::storage::active_execute_wasm().source_size())})
+        {
+            ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                u8"uwvm: [DEPLOYER_ATTEST_002] DENIED: ",
+                ::fast_io::mnp::code_cvt(::fast_io::mnp::os_c_str(attest_err)));
+            return static_cast<int>(retval::load_main_module_error);
+        }
+        if(::uwvm2::utils::security::deployer_attestation::requires_signed_modules())
+        {
+            bool all_signed{::uwvm2::uwvm::wasm::storage::active_execute_wasm().has_verified_execution_authorization()};
+            for(auto const& lib : ::uwvm2::uwvm::wasm::storage::active_preloaded_wasm())
+            {
+                if(!lib.has_verified_execution_authorization()) { all_signed = false; break; }
+            }
+            if(!all_signed)
+            {
+                ::fast_io::io::perrln(::uwvm2::uwvm::io::u8log_output,
+                    u8"uwvm: [DEPLOYER_ATTEST_002] DENIED: signed deployer attestation requires WSEA authorization on all loaded modules");
+                return static_cast<int>(retval::load_main_module_error);
+            }
+        }
 
         // Resolve global execution knobs after runtime storage exists.  Entry resolution needs runtime function type
         // storage, and compile-thread resolution publishes the value consumed by full-translation runtime code.
@@ -3035,7 +3114,13 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::run
                             {
                                 using termination=::uwvm2::runtime::wasm_threads::termination_kind;
                                 if(terminal_kind==static_cast<unsigned>(termination::proc_exit))
-                                { ::std::_Exit(static_cast<int>(terminal_code&255u)); }
+                                {
+#if defined(UWVM_RUNTIME_LLVM_JIT)
+                                    runtime::runtime_stop_before_proc_exit_host_api();
+#endif
+                                    ::uwvm2::uwvm::global::report_process_time_once();
+                                    ::std::_Exit(static_cast<int>(terminal_code&255u));
+                                }
                                 if(::uwvm2::runtime::diagnostic::crash::first_fault.load(::std::memory_order_acquire) &&
                                    ::uwvm2::runtime::diagnostic::crash::report_complete.load(::std::memory_order_acquire))
                                 {

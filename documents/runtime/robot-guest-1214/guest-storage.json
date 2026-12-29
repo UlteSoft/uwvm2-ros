@@ -1,0 +1,272 @@
+[
+  {
+    "path": "host/x86_64/uwvm2-ros",
+    "size": 137499496,
+    "sha256": "0d09f35847212cddf9ed2cee95db5306f6533b88550f11298f7bd36152d622e4"
+  },
+  {
+    "path": "host/x86_64/state-driver",
+    "size": 11169584,
+    "sha256": "e076e9af29607e02abf5dfdd45a3907b6eb05148f0c3701ccb8feb0c292c874f"
+  },
+  {
+    "path": "policy-deploy/x86_64/wros-deployer",
+    "size": 28908696,
+    "sha256": "836ce95b9465bc12340eadf634c254b4655c17cd8b69d572c6a6d977c5f132b7"
+  },
+  {
+    "path": "current1/x86_64/final-fleet-0/signed.ext4",
+    "size": 683671552,
+    "sha256": "543317ff9e2bb185fda6c2a0d7e18c1b330da6e93d1b257eb442089f7e39ae1d"
+  },
+  {
+    "path": "current2/x86_64/final-fleet-0/signed.ext4",
+    "size": 679477248,
+    "sha256": "982152cd4fb97038889d1d6c349df45f755b7e841e8ae4311c1f6cb977879c9e"
+  },
+  {
+    "path": "current3/x86_64/final-fleet-0/signed.ext4",
+    "size": 666894336,
+    "sha256": "3d487db8de0ea00fbe776f7ed42b1b3b4155336db3912e0130ac14145f72b959"
+  },
+  {
+    "path": "current75/x86_64/final-fleet-0/signed.ext4",
+    "size": 545259520,
+    "sha256": "ec3b649dcde4a65553858d5bd3dde1ee5b4dc85c932f42c1ba3572d04f35e6be"
+  },
+  {
+    "path": "current75/x86_64/final-fleet-1/signed.ext4",
+    "size": 545259520,
+    "sha256": "9ff17a8444e00149899fdeaa3bb1232505373211eb14d0cb4c9df4cd9e4c25d3"
+  },
+  {
+    "path": "current75/x86_64/final-fleet-2/signed.ext4",
+    "size": 545259520,
+    "sha256": "da3d419edd11bd368d7968c509b39ddd5e0b3dbd949b573cfd12a5d7731e3656"
+  },
+  {
+    "path": "host/i686/uwvm2-ros",
+    "size": 148543528,
+    "sha256": "5e43c8695a7ca3d93b7cbdc969ed4b0a21c7ca117d83840d27aa166145b8101e"
+  },
+  {
+    "path": "host/i686/state-driver",
+    "size": 10040588,
+    "sha256": "0c40d2c44fa7331af56c30a01acb71e27235fb1467f8b4169a0a772797cb0183"
+  },
+  {
+    "path": "policy-deploy/i686/wros-deployer",
+    "size": 28339492,
+    "sha256": "71d53f1382c9cdda59bcf471e3f4e9813cafe5cce1f7ad77dc28f4460562c31b"
+  },
+  {
+    "path": "current1/i686/final-fleet-0/signed.ext4",
+    "size": 671088640,
+    "sha256": "a4f8f4772e6fb1057a4d0e2399aa9c8d90e27c598f043b61b892027ddc303322"
+  },
+  {
+    "path": "current2/i686/final-fleet-0/signed.ext4",
+    "size": 666894336,
+    "sha256": "3b86431cad268fa34ee5d16074f7cb727a40fce56503136aa422b1cb6a3b7281"
+  },
+  {
+    "path": "current3/i686/final-fleet-0/signed.ext4",
+    "size": 658505728,
+    "sha256": "e2bbbdfb75d75943c4cfcd8143338f3e73edbfb71ec92137f2ef9ccbc6987ac2"
+  },
+  {
+    "path": "current75/i686/final-fleet-0/signed.ext4",
+    "size": 541065216,
+    "sha256": "c3787333d4698e5993f689f6309db3c8ae2c979869d97f3ba4b6c39f7dbc5729"
+  },
+  {
+    "path": "current75/i686/final-fleet-1/signed.ext4",
+    "size": 541065216,
+    "sha256": "fc4c5dd24a0aa1c9ee687712eef8eac30d25063402dfdc7cef87dba200063eeb"
+  },
+  {
+    "path": "current75/i686/final-fleet-2/signed.ext4",
+    "size": 541065216,
+    "sha256": "5712bec7384c459202b8e9b94d4c5be325fd66589385b026471fac023fc5446d"
+  },
+  {
+    "path": "host/aarch64/uwvm2-ros",
+    "size": 139550224,
+    "sha256": "952f7b9dc9db9dfc1f84d23e1365ee7448f8807029adf57686afed2ccd7bccf3"
+  },
+  {
+    "path": "host/aarch64/state-driver",
+    "size": 10843344,
+    "sha256": "575de14dd05d8c63035666d43834446212f94c6a49397b6291a906040b71d621"
+  },
+  {
+    "path": "policy-deploy/aarch64/wros-deployer",
+    "size": 32788544,
+    "sha256": "67731e0f9a0bf89f75586ec9e4e4ee4b20084da40a3436cec1d2f2616f73e26b"
+  },
+  {
+    "path": "current1/aarch64/final-fleet-0/signed.ext4",
+    "size": 662700032,
+    "sha256": "e773f24d987816d1fb0500f74b95c5a741de2feb4f46776d74b3d373eabcde44"
+  },
+  {
+    "path": "current2/aarch64/final-fleet-0/signed.ext4",
+    "size": 658505728,
+    "sha256": "ccb40e179cd72d02057031b22d413d32f743f6b24bc7c5b9748a408e6324cc90"
+  },
+  {
+    "path": "current3/aarch64/final-fleet-0/signed.ext4",
+    "size": 645922816,
+    "sha256": "d00004dddea30bc69ddffec348d313fefa306464413670eaf1283a47910526fc"
+  },
+  {
+    "path": "current75/aarch64/final-fleet-0/signed.ext4",
+    "size": 524288000,
+    "sha256": "b3fc45d31afbb2b5a45ad24d18aab2463d0d8a8fd741c70e102bf6c5e1ad8ee4"
+  },
+  {
+    "path": "current75/aarch64/final-fleet-1/signed.ext4",
+    "size": 524288000,
+    "sha256": "44b5c1b40abd04202156cdbdb22e3dad193180c2ab0f362b8f7a70b493bfe0cc"
+  },
+  {
+    "path": "current75/aarch64/final-fleet-2/signed.ext4",
+    "size": 524288000,
+    "sha256": "fcd40ae663f43d911de429a0480f23343cbdce607a14c9201223becc6e4a1899"
+  },
+  {
+    "path": "pair2/aarch64/final-fleet-0/signed.ext4",
+    "size": 599785472,
+    "sha256": "579c0e6f6dd1abf25bb08ac074b941fd7d70732d7f52618afe22bc57c67e06ac"
+  },
+  {
+    "path": "pair2/aarch64/final-fleet-1/signed.ext4",
+    "size": 599785472,
+    "sha256": "043511cdd86cdf3a5c171c819a30644612a38c633a88249b32fdf52993eca006"
+  },
+  {
+    "path": "pair2/aarch64/final-fleet-2/signed.ext4",
+    "size": 599785472,
+    "sha256": "16986ff5a21df43ebef0df21141f4a7f19574c7f96fce07727e3e38c3404c686"
+  },
+  {
+    "path": "host/armhf/uwvm2-ros",
+    "size": 116118664,
+    "sha256": "c848211a16806e8a7f2563d37b9e4206b9014b57e6b2643c99d61a58f6f92272"
+  },
+  {
+    "path": "host/armhf/state-driver",
+    "size": 8637568,
+    "sha256": "d45a7039031c942fee4d731e6415743cca5f99ee5f5f98d08593eb0d17c34ce2"
+  },
+  {
+    "path": "policy-deploy/armhf/wros-deployer",
+    "size": 27682348,
+    "sha256": "8b829a1643797af2266a3325266b81c0e45cfc6e09ef0a8d8fb8b86b9c948bec"
+  },
+  {
+    "path": "current1/armhf/final-fleet-0/signed.ext4",
+    "size": 562036736,
+    "sha256": "bdac071647d5bf468df1466bd32d8a1f81dcd18d6ff99cc533508b38ca5dbc18"
+  },
+  {
+    "path": "current2/armhf/final-fleet-0/signed.ext4",
+    "size": 553648128,
+    "sha256": "d76ec7676fb2fa4df9fd01133375c21437ffef661d3ed2ed33159337a86cb6f7"
+  },
+  {
+    "path": "current3/armhf/final-fleet-0/signed.ext4",
+    "size": 545259520,
+    "sha256": "95718a8b1e075eb83dfd711dfc14550e70169950ce53dd06caf3e388a996dfdb"
+  },
+  {
+    "path": "current75/armhf/final-fleet-0/signed.ext4",
+    "size": 440401920,
+    "sha256": "e95ff8c537fd480fc6e4d647b9dbbd431e37173e6ce75c2e8beca34fa00fae5c"
+  },
+  {
+    "path": "current75/armhf/final-fleet-1/signed.ext4",
+    "size": 440401920,
+    "sha256": "2c6aaaed9a263e95e56abf36893cbc79e164da14c14be5de3fa2fe553ac11d5e"
+  },
+  {
+    "path": "current75/armhf/final-fleet-2/signed.ext4",
+    "size": 440401920,
+    "sha256": "407487e187f1ab62515870477694789b1f5629d7c7e7af82d5c5601c63f94c7d"
+  },
+  {
+    "path": "pair2/armhf/final-fleet-0/signed.ext4",
+    "size": 499122176,
+    "sha256": "df34cd4195237df3618bfe3ff3bc801dcd9c16ad69f526605b8ab139408326db"
+  },
+  {
+    "path": "pair2/armhf/final-fleet-1/signed.ext4",
+    "size": 499122176,
+    "sha256": "33d39f54aad827e290b3f43a95ab467dec5892768c693262d2f1c8080f670ce3"
+  },
+  {
+    "path": "pair2/armhf/final-fleet-2/signed.ext4",
+    "size": 499122176,
+    "sha256": "10145660992857789690bfa0fdbd21137bb7cf2281436703fe4edc025a11b728"
+  },
+  {
+    "path": "host/arm/uwvm2-ros",
+    "size": 116371948,
+    "sha256": "a72555a3fa9a37e18fec9d0e89d1dbe09e19e79f6800feb90e02a6792ff464c1"
+  },
+  {
+    "path": "host/arm/state-driver",
+    "size": 8643120,
+    "sha256": "2caec4b6fe8904c89a0c66644d88257f2faf0e1040510548606d47ec0a60f617"
+  },
+  {
+    "path": "policy-deploy/arm/wros-deployer",
+    "size": 27744692,
+    "sha256": "2b06682cbb3c5da3d9217eccd861a8d5227a78fbe39a598022be1b61ae897493"
+  },
+  {
+    "path": "current1/arm/final-fleet-0/signed.ext4",
+    "size": 562036736,
+    "sha256": "2658187121fe1cff4f50bf2ca5d1c96a975dd4194a038f10a3959f37bc0241d3"
+  },
+  {
+    "path": "current2/arm/final-fleet-0/signed.ext4",
+    "size": 557842432,
+    "sha256": "f93e5b24140f2527d58b652c78d8a0365240aa1b324a26ee44027742a17a69a0"
+  },
+  {
+    "path": "current3/arm/final-fleet-0/signed.ext4",
+    "size": 545259520,
+    "sha256": "619b8095e0243b324286e3e9175d7291894dcc01f96299cb4fc88058d1981684"
+  },
+  {
+    "path": "current75/arm/final-fleet-0/signed.ext4",
+    "size": 440401920,
+    "sha256": "dd2e172926561a73113649ace49a8e5a41b50d57dee0f13d5c665765c06e15e3"
+  },
+  {
+    "path": "current75/arm/final-fleet-1/signed.ext4",
+    "size": 440401920,
+    "sha256": "c071b1e7060dba7bd2abed23739e470025c69098088621ae629fb2632d38a7ce"
+  },
+  {
+    "path": "current75/arm/final-fleet-2/signed.ext4",
+    "size": 440401920,
+    "sha256": "978da7768582179387440fc2e31c5d55874c3feeadc1f8cdad5b9ae834fa4967"
+  },
+  {
+    "path": "pair2/arm/final-fleet-0/signed.ext4",
+    "size": 499122176,
+    "sha256": "e18f040598be93e444fc590b164356249fff9ea0053a2cf239bd6212d9a613ed"
+  },
+  {
+    "path": "pair2/arm/final-fleet-1/signed.ext4",
+    "size": 499122176,
+    "sha256": "d444631a094fab6b37831318ce22d00e0de47ed9252100d4fc89563d54bfaa4c"
+  },
+  {
+    "path": "pair2/arm/final-fleet-2/signed.ext4",
+    "size": 499122176,
+    "sha256": "95afe507d3c337ba50d13c1ed477a81654004ba9da69a2fc48e1e1e2a10e8628"
+  }
+]

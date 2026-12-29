@@ -567,9 +567,8 @@
                     {
                         if(::uwvm2::extension::memtag::is_tagged_memory(st::runtime_memory_type(*parent,i)))
                         {
-                            auto const policy{parent->memory_policy};
-                            number(policy.maintain_tags() ? static_cast<unsigned>(policy.check_tags()) : 2u);
-                            break;
+                            number(static_cast<unsigned>(parent->memory_requested_mode(i)));
+                            number(parent->memory_checks_tags(i));
                         }
                     }
                     number(parent->local_defined_global_vec_storage.size());
@@ -851,8 +850,17 @@
                     }
                 }
                 if(actual.cancellation().stop_requested()) { return {completion::cancelled, {}, 0}; }
+#if defined(UWVM) && !defined(UWVM_MODULE)
+                ::uwvm2::uwvm::global::record_total_wasm_time_start();
+#endif
                 auto const launched{actual.launch(::std::move(work), argument_)};
-                if(launched.tid < 0) { return fail(completion::native_failure, launched.native_error != 0 ? launched.native_error : EINVAL); }
+                if(launched.tid < 0)
+                {
+#if defined(UWVM) && !defined(UWVM_MODULE)
+                    ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+#endif
+                    return fail(completion::native_failure, launched.native_error != 0 ? launched.native_error : EINVAL);
+                }
                 return {completion::launched, launched, 0};
             }
         };
@@ -1236,7 +1244,7 @@
                     auto main_authority=i1t::runtime_policy().reserve({name.data(),name.size()},false);
                     if(!main_authority.held)
                     {
-                        ::fast_io::perrln("uwvm: [error] wasithread I1T main plus child thread capacity rejects the initial main.");
+                        ::fast_io::perrln("uwvm: [error] wasithread main plus child thread capacity rejects the initial main.");
                         throw ::std::bad_alloc{};
                     }
                     thread_authority=::std::move(main_authority.held);
@@ -1279,7 +1287,7 @@
                     admitted->initial_worker_only_=state->selected==backend::llvm &&
                         admitted->debug_observation()==::uwvm2::runtime::wasm_threads::threaded_debug_observation::none &&
                         !admitted->instruction_control() && !control_owner().journal && !control_owner().signal_policy.read_fd &&
-                        !mt::asynchronous_requested() && !mt::logging_requested() && !mt::hardware_checked_access_requested() &&
+                        !mt::deferred_asynchronous_requested() && !mt::logging_requested() && !mt::hardware_checked_access_requested() &&
                         owner->has_serial_threaded_memories(id,validation);
 #endif
                     admitted->canonical_owner_ = admitted; state->admitted = ::std::move(admitted);

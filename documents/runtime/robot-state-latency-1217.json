@@ -1,0 +1,4022 @@
+{
+  "schema": "robot-state-latency-1",
+  "source": "local isolated Linux replay",
+  "hosts": {
+    "x86_64": {
+      "primary": {
+        "cli_s": {
+          "n": 24,
+          "median": 0.602108,
+          "maximum": 2.446026,
+          "total": 20.457021
+        },
+        "preview_s": {
+          "n": 24,
+          "median": 0.14385,
+          "maximum": 0.878948,
+          "total": 6.70628
+        },
+        "receipt_s": {
+          "n": 24,
+          "median": 0.5765,
+          "maximum": 2.115,
+          "total": 18.341
+        },
+        "read_s": {
+          "n": 24,
+          "median": 0.003727,
+          "maximum": 0.095306,
+          "total": 0.752814
+        },
+        "user_and_sys_s": {
+          "n": 24,
+          "median": 0.434665,
+          "maximum": 1.09826,
+          "total": 11.933704
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 24,
+            "median": 0.008061,
+            "maximum": 0.545468,
+            "total": 2.388327
+          },
+          "preflight": {
+            "n": 24,
+            "median": 0.057945,
+            "maximum": 0.072518,
+            "total": 1.406223
+          },
+          "approval": {
+            "n": 24,
+            "median": 0.02639,
+            "maximum": 0.031234,
+            "total": 0.640007
+          },
+          "verification": {
+            "n": 24,
+            "median": 0.124021,
+            "maximum": 0.154257,
+            "total": 2.99304
+          },
+          "permissions": {
+            "n": 24,
+            "median": 0.000194,
+            "maximum": 0.000307,
+            "total": 0.005066
+          },
+          "activation": {
+            "n": 24,
+            "median": 0.029839,
+            "maximum": 0.478442,
+            "total": 2.099446
+          },
+          "supervision": {
+            "n": 24,
+            "median": 0.215373,
+            "maximum": 1.044327,
+            "total": 8.806234
+          }
+        },
+        "publish_all_s": {
+          "n": 24,
+          "median": 0.024036,
+          "maximum": 1.20341,
+          "total": 5.951684
+        },
+        "peak": {
+          "host": "x86_64",
+          "fixture": "stretch-wasm32",
+          "mode": "aot",
+          "begin_ns": 1636041920,
+          "wall_ns": 2446026047,
+          "user_us": 287020,
+          "sys_us": 83702,
+          "phase_us": {
+            "arguments": 473249,
+            "preflight": 49517,
+            "approval": 23382,
+            "verification": 102674,
+            "permissions": 188,
+            "activation": 478442,
+            "supervision": 986864
+          },
+          "commit_us": {
+            "arguments": 473131,
+            "supervision": 410416,
+            "complete": 319863
+          },
+          "unassigned_ns": 11847047,
+          "before_read_ns": 2111441195,
+          "read_ns": 3855904,
+          "after_read_ns": 330728948
+        }
+      },
+      "boundary": {
+        "122": 96,
+        "121": 156,
+        "0": 12
+      },
+      "wait": {
+        "receiver_cpu_ns": {
+          "before": 9958489.0,
+          "after": 3230084.5,
+          "pct": -67.56
+        },
+        "median_rtt_ns": {
+          "before": 54589.5,
+          "after": 6853.0,
+          "pct": -87.45
+        },
+        "p95_rtt_ns": {
+          "before": 74238.5,
+          "after": 21038.0,
+          "pct": -71.66
+        },
+        "max_rtt_ns": {
+          "before": 196523.5,
+          "after": 161574.5,
+          "pct": -17.78
+        },
+        "retries": {
+          "before": 3003.5,
+          "after": 512.0,
+          "pct": -82.95
+        }
+      },
+      "loaded": {
+        "cli_s": {
+          "n": 6,
+          "median": 1.454133,
+          "maximum": 2.835119,
+          "total": 9.760713
+        },
+        "preview_s": {
+          "n": 6,
+          "median": 0.453688,
+          "maximum": 1.386563,
+          "total": 3.601344
+        },
+        "receipt_s": {
+          "n": 6,
+          "median": 1.4275,
+          "maximum": 2.564,
+          "total": 9.134
+        },
+        "read_s": {
+          "n": 6,
+          "median": 0.022215,
+          "maximum": 0.041551,
+          "total": 0.140692
+        },
+        "user_and_sys_s": {
+          "n": 6,
+          "median": 0.959496,
+          "maximum": 1.82374,
+          "total": 6.580015
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 6,
+            "median": 0.086538,
+            "maximum": 0.443528,
+            "total": 0.891261
+          },
+          "preflight": {
+            "n": 6,
+            "median": 0.183845,
+            "maximum": 0.229607,
+            "total": 1.140394
+          },
+          "approval": {
+            "n": 6,
+            "median": 0.06815,
+            "maximum": 0.079719,
+            "total": 0.424462
+          },
+          "verification": {
+            "n": 6,
+            "median": 0.315772,
+            "maximum": 0.460974,
+            "total": 2.139153
+          },
+          "permissions": {
+            "n": 6,
+            "median": 0.000235,
+            "maximum": 0.000358,
+            "total": 0.001604
+          },
+          "activation": {
+            "n": 6,
+            "median": 0.031928,
+            "maximum": 1.136595,
+            "total": 1.352996
+          },
+          "supervision": {
+            "n": 6,
+            "median": 0.470942,
+            "maximum": 1.081596,
+            "total": 3.183324
+          }
+        },
+        "publish_all_s": {
+          "n": 6,
+          "median": 0.249872,
+          "maximum": 0.672738,
+          "total": 1.868077
+        },
+        "peak": {
+          "host": "x86_64",
+          "fixture": "optimus-wasm32",
+          "mode": "int",
+          "begin_ns": 1938360000,
+          "wall_ns": 2835118770,
+          "user_us": 638298,
+          "sys_us": 179580,
+          "phase_us": {
+            "arguments": 255561,
+            "preflight": 181090,
+            "approval": 74335,
+            "verification": 323800,
+            "permissions": 217,
+            "activation": 1136595,
+            "supervision": 591973
+          },
+          "commit_us": {
+            "arguments": 255359,
+            "supervision": 172310,
+            "complete": 245069
+          },
+          "unassigned_ns": 26478770,
+          "before_read_ns": 2537561618,
+          "read_ns": 33547078,
+          "after_read_ns": 264010074
+        }
+      },
+      "comparison": {
+        "round1": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 1.333359,
+            "after": 0.708714,
+            "pct": -46.85
+          },
+          "median_preview_s": {
+            "before": 0.385243,
+            "after": 0.14457,
+            "pct": -62.47
+          },
+          "median_cpu_s": {
+            "before": 0.426513,
+            "after": 0.509466,
+            "pct": 19.45
+          },
+          "median_read_s": {
+            "before": 0.004583,
+            "after": 0.025668,
+            "pct": 460.07
+          },
+          "median_publish_s": {
+            "before": 0.664014,
+            "after": 0.042063,
+            "pct": -93.67
+          },
+          "cli_faster": 4
+        },
+        "round2": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 1.341506,
+            "after": 0.845901,
+            "pct": -36.94
+          },
+          "median_preview_s": {
+            "before": 0.541357,
+            "after": 0.109321,
+            "pct": -79.81
+          },
+          "median_cpu_s": {
+            "before": 0.532024,
+            "after": 0.342311,
+            "pct": -35.66
+          },
+          "median_read_s": {
+            "before": 0.004578,
+            "after": 0.00201,
+            "pct": -56.09
+          },
+          "median_publish_s": {
+            "before": 0.603276,
+            "after": 0.282028,
+            "pct": -53.25
+          },
+          "cli_faster": 5
+        },
+        "pooled": {
+          "n": 12,
+          "median_cli_s": {
+            "before": 1.333359,
+            "after": 0.708714,
+            "pct": -46.85
+          },
+          "median_preview_s": {
+            "before": 0.385243,
+            "after": 0.14385,
+            "pct": -62.66
+          },
+          "median_cpu_s": {
+            "before": 0.505413,
+            "after": 0.403224,
+            "pct": -20.22
+          },
+          "median_read_s": {
+            "before": 0.004583,
+            "after": 0.003307,
+            "pct": -27.84
+          },
+          "median_publish_s": {
+            "before": 0.634301,
+            "after": 0.045124,
+            "pct": -92.89
+          },
+          "cli_faster": 9
+        }
+      },
+      "boot_cpu_s": {
+        "stock": {
+          "wall": 29.203607912,
+          "cpu": 7.293427
+        },
+        "candidate": {
+          "wall": 17.963537217,
+          "cpu": 5.876986
+        },
+        "stock2": {
+          "wall": 36.631567283,
+          "cpu": 7.930009
+        },
+        "candidate2": {
+          "wall": 19.035566814,
+          "cpu": 4.835835
+        }
+      },
+      "binaries": {
+        "uwvm2-ros": {
+          "artifact": {
+            "bytes": 100139984,
+            "sha256": "08f0e6ab200bfe2ed4ed848a4036ea216e41b4110405c448b719a60480cf8812"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "eb708f2b029b3378b25754c7c7a89ee3ba8efc6465d04fce01445ded0c57fe89",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 136002456,
+            "sha256": "a1d98e11687bde3ad60dd6682ebd99c60c7f1633dac38754132e5c316ed2229f"
+          }
+        },
+        "state-driver": {
+          "artifact": {
+            "bytes": 9868376,
+            "sha256": "0bd01e7399f00002b5990457eac183ca6c56fb5bbfbd18e19195855487a7294b"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "d594c3826cf3c7f4c548400cfea3245e7ee3ddfbf3b9cdad90d257c6f546dbcd",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 10878992,
+            "sha256": "1c72d4815f8b2db8951c81e7f86e8becfdeaa6ddf3fa7261f2319fc3c8ae2aff"
+          }
+        },
+        "wros-deployer": {
+          "artifact": {
+            "bytes": 27447552,
+            "sha256": "a769d275e6b429d97331ed3f8a9df9b879e177738f61d235c5ff22e22e1ba5de"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "cee662e4ecd85875cde46f3b003dab350cd06b617704f9a9c537bb1a491a17d1",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 35628680,
+            "sha256": "e6ea2610a7c04bd197e79c1cea097633daf4b797dd038cfcb111c94c4a3e2ad2"
+          }
+        }
+      },
+      "direct_io": {
+        "pair": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 1.193242,
+            "after": 0.328963,
+            "pct": -72.43
+          },
+          "median_preview_s": {
+            "before": 0.447997,
+            "after": 0.099394,
+            "pct": -77.81
+          },
+          "median_cpu_s": {
+            "before": 0.378906,
+            "after": 0.296617,
+            "pct": -21.72
+          },
+          "median_read_s": {
+            "before": 0.001921,
+            "after": 0.001778,
+            "pct": -7.44
+          },
+          "median_publish_s": {
+            "before": 0.425159,
+            "after": 0.017951,
+            "pct": -95.78
+          },
+          "cli_faster": 6
+        },
+        "buffered": {
+          "cli_s": {
+            "n": 6,
+            "median": 1.193242,
+            "maximum": 2.121101,
+            "total": 7.270101
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 0.447997,
+            "maximum": 1.128815,
+            "total": 3.194722
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 0.993,
+            "maximum": 1.721,
+            "total": 6.135
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.001921,
+            "maximum": 0.002517,
+            "total": 0.011879
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 0.378906,
+            "maximum": 0.624039,
+            "total": 2.449341
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.051995,
+              "maximum": 0.330646,
+              "total": 0.630914
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.055731,
+              "maximum": 0.056832,
+              "total": 0.331078
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.026404,
+              "maximum": 0.027121,
+              "total": 0.155134
+            },
+            "verification": {
+              "n": 6,
+              "median": 0.131771,
+              "maximum": 0.178196,
+              "total": 0.820935
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.000193,
+              "maximum": 0.000205,
+              "total": 0.001126
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.104532,
+              "maximum": 0.54293,
+              "total": 1.006222
+            },
+            "supervision": {
+              "n": 6,
+              "median": 0.4704,
+              "maximum": 1.09866,
+              "total": 3.188934
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.425159,
+            "maximum": 1.003295,
+            "total": 2.820979
+          },
+          "peak": {
+            "host": "x86_64",
+            "fixture": "stretch-wasm32",
+            "mode": "int",
+            "begin_ns": 1800209036,
+            "wall_ns": 2121100663,
+            "user_us": 255858,
+            "sys_us": 117549,
+            "phase_us": {
+              "arguments": 175121,
+              "preflight": 56832,
+              "approval": 25412,
+              "verification": 178196,
+              "permissions": 173,
+              "activation": 542930,
+              "supervision": 742216
+            },
+            "commit_us": {
+              "arguments": 174964,
+              "supervision": 322340,
+              "complete": 381830
+            },
+            "unassigned_ns": 18390663,
+            "before_read_ns": 1730057796,
+            "read_ns": 2352936,
+            "after_read_ns": 388689931
+          }
+        },
+        "direct": {
+          "cli_s": {
+            "n": 6,
+            "median": 0.328963,
+            "maximum": 0.525308,
+            "total": 2.136474
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 0.099394,
+            "maximum": 0.338428,
+            "total": 0.825555
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 0.3125,
+            "maximum": 0.511,
+            "total": 2.04
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.001778,
+            "maximum": 0.002005,
+            "total": 0.010583
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 0.296617,
+            "maximum": 0.53469,
+            "total": 1.98831
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.005954,
+              "maximum": 0.010498,
+              "total": 0.039823
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.049462,
+              "maximum": 0.049992,
+              "total": 0.297287
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.022622,
+              "maximum": 0.023709,
+              "total": 0.136108
+            },
+            "verification": {
+              "n": 6,
+              "median": 0.108094,
+              "maximum": 0.12638,
+              "total": 0.664391
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.000173,
+              "maximum": 0.000185,
+              "total": 0.001031
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.020851,
+              "maximum": 0.032725,
+              "total": 0.138286
+            },
+            "supervision": {
+              "n": 6,
+              "median": 0.089463,
+              "maximum": 0.307292,
+              "total": 0.763699
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.017951,
+            "maximum": 0.02667,
+            "total": 0.115977
+          },
+          "peak": {
+            "host": "x86_64",
+            "fixture": "stretch-wasm64_adm16",
+            "mode": "aot",
+            "begin_ns": 2990213901,
+            "wall_ns": 525307513,
+            "user_us": 453721,
+            "sys_us": 80969,
+            "phase_us": {
+              "arguments": 5801,
+              "preflight": 49992,
+              "approval": 22783,
+              "verification": 105002,
+              "permissions": 173,
+              "activation": 20289,
+              "supervision": 307292
+            },
+            "commit_us": {
+              "arguments": 5746,
+              "supervision": 5620,
+              "complete": 4701
+            },
+            "unassigned_ns": 9274513,
+            "before_read_ns": 509229188,
+            "read_ns": 1636018,
+            "after_read_ns": 14442307
+          }
+        }
+      },
+      "host_2_rounds": {
+        "cpu_s": {
+          "before": 15.223436,
+          "after": 10.712821,
+          "pct": -29.63
+        },
+        "wall_s": {
+          "before": 65.835175,
+          "after": 36.999104,
+          "pct": -43.8
+        }
+      }
+    },
+    "i686": {
+      "primary": {
+        "cli_s": {
+          "n": 24,
+          "median": 0.640637,
+          "maximum": 7.311999,
+          "total": 27.324422
+        },
+        "preview_s": {
+          "n": 24,
+          "median": 0.136851,
+          "maximum": 0.979545,
+          "total": 7.114049
+        },
+        "receipt_s": {
+          "n": 24,
+          "median": 0.6205,
+          "maximum": 4.269,
+          "total": 22.708
+        },
+        "read_s": {
+          "n": 24,
+          "median": 0.004119,
+          "maximum": 0.102417,
+          "total": 0.385096
+        },
+        "user_and_sys_s": {
+          "n": 24,
+          "median": 0.48937,
+          "maximum": 1.076447,
+          "total": 12.685052
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 24,
+            "median": 0.007533,
+            "maximum": 0.428181,
+            "total": 1.840909
+          },
+          "preflight": {
+            "n": 24,
+            "median": 0.068788,
+            "maximum": 0.083276,
+            "total": 1.716503
+          },
+          "approval": {
+            "n": 24,
+            "median": 0.02435,
+            "maximum": 0.02933,
+            "total": 0.592715
+          },
+          "verification": {
+            "n": 24,
+            "median": 0.127711,
+            "maximum": 0.158613,
+            "total": 3.176046
+          },
+          "permissions": {
+            "n": 24,
+            "median": 0.000175,
+            "maximum": 0.000611,
+            "total": 0.004557
+          },
+          "activation": {
+            "n": 24,
+            "median": 0.03335,
+            "maximum": 0.59494,
+            "total": 2.269956
+          },
+          "supervision": {
+            "n": 24,
+            "median": 0.321503,
+            "maximum": 3.830731,
+            "total": 13.109099
+          }
+        },
+        "publish_all_s": {
+          "n": 24,
+          "median": 0.022659,
+          "maximum": 3.330898,
+          "total": 8.535219
+        },
+        "peak": {
+          "host": "i686",
+          "fixture": "stretch-wasm64_adm16",
+          "mode": "aot",
+          "begin_ns": 12324032570,
+          "wall_ns": 7311999067,
+          "user_us": 846616,
+          "sys_us": 131105,
+          "phase_us": {
+            "arguments": 9608,
+            "preflight": 68888,
+            "approval": 23774,
+            "verification": 124461,
+            "permissions": 178,
+            "activation": 211512,
+            "supervision": 3830731
+          },
+          "commit_us": {
+            "arguments": 9480,
+            "supervision": 287136,
+            "complete": 3034282
+          },
+          "unassigned_ns": 8565067,
+          "before_read_ns": 4266272758,
+          "read_ns": 4545805,
+          "after_read_ns": 3041180504
+        }
+      },
+      "boundary": {
+        "122": 96,
+        "121": 156,
+        "0": 12
+      },
+      "wait": {
+        "receiver_cpu_ns": {
+          "before": 13074396.0,
+          "after": 4534971.0,
+          "pct": -65.31
+        },
+        "median_rtt_ns": {
+          "before": 56346.5,
+          "after": 7966.0,
+          "pct": -85.86
+        },
+        "p95_rtt_ns": {
+          "before": 74521.5,
+          "after": 25536.5,
+          "pct": -65.73
+        },
+        "max_rtt_ns": {
+          "before": 114033.0,
+          "after": 161137.5,
+          "pct": 41.31
+        },
+        "retries": {
+          "before": 2970.5,
+          "after": 512.0,
+          "pct": -82.76
+        }
+      },
+      "loaded": {
+        "cli_s": {
+          "n": 6,
+          "median": 1.681529,
+          "maximum": 2.747722,
+          "total": 10.327202
+        },
+        "preview_s": {
+          "n": 6,
+          "median": 0.440118,
+          "maximum": 1.058483,
+          "total": 3.271614
+        },
+        "receipt_s": {
+          "n": 6,
+          "median": 1.6485,
+          "maximum": 2.58,
+          "total": 9.868
+        },
+        "read_s": {
+          "n": 6,
+          "median": 0.019782,
+          "maximum": 0.036065,
+          "total": 0.129418
+        },
+        "user_and_sys_s": {
+          "n": 6,
+          "median": 1.105236,
+          "maximum": 2.264399,
+          "total": 7.392019
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 6,
+            "median": 0.065801,
+            "maximum": 0.313108,
+            "total": 0.646781
+          },
+          "preflight": {
+            "n": 6,
+            "median": 0.188399,
+            "maximum": 0.19082,
+            "total": 1.12501
+          },
+          "approval": {
+            "n": 6,
+            "median": 0.033898,
+            "maximum": 0.035553,
+            "total": 0.20435
+          },
+          "verification": {
+            "n": 6,
+            "median": 0.296152,
+            "maximum": 0.503778,
+            "total": 2.135692
+          },
+          "permissions": {
+            "n": 6,
+            "median": 0.00022,
+            "maximum": 0.000342,
+            "total": 0.001417
+          },
+          "activation": {
+            "n": 6,
+            "median": 0.034509,
+            "maximum": 1.063008,
+            "total": 1.300049
+          },
+          "supervision": {
+            "n": 6,
+            "median": 0.687396,
+            "maximum": 1.52269,
+            "total": 4.454357
+          }
+        },
+        "publish_all_s": {
+          "n": 6,
+          "median": 0.090502,
+          "maximum": 0.868108,
+          "total": 1.725282
+        },
+        "peak": {
+          "host": "i686",
+          "fixture": "optimus-wasm32",
+          "mode": "int",
+          "begin_ns": 1612910208,
+          "wall_ns": 2747722436,
+          "user_us": 575373,
+          "sys_us": 143315,
+          "phase_us": {
+            "arguments": 313108,
+            "preflight": 180000,
+            "approval": 32726,
+            "verification": 294415,
+            "permissions": 239,
+            "activation": 1063008,
+            "supervision": 696057
+          },
+          "commit_us": {
+            "arguments": 312961,
+            "supervision": 397239,
+            "complete": 157908
+          },
+          "unassigned_ns": 10261436,
+          "before_read_ns": 2548790471,
+          "read_ns": 28762330,
+          "after_read_ns": 170169635
+        }
+      },
+      "comparison": {
+        "round1": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 1.186854,
+            "after": 0.863934,
+            "pct": -27.21
+          },
+          "median_preview_s": {
+            "before": 0.615377,
+            "after": 0.156614,
+            "pct": -74.55
+          },
+          "median_cpu_s": {
+            "before": 0.632535,
+            "after": 0.531542,
+            "pct": -15.97
+          },
+          "median_read_s": {
+            "before": 0.009398,
+            "after": 0.011601,
+            "pct": 23.44
+          },
+          "median_publish_s": {
+            "before": 0.485829,
+            "after": 0.041944,
+            "pct": -91.37
+          },
+          "cli_faster": 6
+        },
+        "round2": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 2.262557,
+            "after": 1.033942,
+            "pct": -54.3
+          },
+          "median_preview_s": {
+            "before": 0.703827,
+            "after": 0.257262,
+            "pct": -63.45
+          },
+          "median_cpu_s": {
+            "before": 0.758698,
+            "after": 0.430322,
+            "pct": -43.28
+          },
+          "median_read_s": {
+            "before": 0.008089,
+            "after": 0.002369,
+            "pct": -70.71
+          },
+          "median_publish_s": {
+            "before": 0.721596,
+            "after": 0.368581,
+            "pct": -48.92
+          },
+          "cli_faster": 4
+        },
+        "pooled": {
+          "n": 12,
+          "median_cli_s": {
+            "before": 1.670441,
+            "after": 0.863934,
+            "pct": -48.28
+          },
+          "median_preview_s": {
+            "before": 0.660812,
+            "after": 0.156614,
+            "pct": -76.3
+          },
+          "median_cpu_s": {
+            "before": 0.720761,
+            "after": 0.433796,
+            "pct": -39.81
+          },
+          "median_read_s": {
+            "before": 0.009041,
+            "after": 0.005443,
+            "pct": -39.8
+          },
+          "median_publish_s": {
+            "before": 0.591934,
+            "after": 0.045856,
+            "pct": -92.25
+          },
+          "cli_faster": 10
+        }
+      },
+      "boot_cpu_s": {
+        "stock": {
+          "wall": 30.994890694,
+          "cpu": 10.298431
+        },
+        "candidate": {
+          "wall": 19.42832053,
+          "cpu": 6.830216
+        },
+        "stock2": {
+          "wall": 43.227312289,
+          "cpu": 12.218383
+        },
+        "candidate2": {
+          "wall": 20.054460957,
+          "cpu": 5.534908
+        }
+      },
+      "binaries": {
+        "uwvm2-ros": {
+          "artifact": {
+            "bytes": 113072524,
+            "sha256": "d003f270a3a7cab2a35045d4ff2fca233f42a14318a96b68cd2146221f746660"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "0e9bccf1fa107592819e2fee7df54dfeca64af0f3a6b451cad59c495f8e14d3f",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 143663932,
+            "sha256": "dadba70d6717818be8b2e206e550e1d281da25053f7a13319756376b6292dd36"
+          }
+        },
+        "state-driver": {
+          "artifact": {
+            "bytes": 9198924,
+            "sha256": "a5cc15333ade61d0cc017c9df0eca20ff4cd9576b15270af99cd923e0a2af41c"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "1714e4ea7a0d247c69e82e454c287eb660f20942f10f8f1fdef1cdacfa26c456",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 10039376,
+            "sha256": "540a4f3432388d74f639971bd02c0fcd8e4355aacf8467e7126c2b0b85077ce9"
+          }
+        },
+        "wros-deployer": {
+          "artifact": {
+            "bytes": 20914184,
+            "sha256": "b8f1d13f9a3a7f06fea6cab7e027c5a36ca94b3aa26323f18676a4dcecb971b4"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "2a9571d7bacd2eb2b28190e503c6dbe7ee3a406d4823cad660f7e220856f6012",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 28437708,
+            "sha256": "4910c7d67578bfcc7ad38765e64eb097e1e5114f10b30445842072918e24db34"
+          }
+        }
+      },
+      "direct_io": {
+        "pair": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 1.739381,
+            "after": 0.376563,
+            "pct": -78.35
+          },
+          "median_preview_s": {
+            "before": 0.905373,
+            "after": 0.103304,
+            "pct": -88.59
+          },
+          "median_cpu_s": {
+            "before": 0.574632,
+            "after": 0.351069,
+            "pct": -38.91
+          },
+          "median_read_s": {
+            "before": 0.002527,
+            "after": 0.002285,
+            "pct": -9.58
+          },
+          "median_publish_s": {
+            "before": 0.817539,
+            "after": 0.015771,
+            "pct": -98.07
+          },
+          "cli_faster": 6
+        },
+        "buffered": {
+          "cli_s": {
+            "n": 6,
+            "median": 1.739381,
+            "maximum": 3.034411,
+            "total": 11.027821
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 0.905373,
+            "maximum": 1.187513,
+            "total": 4.444335
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 1.471,
+            "maximum": 2.711,
+            "total": 9.382
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.002527,
+            "maximum": 0.109058,
+            "total": 0.122384
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 0.574632,
+            "maximum": 0.714679,
+            "total": 3.145567
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.39352,
+              "maximum": 0.479654,
+              "total": 1.740267
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.068493,
+              "maximum": 0.070574,
+              "total": 0.408763
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.024391,
+              "maximum": 0.025344,
+              "total": 0.144409
+            },
+            "verification": {
+              "n": 6,
+              "median": 0.135117,
+              "maximum": 0.171648,
+              "total": 0.845719
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.00018,
+              "maximum": 0.000219,
+              "total": 0.001109
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.076031,
+              "maximum": 0.672137,
+              "total": 1.16039
+            },
+            "supervision": {
+              "n": 6,
+              "median": 0.656699,
+              "maximum": 1.905767,
+              "total": 5.079548
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.817539,
+            "maximum": 1.396758,
+            "total": 4.685184
+          },
+          "peak": {
+            "host": "i686",
+            "fixture": "stretch-wasm32",
+            "mode": "int",
+            "begin_ns": 1746049716,
+            "wall_ns": 3034411190,
+            "user_us": 248383,
+            "sys_us": 97522,
+            "phase_us": {
+              "arguments": 362670,
+              "preflight": 67235,
+              "approval": 23116,
+              "verification": 153162,
+              "permissions": 173,
+              "activation": 672137,
+              "supervision": 1364667
+            },
+            "commit_us": {
+              "arguments": 362561,
+              "supervision": 432640,
+              "complete": 382276
+            },
+            "unassigned_ns": 8975190,
+            "before_read_ns": 2642382970,
+            "read_ns": 4307543,
+            "after_read_ns": 387720677
+          }
+        },
+        "direct": {
+          "cli_s": {
+            "n": 6,
+            "median": 0.376563,
+            "maximum": 0.68805,
+            "total": 2.548128
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 0.103304,
+            "maximum": 0.345154,
+            "total": 0.857819
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 0.364,
+            "maximum": 0.676,
+            "total": 2.475
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.002285,
+            "maximum": 0.00364,
+            "total": 0.015184
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 0.351069,
+            "maximum": 0.679446,
+            "total": 2.425911
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.005344,
+              "maximum": 0.010209,
+              "total": 0.03594
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.060936,
+              "maximum": 0.062986,
+              "total": 0.366414
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.021269,
+              "maximum": 0.021992,
+              "total": 0.127981
+            },
+            "verification": {
+              "n": 6,
+              "median": 0.120109,
+              "maximum": 0.139078,
+              "total": 0.73213
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.000173,
+              "maximum": 0.000185,
+              "total": 0.00103
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.022975,
+              "maximum": 0.036187,
+              "total": 0.15063
+            },
+            "supervision": {
+              "n": 6,
+              "median": 0.1177,
+              "maximum": 0.450438,
+              "total": 1.061133
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.015771,
+            "maximum": 0.02062,
+            "total": 0.098515
+          },
+          "peak": {
+            "host": "i686",
+            "fixture": "stretch-wasm64_adm16",
+            "mode": "aot",
+            "begin_ns": 3300447898,
+            "wall_ns": 688049621,
+            "user_us": 618263,
+            "sys_us": 61183,
+            "phase_us": {
+              "arguments": 5135,
+              "preflight": 61493,
+              "approval": 21291,
+              "verification": 113262,
+              "permissions": 169,
+              "activation": 23869,
+              "supervision": 450438
+            },
+            "commit_us": {
+              "arguments": 5062,
+              "supervision": 4899,
+              "complete": 5362
+            },
+            "unassigned_ns": 7030621,
+            "before_read_ns": 672608233,
+            "read_ns": 1894068,
+            "after_read_ns": 13547320
+          }
+        }
+      },
+      "host_2_rounds": {
+        "cpu_s": {
+          "before": 22.516814,
+          "after": 12.365124,
+          "pct": -45.08
+        },
+        "wall_s": {
+          "before": 74.222203,
+          "after": 39.482781,
+          "pct": -46.8
+        }
+      }
+    },
+    "aarch64": {
+      "primary": {
+        "cli_s": {
+          "n": 24,
+          "median": 7.090763,
+          "maximum": 20.396997,
+          "total": 197.906806
+        },
+        "preview_s": {
+          "n": 24,
+          "median": 1.626991,
+          "maximum": 4.537948,
+          "total": 41.237837
+        },
+        "receipt_s": {
+          "n": 24,
+          "median": 6.702,
+          "maximum": 20.086,
+          "total": 190.977
+        },
+        "read_s": {
+          "n": 24,
+          "median": 0.14587,
+          "maximum": 0.299554,
+          "total": 3.756051
+        },
+        "user_and_sys_s": {
+          "n": 24,
+          "median": 6.655079,
+          "maximum": 16.662146,
+          "total": 177.746393
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 24,
+            "median": 0.028191,
+            "maximum": 3.14092,
+            "total": 5.668913
+          },
+          "preflight": {
+            "n": 24,
+            "median": 0.645428,
+            "maximum": 1.54169,
+            "total": 19.915269
+          },
+          "approval": {
+            "n": 24,
+            "median": 0.276432,
+            "maximum": 0.605329,
+            "total": 8.111311
+          },
+          "verification": {
+            "n": 24,
+            "median": 1.764943,
+            "maximum": 4.058983,
+            "total": 49.591361
+          },
+          "permissions": {
+            "n": 24,
+            "median": 0.002007,
+            "maximum": 0.011088,
+            "total": 0.068364
+          },
+          "activation": {
+            "n": 24,
+            "median": 0.278668,
+            "maximum": 4.060031,
+            "total": 17.97619
+          },
+          "supervision": {
+            "n": 24,
+            "median": 2.577269,
+            "maximum": 9.83084,
+            "total": 89.611578
+          }
+        },
+        "publish_all_s": {
+          "n": 24,
+          "median": 0.09206,
+          "maximum": 4.383591,
+          "total": 15.839336
+        },
+        "peak": {
+          "host": "aarch64",
+          "fixture": "optimus-wasm32",
+          "mode": "int",
+          "begin_ns": 7676687906,
+          "wall_ns": 20396997127,
+          "user_us": 7101667,
+          "sys_us": 3399089,
+          "phase_us": {
+            "arguments": 29542,
+            "preflight": 1511784,
+            "approval": 605329,
+            "verification": 4058983,
+            "permissions": 11088,
+            "activation": 4060031,
+            "supervision": 9805500
+          },
+          "commit_us": {
+            "arguments": 25632,
+            "supervision": 1772121,
+            "complete": 75160
+          },
+          "unassigned_ns": 239580127,
+          "before_read_ns": 19731618618,
+          "read_ns": 262699542,
+          "after_read_ns": 402678967
+        }
+      },
+      "boundary": {
+        "122": 96,
+        "121": 156,
+        "0": 12
+      },
+      "wait": {
+        "receiver_cpu_ns": {
+          "before": 14816276.5,
+          "after": 5443276.5,
+          "pct": -63.26
+        },
+        "median_rtt_ns": {
+          "before": 58112.0,
+          "after": 8941.0,
+          "pct": -84.61
+        },
+        "p95_rtt_ns": {
+          "before": 78896.0,
+          "after": 28036.0,
+          "pct": -64.46
+        },
+        "max_rtt_ns": {
+          "before": 143060.5,
+          "after": 196415.0,
+          "pct": 37.3
+        },
+        "retries": {
+          "before": 2975.5,
+          "after": 512.0,
+          "pct": -82.79
+        }
+      },
+      "loaded": {
+        "cli_s": {
+          "n": 6,
+          "median": 20.533038,
+          "maximum": 40.497808,
+          "total": 138.592391
+        },
+        "preview_s": {
+          "n": 6,
+          "median": 4.623435,
+          "maximum": 7.569605,
+          "total": 29.542532
+        },
+        "receipt_s": {
+          "n": 6,
+          "median": 20.1655,
+          "maximum": 40.134,
+          "total": 136.139
+        },
+        "read_s": {
+          "n": 6,
+          "median": 0.70856,
+          "maximum": 0.825108,
+          "total": 4.26747
+        },
+        "user_and_sys_s": {
+          "n": 6,
+          "median": 27.219425,
+          "maximum": 62.778139,
+          "total": 191.701016
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 6,
+            "median": 0.041381,
+            "maximum": 0.235087,
+            "total": 0.430581
+          },
+          "preflight": {
+            "n": 6,
+            "median": 3.212299,
+            "maximum": 3.317561,
+            "total": 18.581471
+          },
+          "approval": {
+            "n": 6,
+            "median": 1.032474,
+            "maximum": 1.077216,
+            "total": 5.982711
+          },
+          "verification": {
+            "n": 6,
+            "median": 4.911183,
+            "maximum": 6.572677,
+            "total": 31.935534
+          },
+          "permissions": {
+            "n": 6,
+            "median": 0.003244,
+            "maximum": 0.01639,
+            "total": 0.032941
+          },
+          "activation": {
+            "n": 6,
+            "median": 0.606473,
+            "maximum": 0.687038,
+            "total": 3.707966
+          },
+          "supervision": {
+            "n": 6,
+            "median": 9.480701,
+            "maximum": 30.19231,
+            "total": 75.449455
+          }
+        },
+        "publish_all_s": {
+          "n": 6,
+          "median": 0.136739,
+          "maximum": 0.679124,
+          "total": 1.4456
+        },
+        "peak": {
+          "host": "aarch64",
+          "fixture": "optimus-wasm64_adm16",
+          "mode": "aot",
+          "begin_ns": 132423421320,
+          "wall_ns": 40497807923,
+          "user_us": 34596045,
+          "sys_us": 28182094,
+          "phase_us": {
+            "arguments": 235087,
+            "preflight": 3249801,
+            "approval": 1072682,
+            "verification": 4775415,
+            "permissions": 3063,
+            "activation": 602512,
+            "supervision": 30192310
+          },
+          "commit_us": {
+            "arguments": 231504,
+            "supervision": 26979,
+            "complete": 54902
+          },
+          "unassigned_ns": 312035923,
+          "before_read_ns": 39083821665,
+          "read_ns": 706258454,
+          "after_read_ns": 707727804
+        }
+      },
+      "comparison": {
+        "round1": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 7.643264,
+            "after": 11.873335,
+            "pct": 55.34
+          },
+          "median_preview_s": {
+            "before": 1.762244,
+            "after": 2.210544,
+            "pct": 25.44
+          },
+          "median_cpu_s": {
+            "before": 7.422917,
+            "after": 10.319603,
+            "pct": 39.02
+          },
+          "median_read_s": {
+            "before": 0.089011,
+            "after": 0.222592,
+            "pct": 150.07
+          },
+          "median_publish_s": {
+            "before": 0.045935,
+            "after": 0.722669,
+            "pct": 1473.24
+          },
+          "cli_faster": 0
+        },
+        "round2": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 12.054703,
+            "after": 7.586494,
+            "pct": -37.07
+          },
+          "median_preview_s": {
+            "before": 2.955768,
+            "after": 1.410259,
+            "pct": -52.29
+          },
+          "median_cpu_s": {
+            "before": 11.802954,
+            "after": 6.887351,
+            "pct": -41.65
+          },
+          "median_read_s": {
+            "before": 0.150755,
+            "after": 0.122726,
+            "pct": -18.59
+          },
+          "median_publish_s": {
+            "before": 1.135257,
+            "after": 0.045133,
+            "pct": -96.02
+          },
+          "cli_faster": 6
+        },
+        "pooled": {
+          "n": 12,
+          "median_cli_s": {
+            "before": 8.576486,
+            "after": 8.926897,
+            "pct": 4.09
+          },
+          "median_preview_s": {
+            "before": 2.794027,
+            "after": 2.060161,
+            "pct": -26.27
+          },
+          "median_cpu_s": {
+            "before": 9.314218,
+            "after": 8.423426,
+            "pct": -9.56
+          },
+          "median_read_s": {
+            "before": 0.105117,
+            "after": 0.140135,
+            "pct": 33.31
+          },
+          "median_publish_s": {
+            "before": 0.065464,
+            "after": 0.268116,
+            "pct": 309.56
+          },
+          "cli_faster": 6
+        }
+      },
+      "boot_cpu_s": {
+        "stock": {
+          "wall": 73.097988235,
+          "cpu": 69.348221
+        },
+        "candidate": {
+          "wall": 107.334541058,
+          "cpu": 84.043126
+        },
+        "stock2": {
+          "wall": 127.773073257,
+          "cpu": 105.553619
+        },
+        "candidate2": {
+          "wall": 67.284086101,
+          "cpu": 61.954463
+        }
+      },
+      "binaries": {
+        "uwvm2-ros": {
+          "artifact": {
+            "bytes": 97195264,
+            "sha256": "41e6925dccf7a26d06b062c248a4677a90d06a9e325085d1eda9ca2d395e8865"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "3bff53a80d923f60e4edf41506190ff4d08f949a8bc919fd3c219fb45fdbafe9",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 141379232,
+            "sha256": "7ad659be998bbfe24f3a47b5c0ba428fcf5d07d7e2a535594ab42b947aec67e6"
+          }
+        },
+        "state-driver": {
+          "artifact": {
+            "bytes": 10595288,
+            "sha256": "79196667befb1576b4a439b48ba0c5888745fa8411ba86fbe975796afa191024"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "bacd1007e53c5aa89e10f7465d74819a096427dc07f2dcfac1b9f8c23cc9ad21",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 11851544,
+            "sha256": "157967007e0d5dcb21dc9172d8696ad6d529171ea368911694c6b6a12e79ed85"
+          }
+        },
+        "wros-deployer": {
+          "artifact": {
+            "bytes": 27099360,
+            "sha256": "320be66e2310d5aac533388a760a1ff7a3a22c6b173e142701805160ff4c24ad"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "49b697ccb4657395d79bed2a1221b5645b136be9d014e319b629208eec45cd02",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 39439216,
+            "sha256": "f7c82010d69d00417789d48c6592d6c8eec0429c2d636c920001a525d2326503"
+          }
+        }
+      },
+      "serial_tcg": {
+        "comparison": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 7.586494,
+            "after": 9.467657,
+            "pct": 24.8
+          },
+          "median_preview_s": {
+            "before": 1.410259,
+            "after": 1.749998,
+            "pct": 24.09
+          },
+          "median_cpu_s": {
+            "before": 6.887351,
+            "after": 9.906336,
+            "pct": 43.83
+          },
+          "median_read_s": {
+            "before": 0.122726,
+            "after": 0.273201,
+            "pct": 122.61
+          },
+          "median_publish_s": {
+            "before": 0.045133,
+            "after": 0.05317,
+            "pct": 17.81
+          },
+          "cli_faster": 1
+        },
+        "default_usage": {
+          "wall": 67.284086101,
+          "cpu": 61.954463
+        },
+        "single_usage": {
+          "wall": 78.152112541,
+          "cpu": 67.688231
+        }
+      },
+      "direct_io": {
+        "pair": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 5.622679,
+            "after": 4.567395,
+            "pct": -18.77
+          },
+          "median_preview_s": {
+            "before": 1.193171,
+            "after": 1.029491,
+            "pct": -13.72
+          },
+          "median_cpu_s": {
+            "before": 5.757519,
+            "after": 4.967496,
+            "pct": -13.72
+          },
+          "median_read_s": {
+            "before": 0.114392,
+            "after": 0.118531,
+            "pct": 3.62
+          },
+          "median_publish_s": {
+            "before": 0.043082,
+            "after": 0.038593,
+            "pct": -10.42
+          },
+          "cli_faster": 4
+        },
+        "buffered": {
+          "cli_s": {
+            "n": 6,
+            "median": 5.622679,
+            "maximum": 10.145201,
+            "total": 35.250258
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 1.193171,
+            "maximum": 2.913598,
+            "total": 9.906431
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 5.3235,
+            "maximum": 9.965,
+            "total": 34.099
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.114392,
+            "maximum": 0.17798,
+            "total": 0.713787
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 5.757519,
+            "maximum": 9.274196,
+            "total": 35.842445
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.014034,
+              "maximum": 0.510186,
+              "total": 0.995786
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.633264,
+              "maximum": 0.694013,
+              "total": 3.816596
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.255146,
+              "maximum": 0.275754,
+              "total": 1.553515
+            },
+            "verification": {
+              "n": 6,
+              "median": 1.583236,
+              "maximum": 2.314445,
+              "total": 10.193984
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.001102,
+              "maximum": 0.007624,
+              "total": 0.013095
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.179791,
+              "maximum": 0.535806,
+              "total": 1.483398
+            },
+            "supervision": {
+              "n": 6,
+              "median": 2.048693,
+              "maximum": 6.342824,
+              "total": 16.034563
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.043082,
+            "maximum": 0.893271,
+            "total": 1.842542
+          },
+          "peak": {
+            "host": "aarch64",
+            "fixture": "stretch-wasm32",
+            "mode": "aot",
+            "begin_ns": 14214982874,
+            "wall_ns": 10145201028,
+            "user_us": 7235564,
+            "sys_us": 2038632,
+            "phase_us": {
+              "arguments": 510186,
+              "preflight": 694013,
+              "approval": 268268,
+              "verification": 1612306,
+              "permissions": 1022,
+              "activation": 535806,
+              "supervision": 6342824
+            },
+            "commit_us": {
+              "arguments": 508875,
+              "supervision": 368148,
+              "complete": 16248
+            },
+            "unassigned_ns": 164528028,
+            "before_read_ns": 9870285228,
+            "read_ns": 118464774,
+            "after_read_ns": 156451026
+          }
+        },
+        "direct": {
+          "cli_s": {
+            "n": 6,
+            "median": 4.567395,
+            "maximum": 11.026473,
+            "total": 33.998167
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 1.029491,
+            "maximum": 1.913017,
+            "total": 7.37883
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 4.462,
+            "maximum": 10.351,
+            "total": 32.773
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.118531,
+            "maximum": 0.143571,
+            "total": 0.735652
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 4.967496,
+            "maximum": 11.524486,
+            "total": 36.630857
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.014622,
+              "maximum": 0.021384,
+              "total": 0.092175
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.593128,
+              "maximum": 1.031805,
+              "total": 3.990751
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.237973,
+              "maximum": 0.467248,
+              "total": 1.653547
+            },
+            "verification": {
+              "n": 6,
+              "median": 1.549265,
+              "maximum": 2.275778,
+              "total": 10.101058
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.001338,
+              "maximum": 0.005616,
+              "total": 0.012071
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.163269,
+              "maximum": 0.22131,
+              "total": 1.029226
+            },
+            "supervision": {
+              "n": 6,
+              "median": 1.797632,
+              "maximum": 6.331422,
+              "total": 15.889602
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.038593,
+            "maximum": 0.497385,
+            "total": 0.69929
+          },
+          "peak": {
+            "host": "aarch64",
+            "fixture": "stretch-wasm64_adm16",
+            "mode": "aot",
+            "begin_ns": 32089898565,
+            "wall_ns": 11026472985,
+            "user_us": 8965131,
+            "sys_us": 2559355,
+            "phase_us": {
+              "arguments": 21384,
+              "preflight": 1031805,
+              "approval": 467248,
+              "verification": 2275778,
+              "permissions": 1923,
+              "activation": 221310,
+              "supervision": 6331422
+            },
+            "commit_us": {
+              "arguments": 19250,
+              "supervision": 15521,
+              "complete": 462614
+            },
+            "unassigned_ns": 212988985,
+            "before_read_ns": 10295618055,
+            "read_ns": 107539674,
+            "after_read_ns": 623315256
+          }
+        }
+      },
+      "abba": {
+        "n": 12,
+        "median_cli_s": {
+          "before": 6.297946,
+          "after": 5.39546,
+          "pct": -14.33
+        },
+        "median_preview_s": {
+          "before": 1.602632,
+          "after": 1.059281,
+          "pct": -33.9
+        },
+        "median_cpu_s": {
+          "before": 7.326482,
+          "after": 5.148219,
+          "pct": -29.73
+        },
+        "median_read_s": {
+          "before": 0.103469,
+          "after": 0.108124,
+          "pct": 4.5
+        },
+        "median_publish_s": {
+          "before": 0.044167,
+          "after": 0.050767,
+          "pct": 14.94
+        },
+        "cli_faster": 11
+      },
+      "four_rounds": {
+        "n": 24,
+        "median_cli_s": {
+          "before": 7.562511,
+          "after": 6.937809,
+          "pct": -8.26
+        },
+        "median_preview_s": {
+          "before": 1.845108,
+          "after": 1.427807,
+          "pct": -22.62
+        },
+        "median_cpu_s": {
+          "before": 8.102242,
+          "after": 6.39321,
+          "pct": -21.09
+        },
+        "median_read_s": {
+          "before": 0.104465,
+          "after": 0.124561,
+          "pct": 19.24
+        },
+        "median_publish_s": {
+          "before": 0.048456,
+          "after": 0.067016,
+          "pct": 38.3
+        },
+        "cli_faster": 17
+      },
+      "host_2_rounds": {
+        "cpu_s": {
+          "before": 174.90184,
+          "after": 145.997589,
+          "pct": -16.53
+        },
+        "wall_s": {
+          "before": 200.871061,
+          "after": 174.618627,
+          "pct": -13.07
+        }
+      },
+      "host_4_rounds": {
+        "cpu_s": {
+          "before": 302.188173,
+          "after": 236.326873,
+          "pct": -21.79
+        },
+        "wall_s": {
+          "before": 309.264968,
+          "after": 270.433346,
+          "pct": -12.56
+        }
+      }
+    },
+    "armhf": {
+      "primary": {
+        "cli_s": {
+          "n": 24,
+          "median": 8.165066,
+          "maximum": 21.933841,
+          "total": 240.993301
+        },
+        "preview_s": {
+          "n": 24,
+          "median": 1.973953,
+          "maximum": 4.705097,
+          "total": 51.785964
+        },
+        "receipt_s": {
+          "n": 24,
+          "median": 7.8925,
+          "maximum": 21.576,
+          "total": 232.107
+        },
+        "read_s": {
+          "n": 24,
+          "median": 0.208997,
+          "maximum": 0.448601,
+          "total": 5.644826
+        },
+        "user_and_sys_s": {
+          "n": 24,
+          "median": 8.164229,
+          "maximum": 25.092691,
+          "total": 226.982085
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 24,
+            "median": 0.024509,
+            "maximum": 0.79762,
+            "total": 3.001495
+          },
+          "preflight": {
+            "n": 24,
+            "median": 0.807359,
+            "maximum": 1.718541,
+            "total": 23.905235
+          },
+          "approval": {
+            "n": 24,
+            "median": 0.347656,
+            "maximum": 0.792609,
+            "total": 10.511064
+          },
+          "verification": {
+            "n": 24,
+            "median": 2.036312,
+            "maximum": 4.67272,
+            "total": 55.50036
+          },
+          "permissions": {
+            "n": 24,
+            "median": 0.00234,
+            "maximum": 0.010234,
+            "total": 0.085163
+          },
+          "activation": {
+            "n": 24,
+            "median": 0.383576,
+            "maximum": 4.894896,
+            "total": 24.992595
+          },
+          "supervision": {
+            "n": 24,
+            "median": 2.846138,
+            "maximum": 14.525615,
+            "total": 114.048025
+          }
+        },
+        "publish_all_s": {
+          "n": 24,
+          "median": 0.254578,
+          "maximum": 1.406566,
+          "total": 12.072181
+        },
+        "peak": {
+          "host": "armhf",
+          "fixture": "optimus-wasm32",
+          "mode": "aot",
+          "begin_ns": 31983738576,
+          "wall_ns": 21933841136,
+          "user_us": 18638980,
+          "sys_us": 6453711,
+          "phase_us": {
+            "arguments": 468959,
+            "preflight": 1714419,
+            "approval": 792609,
+            "verification": 3490715,
+            "permissions": 4938,
+            "activation": 568337,
+            "supervision": 14525615
+          },
+          "commit_us": {
+            "arguments": 461403,
+            "supervision": 60837,
+            "complete": 52874
+          },
+          "unassigned_ns": 315375136,
+          "before_read_ns": 21319580512,
+          "read_ns": 347621936,
+          "after_read_ns": 266638688
+        }
+      },
+      "boundary": {
+        "122": 96,
+        "121": 156,
+        "0": 12
+      },
+      "wait": {
+        "receiver_cpu_ns": {
+          "before": 15996478.5,
+          "after": 5289739.5,
+          "pct": -66.93
+        },
+        "median_rtt_ns": {
+          "before": 58102.0,
+          "after": 9144.0,
+          "pct": -84.26
+        },
+        "p95_rtt_ns": {
+          "before": 79742.5,
+          "after": 27419.0,
+          "pct": -65.62
+        },
+        "max_rtt_ns": {
+          "before": 268602.5,
+          "after": 219909.5,
+          "pct": -18.13
+        },
+        "retries": {
+          "before": 2948.5,
+          "after": 512.0,
+          "pct": -82.64
+        }
+      },
+      "loaded": {
+        "cli_s": {
+          "n": 6,
+          "median": 41.114139,
+          "maximum": 91.766811,
+          "total": 298.494696
+        },
+        "preview_s": {
+          "n": 6,
+          "median": 8.054281,
+          "maximum": 11.864098,
+          "total": 51.911568
+        },
+        "receipt_s": {
+          "n": 6,
+          "median": 40.4895,
+          "maximum": 91.272,
+          "total": 295.06
+        },
+        "read_s": {
+          "n": 6,
+          "median": 2.062046,
+          "maximum": 2.94302,
+          "total": 12.590785
+        },
+        "user_and_sys_s": {
+          "n": 6,
+          "median": 61.482171,
+          "maximum": 159.587775,
+          "total": 469.070836
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 6,
+            "median": 0.041925,
+            "maximum": 0.591324,
+            "total": 0.786242
+          },
+          "preflight": {
+            "n": 6,
+            "median": 6.373389,
+            "maximum": 6.767091,
+            "total": 38.234474
+          },
+          "approval": {
+            "n": 6,
+            "median": 1.246028,
+            "maximum": 1.381317,
+            "total": 7.58427
+          },
+          "verification": {
+            "n": 6,
+            "median": 8.16827,
+            "maximum": 9.598582,
+            "total": 50.582663
+          },
+          "permissions": {
+            "n": 6,
+            "median": 0.005938,
+            "maximum": 0.018606,
+            "total": 0.047275
+          },
+          "activation": {
+            "n": 6,
+            "median": 0.80453,
+            "maximum": 0.871037,
+            "total": 4.828158
+          },
+          "supervision": {
+            "n": 6,
+            "median": 23.128872,
+            "maximum": 75.785044,
+            "total": 192.964975
+          }
+        },
+        "publish_all_s": {
+          "n": 6,
+          "median": 0.198531,
+          "maximum": 0.655599,
+          "total": 1.520886
+        },
+        "peak": {
+          "host": "armhf",
+          "fixture": "optimus-wasm64_adm16",
+          "mode": "aot",
+          "begin_ns": 261949890272,
+          "wall_ns": 91766810928,
+          "user_us": 86246406,
+          "sys_us": 73341369,
+          "phase_us": {
+            "arguments": 32737,
+            "preflight": 5970731,
+            "approval": 1160001,
+            "verification": 7574947,
+            "permissions": 5954,
+            "activation": 736553,
+            "supervision": 75785044
+          },
+          "commit_us": {
+            "arguments": 24235,
+            "supervision": 24406,
+            "complete": 24524
+          },
+          "unassigned_ns": 476319928,
+          "before_read_ns": 89473771584,
+          "read_ns": 1805498304,
+          "after_read_ns": 487541040
+        }
+      },
+      "comparison": {
+        "round1": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 11.232595,
+            "after": 15.979978,
+            "pct": 42.26
+          },
+          "median_preview_s": {
+            "before": 2.75616,
+            "after": 2.705292,
+            "pct": -1.85
+          },
+          "median_cpu_s": {
+            "before": 13.54506,
+            "after": 13.583422,
+            "pct": 0.28
+          },
+          "median_read_s": {
+            "before": 0.204947,
+            "after": 0.290352,
+            "pct": 41.67
+          },
+          "median_publish_s": {
+            "before": 0.275958,
+            "after": 0.666346,
+            "pct": 141.47
+          },
+          "cli_faster": 1
+        },
+        "round2": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 21.941357,
+            "after": 9.108923,
+            "pct": -58.49
+          },
+          "median_preview_s": {
+            "before": 5.320539,
+            "after": 1.72922,
+            "pct": -67.5
+          },
+          "median_cpu_s": {
+            "before": 25.663993,
+            "after": 8.792272,
+            "pct": -65.74
+          },
+          "median_read_s": {
+            "before": 0.410473,
+            "after": 0.208879,
+            "pct": -49.11
+          },
+          "median_publish_s": {
+            "before": 2.244664,
+            "after": 0.044984,
+            "pct": -98.0
+          },
+          "cli_faster": 6
+        },
+        "pooled": {
+          "n": 12,
+          "median_cli_s": {
+            "before": 15.416793,
+            "after": 11.958987,
+            "pct": -22.43
+          },
+          "median_preview_s": {
+            "before": 4.709736,
+            "after": 2.336648,
+            "pct": -50.39
+          },
+          "median_cpu_s": {
+            "before": 17.272182,
+            "after": 11.506807,
+            "pct": -33.38
+          },
+          "median_read_s": {
+            "before": 0.314544,
+            "after": 0.246472,
+            "pct": -21.64
+          },
+          "median_publish_s": {
+            "before": 0.462933,
+            "after": 0.099201,
+            "pct": -78.57
+          },
+          "cli_faster": 7
+        }
+      },
+      "boot_cpu_s": {
+        "stock": {
+          "wall": 108.125685003,
+          "cpu": 103.660593
+        },
+        "candidate": {
+          "wall": 123.620599083,
+          "cpu": 104.451686
+        },
+        "stock2": {
+          "wall": 205.331647431,
+          "cpu": 191.112763
+        },
+        "candidate2": {
+          "wall": 80.058083944,
+          "cpu": 77.847364
+        }
+      },
+      "binaries": {
+        "uwvm2-ros": {
+          "artifact": {
+            "bytes": 81453344,
+            "sha256": "9d49efabb8ddec818758b1873af4d5237d9916f0049dffa567c7038b5c500bfa"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "07c2687c5d59d3d25853f041f5aa7d2e4bb832ea5a3627b6104bf6475804733c",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 116254052,
+            "sha256": "9c0870bf4367dc373ed629fe9cbcd4115026aeb43962f12ac74d6b98b2395db3"
+          }
+        },
+        "state-driver": {
+          "artifact": {
+            "bytes": 7218904,
+            "sha256": "fe8f765eefc3b79ddbc1f7c3aecf396429c2048b0423ccc65b73a8c0c8b473f1"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "aa4eb0b3c7ff3da319ae47054fa55f091c9eb8efa6fc9c01838a73db95ef9f2c",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 8503428,
+            "sha256": "7dbb5dab261bf71e640de33dade33a55f2e5e91e55440c2ae03bd3360eba4c52"
+          }
+        },
+        "wros-deployer": {
+          "artifact": {
+            "bytes": 19964052,
+            "sha256": "82502e032941072e712eeef97a3609e361a3d973908377ddceb71d922122fbdd"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "11dcd2b85fbedd23fd72bc57816a1f98f59aef514a2e1f3b9963938322861d4d",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 27629312,
+            "sha256": "3f82fee339430d06fd2171909a1cb2a4562044e5fff1958eaaca81762468d2cb"
+          }
+        }
+      },
+      "serial_tcg": {
+        "comparison": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 9.108923,
+            "after": 12.752618,
+            "pct": 40.0
+          },
+          "median_preview_s": {
+            "before": 1.72922,
+            "after": 1.914919,
+            "pct": 10.74
+          },
+          "median_cpu_s": {
+            "before": 8.792272,
+            "after": 14.991062,
+            "pct": 70.5
+          },
+          "median_read_s": {
+            "before": 0.208879,
+            "after": 0.520448,
+            "pct": 149.16
+          },
+          "median_publish_s": {
+            "before": 0.044984,
+            "after": 0.051879,
+            "pct": 15.33
+          },
+          "cli_faster": 1
+        },
+        "default_usage": {
+          "wall": 80.058083944,
+          "cpu": 77.847364
+        },
+        "single_usage": {
+          "wall": 96.837545142,
+          "cpu": 88.375349
+        }
+      },
+      "direct_io": {
+        "pair": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 6.812465,
+            "after": 7.336425,
+            "pct": 7.69
+          },
+          "median_preview_s": {
+            "before": 1.208379,
+            "after": 1.481607,
+            "pct": 22.61
+          },
+          "median_cpu_s": {
+            "before": 6.628108,
+            "after": 7.90765,
+            "pct": 19.3
+          },
+          "median_read_s": {
+            "before": 0.148276,
+            "after": 0.191516,
+            "pct": 29.16
+          },
+          "median_publish_s": {
+            "before": 0.036368,
+            "after": 0.052938,
+            "pct": 45.56
+          },
+          "cli_faster": 2
+        },
+        "buffered": {
+          "cli_s": {
+            "n": 6,
+            "median": 6.812465,
+            "maximum": 10.472783,
+            "total": 41.772552
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 1.208379,
+            "maximum": 5.952436,
+            "total": 12.613996
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 6.654,
+            "maximum": 10.303,
+            "total": 40.455
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.148276,
+            "maximum": 0.179912,
+            "total": 0.91142
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 6.628108,
+            "maximum": 11.294143,
+            "total": 41.945899
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.01417,
+              "maximum": 0.378164,
+              "total": 0.686166
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.7505,
+              "maximum": 0.783987,
+              "total": 4.45846
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.3189,
+              "maximum": 0.384383,
+              "total": 1.985879
+            },
+            "verification": {
+              "n": 6,
+              "median": 1.635659,
+              "maximum": 2.800358,
+              "total": 11.179422
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.001801,
+              "maximum": 0.008282,
+              "total": 0.017557
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.244769,
+              "maximum": 1.13305,
+              "total": 2.34029
+            },
+            "supervision": {
+              "n": 6,
+              "median": 3.176458,
+              "maximum": 6.516449,
+              "total": 19.777426
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.036368,
+            "maximum": 1.133282,
+            "total": 1.556361
+          },
+          "peak": {
+            "host": "armhf",
+            "fixture": "stretch-wasm32",
+            "mode": "aot",
+            "begin_ns": 19469722800,
+            "wall_ns": 10472782992,
+            "user_us": 8447130,
+            "sys_us": 2847013,
+            "phase_us": {
+              "arguments": 256129,
+              "preflight": 777493,
+              "approval": 350005,
+              "verification": 2106863,
+              "permissions": 2538,
+              "activation": 292244,
+              "supervision": 6516449
+            },
+            "commit_us": {
+              "arguments": 252852,
+              "supervision": 16022,
+              "complete": 15370
+            },
+            "unassigned_ns": 155691992,
+            "before_read_ns": 10222829664,
+            "read_ns": 140826416,
+            "after_read_ns": 109126912
+          }
+        },
+        "direct": {
+          "cli_s": {
+            "n": 6,
+            "median": 7.336425,
+            "maximum": 10.863825,
+            "total": 44.30579
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 1.481607,
+            "maximum": 2.22006,
+            "total": 9.426979
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 6.9545,
+            "maximum": 10.693,
+            "total": 42.417
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.191516,
+            "maximum": 0.416655,
+            "total": 1.326403
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 7.90765,
+            "maximum": 11.983053,
+            "total": 47.163789
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.017969,
+              "maximum": 0.346681,
+              "total": 0.444877
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.727567,
+              "maximum": 0.95204,
+              "total": 4.547537
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.31118,
+              "maximum": 0.705413,
+              "total": 2.254068
+            },
+            "verification": {
+              "n": 6,
+              "median": 1.769707,
+              "maximum": 2.157108,
+              "total": 10.915441
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.00227,
+              "maximum": 0.007522,
+              "total": 0.019516
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.242941,
+              "maximum": 0.493551,
+              "total": 1.682459
+            },
+            "supervision": {
+              "n": 6,
+              "median": 3.405813,
+              "maximum": 7.783969,
+              "total": 22.540315
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.052938,
+            "maximum": 1.132917,
+            "total": 1.661338
+          },
+          "peak": {
+            "host": "armhf",
+            "fixture": "stretch-wasm32",
+            "mode": "aot",
+            "begin_ns": 9006970176,
+            "wall_ns": 10863824736,
+            "user_us": 9440076,
+            "sys_us": 2542977,
+            "phase_us": {
+              "arguments": 11449,
+              "preflight": 732282,
+              "approval": 317621,
+              "verification": 1638918,
+              "permissions": 1821,
+              "activation": 204213,
+              "supervision": 7783969
+            },
+            "commit_us": {
+              "arguments": 8778,
+              "supervision": 9388,
+              "complete": 27161
+            },
+            "unassigned_ns": 146390736,
+            "before_read_ns": 10384296128,
+            "read_ns": 260338608,
+            "after_read_ns": 219190000
+          }
+        }
+      },
+      "host_2_rounds": {
+        "cpu_s": {
+          "before": 294.773356,
+          "after": 182.29905,
+          "pct": -38.16
+        },
+        "wall_s": {
+          "before": 313.457332,
+          "after": 203.678683,
+          "pct": -35.02
+        }
+      }
+    },
+    "arm": {
+      "primary": {
+        "cli_s": {
+          "n": 24,
+          "median": 8.743591,
+          "maximum": 49.044171,
+          "total": 276.844687
+        },
+        "preview_s": {
+          "n": 24,
+          "median": 2.809746,
+          "maximum": 6.532304,
+          "total": 72.845102
+        },
+        "receipt_s": {
+          "n": 24,
+          "median": 7.8045,
+          "maximum": 43.957,
+          "total": 257.985
+        },
+        "read_s": {
+          "n": 24,
+          "median": 0.215194,
+          "maximum": 0.436738,
+          "total": 5.650352
+        },
+        "user_and_sys_s": {
+          "n": 24,
+          "median": 8.658774,
+          "maximum": 25.112579,
+          "total": 239.480491
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 24,
+            "median": 0.033549,
+            "maximum": 3.510363,
+            "total": 8.480938
+          },
+          "preflight": {
+            "n": 24,
+            "median": 1.02595,
+            "maximum": 4.155485,
+            "total": 31.661471
+          },
+          "approval": {
+            "n": 24,
+            "median": 0.4321,
+            "maximum": 1.66292,
+            "total": 12.508313
+          },
+          "verification": {
+            "n": 24,
+            "median": 2.06619,
+            "maximum": 4.925992,
+            "total": 58.292052
+          },
+          "permissions": {
+            "n": 24,
+            "median": 0.002231,
+            "maximum": 0.012135,
+            "total": 0.088233
+          },
+          "activation": {
+            "n": 24,
+            "median": 0.399382,
+            "maximum": 2.883818,
+            "total": 14.177637
+          },
+          "supervision": {
+            "n": 24,
+            "median": 2.993945,
+            "maximum": 33.206124,
+            "total": 132.725271
+          }
+        },
+        "publish_all_s": {
+          "n": 24,
+          "median": 0.377405,
+          "maximum": 10.318535,
+          "total": 33.552597
+        },
+        "peak": {
+          "host": "arm",
+          "fixture": "stretch-wasm64_adm16",
+          "mode": "aot",
+          "begin_ns": 68933641984,
+          "wall_ns": 49044171008,
+          "user_us": 15539254,
+          "sys_us": 4963587,
+          "phase_us": {
+            "arguments": 358720,
+            "preflight": 4155485,
+            "approval": 1662920,
+            "verification": 3478142,
+            "permissions": 4686,
+            "activation": 1089546,
+            "supervision": 33206124
+          },
+          "commit_us": {
+            "arguments": 353022,
+            "supervision": 5119671,
+            "complete": 4845842
+          },
+          "unassigned_ns": 242706008,
+          "before_read_ns": 43944973728,
+          "read_ns": 145876128,
+          "after_read_ns": 4953321152
+        }
+      },
+      "boundary": {
+        "122": 96,
+        "121": 156,
+        "0": 12
+      },
+      "wait": {
+        "receiver_cpu_ns": {
+          "before": 17053339.0,
+          "after": 5749109.0,
+          "pct": -66.29
+        },
+        "median_rtt_ns": {
+          "before": 59013.5,
+          "after": 9037.0,
+          "pct": -84.69
+        },
+        "p95_rtt_ns": {
+          "before": 81259.5,
+          "after": 28509.5,
+          "pct": -64.92
+        },
+        "max_rtt_ns": {
+          "before": 233593.5,
+          "after": 208653.5,
+          "pct": -10.68
+        },
+        "retries": {
+          "before": 2944.5,
+          "after": 512.0,
+          "pct": -82.61
+        }
+      },
+      "loaded": {
+        "cli_s": {
+          "n": 6,
+          "median": 42.770641,
+          "maximum": 102.835074,
+          "total": 328.48103
+        },
+        "preview_s": {
+          "n": 6,
+          "median": 9.443388,
+          "maximum": 12.16534,
+          "total": 58.394849
+        },
+        "receipt_s": {
+          "n": 6,
+          "median": 42.2675,
+          "maximum": 102.317,
+          "total": 325.475
+        },
+        "read_s": {
+          "n": 6,
+          "median": 2.133983,
+          "maximum": 4.766396,
+          "total": 14.954555
+        },
+        "user_and_sys_s": {
+          "n": 6,
+          "median": 61.696933,
+          "maximum": 177.415355,
+          "total": 508.407307
+        },
+        "phase_s": {
+          "arguments": {
+            "n": 6,
+            "median": 0.032067,
+            "maximum": 0.683807,
+            "total": 0.836138
+          },
+          "preflight": {
+            "n": 6,
+            "median": 7.104938,
+            "maximum": 7.506989,
+            "total": 41.599827
+          },
+          "approval": {
+            "n": 6,
+            "median": 1.427246,
+            "maximum": 1.525122,
+            "total": 8.571619
+          },
+          "verification": {
+            "n": 6,
+            "median": 10.429309,
+            "maximum": 12.081131,
+            "total": 63.731612
+          },
+          "permissions": {
+            "n": 6,
+            "median": 0.005985,
+            "maximum": 0.025555,
+            "total": 0.053078
+          },
+          "activation": {
+            "n": 6,
+            "median": 0.907755,
+            "maximum": 1.107013,
+            "total": 5.446047
+          },
+          "supervision": {
+            "n": 6,
+            "median": 22.082802,
+            "maximum": 82.669676,
+            "total": 205.188503
+          }
+        },
+        "publish_all_s": {
+          "n": 6,
+          "median": 0.094655,
+          "maximum": 0.741682,
+          "total": 1.184276
+        },
+        "peak": {
+          "host": "arm",
+          "fixture": "optimus-wasm64_adm16",
+          "mode": "aot",
+          "begin_ns": 287147449792,
+          "wall_ns": 102835073520,
+          "user_us": 98426492,
+          "sys_us": 78988863,
+          "phase_us": {
+            "arguments": 28943,
+            "preflight": 7182829,
+            "approval": 1406072,
+            "verification": 10106740,
+            "permissions": 5909,
+            "activation": 911632,
+            "supervision": 82669676
+          },
+          "commit_us": {
+            "arguments": 20906,
+            "supervision": 24173,
+            "complete": 30649
+          },
+          "unassigned_ns": 492623520,
+          "before_read_ns": 100259007568,
+          "read_ns": 2007828656,
+          "after_read_ns": 568237296
+        }
+      },
+      "comparison": {
+        "round1": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 12.196887,
+            "after": 12.225607,
+            "pct": 0.24
+          },
+          "median_preview_s": {
+            "before": 5.144632,
+            "after": 4.455056,
+            "pct": -13.4
+          },
+          "median_cpu_s": {
+            "before": 13.036687,
+            "after": 12.341041,
+            "pct": -5.34
+          },
+          "median_read_s": {
+            "before": 0.24766,
+            "after": 0.355048,
+            "pct": 43.36
+          },
+          "median_publish_s": {
+            "before": 0.211818,
+            "after": 0.707605,
+            "pct": 234.06
+          },
+          "cli_faster": 2
+        },
+        "round2": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 22.414978,
+            "after": 9.683768,
+            "pct": -56.8
+          },
+          "median_preview_s": {
+            "before": 6.609605,
+            "after": 1.94873,
+            "pct": -70.52
+          },
+          "median_cpu_s": {
+            "before": 24.52146,
+            "after": 9.451186,
+            "pct": -61.46
+          },
+          "median_read_s": {
+            "before": 0.498093,
+            "after": 0.220227,
+            "pct": -55.79
+          },
+          "median_publish_s": {
+            "before": 0.799311,
+            "after": 0.048965,
+            "pct": -93.87
+          },
+          "cli_faster": 6
+        },
+        "pooled": {
+          "n": 12,
+          "median_cli_s": {
+            "before": 14.656398,
+            "after": 10.751995,
+            "pct": -26.64
+          },
+          "median_preview_s": {
+            "before": 5.862702,
+            "after": 2.809746,
+            "pct": -52.07
+          },
+          "median_cpu_s": {
+            "before": 16.52987,
+            "after": 11.160807,
+            "pct": -32.48
+          },
+          "median_read_s": {
+            "before": 0.372061,
+            "after": 0.226306,
+            "pct": -39.18
+          },
+          "median_publish_s": {
+            "before": 0.409717,
+            "after": 0.072322,
+            "pct": -82.35
+          },
+          "cli_faster": 8
+        }
+      },
+      "boot_cpu_s": {
+        "stock": {
+          "wall": 127.005527789,
+          "cpu": 116.946769
+        },
+        "candidate": {
+          "wall": 124.788737069,
+          "cpu": 104.583655
+        },
+        "stock2": {
+          "wall": 212.771410067,
+          "cpu": 192.537753
+        },
+        "candidate2": {
+          "wall": 84.994701635,
+          "cpu": 83.536655
+        }
+      },
+      "binaries": {
+        "uwvm2-ros": {
+          "artifact": {
+            "bytes": 82996248,
+            "sha256": "574d54a04ab663cb7368ecddf87fee9147a461b2401518efdfbbe11b493a62b6"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "35dd44163adcec1ff7b55c63de1a72cf5f2705616f960777a834171ca8a1a926",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 117800000,
+            "sha256": "a3dc5a0ae462577741290eb1fecabfbfb00e73ba47b6e55d4d805a5aeeebc2ba"
+          }
+        },
+        "state-driver": {
+          "artifact": {
+            "bytes": 8492388,
+            "sha256": "ae1db93752252abc9c5a83872942c2105babeeee65f7401481fe45ec40039da7"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "9b7bb2a227719451c1b9ae8bc29bdb73940eeff5848af5d56652c583d5c8c4f5",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 9772272,
+            "sha256": "3c0ab21b67195ec1afdae1f9daa25f505beef9ada9819333fb10e65c78f7e7ae"
+          }
+        },
+        "wros-deployer": {
+          "artifact": {
+            "bytes": 20005996,
+            "sha256": "1bac397d2389eebd26c32041494ca581ea26f359c98a3ac118374826865ca30b"
+          },
+          "format": "uwvm2-ros-unsigned-compact-elf-v1",
+          "loaded_elf_sha256": "c0c94f80ad698ff8c70c89f210a039903582c43fddc9eea9e46dc3b5a82b7ff2",
+          "objcopy_sha256": "6cb882d8e95eda79930e108a3d418790b36ee165742eca2b345173609aae3850",
+          "original": {
+            "bytes": 27620536,
+            "sha256": "4f550840840a2a9c5a4aead232a7d7b0f1137970e169f4de243d6aecd95e5bce"
+          }
+        }
+      },
+      "serial_tcg": {
+        "comparison": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 9.683768,
+            "after": 14.588498,
+            "pct": 50.65
+          },
+          "median_preview_s": {
+            "before": 1.94873,
+            "after": 2.236348,
+            "pct": 14.76
+          },
+          "median_cpu_s": {
+            "before": 9.451186,
+            "after": 15.840112,
+            "pct": 67.6
+          },
+          "median_read_s": {
+            "before": 0.220227,
+            "after": 0.594188,
+            "pct": 169.81
+          },
+          "median_publish_s": {
+            "before": 0.048965,
+            "after": 0.091053,
+            "pct": 85.96
+          },
+          "cli_faster": 1
+        },
+        "default_usage": {
+          "wall": 84.994701635,
+          "cpu": 83.536655
+        },
+        "single_usage": {
+          "wall": 108.018415761,
+          "cpu": 97.216923
+        }
+      },
+      "direct_io": {
+        "pair": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 7.266783,
+            "after": 8.154076,
+            "pct": 12.21
+          },
+          "median_preview_s": {
+            "before": 1.541159,
+            "after": 1.531689,
+            "pct": -0.61
+          },
+          "median_cpu_s": {
+            "before": 7.877185,
+            "after": 8.678386,
+            "pct": 10.17
+          },
+          "median_read_s": {
+            "before": 0.156231,
+            "after": 0.162347,
+            "pct": 3.91
+          },
+          "median_publish_s": {
+            "before": 0.044755,
+            "after": 0.059243,
+            "pct": 32.37
+          },
+          "cli_faster": 1
+        },
+        "buffered": {
+          "cli_s": {
+            "n": 6,
+            "median": 7.266783,
+            "maximum": 11.53178,
+            "total": 45.960497
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 1.541159,
+            "maximum": 5.549719,
+            "total": 13.523203
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 7.1025,
+            "maximum": 10.975,
+            "total": 44.418
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.156231,
+            "maximum": 0.257879,
+            "total": 1.013469
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 7.877185,
+            "maximum": 12.210411,
+            "total": 46.758915
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.01816,
+              "maximum": 0.427832,
+              "total": 0.519573
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.929286,
+              "maximum": 1.077933,
+              "total": 5.637614
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.379393,
+              "maximum": 0.468538,
+              "total": 2.352116
+            },
+            "verification": {
+              "n": 6,
+              "median": 1.706422,
+              "maximum": 4.217191,
+              "total": 13.150698
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.001919,
+              "maximum": 0.018269,
+              "total": 0.02804
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.276566,
+              "maximum": 1.516025,
+              "total": 2.88459
+            },
+            "supervision": {
+              "n": 6,
+              "median": 3.035135,
+              "maximum": 6.424899,
+              "total": 19.836655
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.044755,
+            "maximum": 1.347484,
+            "total": 1.563151
+          },
+          "peak": {
+            "host": "arm",
+            "fixture": "stretch-wasm32",
+            "mode": "int",
+            "begin_ns": 7159764096,
+            "wall_ns": 11531780208,
+            "user_us": 6164178,
+            "sys_us": 3199827,
+            "phase_us": {
+              "arguments": 427832,
+              "preflight": 996231,
+              "approval": 437549,
+              "verification": 4217191,
+              "permissions": 18269,
+              "activation": 1516025,
+              "supervision": 3359212
+            },
+            "commit_us": {
+              "arguments": 421989,
+              "supervision": 537894,
+              "complete": 387601
+            },
+            "unassigned_ns": 171870208,
+            "before_read_ns": 10710143072,
+            "read_ns": 257879264,
+            "after_read_ns": 563757872
+          }
+        },
+        "direct": {
+          "cli_s": {
+            "n": 6,
+            "median": 8.154076,
+            "maximum": 11.744509,
+            "total": 50.125639
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 1.531689,
+            "maximum": 2.454097,
+            "total": 10.345031
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 7.777,
+            "maximum": 11.585,
+            "total": 48.433
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.162347,
+            "maximum": 0.457779,
+            "total": 1.238886
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 8.678386,
+            "maximum": 12.913843,
+            "total": 52.379366
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.015863,
+              "maximum": 0.227507,
+              "total": 0.302028
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.937469,
+              "maximum": 1.276767,
+              "total": 5.860362
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.370999,
+              "maximum": 0.76676,
+              "total": 2.5844
+            },
+            "verification": {
+              "n": 6,
+              "median": 2.189425,
+              "maximum": 3.517486,
+              "total": 14.617002
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.001923,
+              "maximum": 0.0072,
+              "total": 0.019222
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.324936,
+              "maximum": 0.594127,
+              "total": 2.260737
+            },
+            "supervision": {
+              "n": 6,
+              "median": 2.81637,
+              "maximum": 7.30703,
+              "total": 22.779994
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.059243,
+            "maximum": 0.760455,
+            "total": 1.504147
+          },
+          "peak": {
+            "host": "arm",
+            "fixture": "stretch-wasm32",
+            "mode": "aot",
+            "begin_ns": 10093922448,
+            "wall_ns": 11744508880,
+            "user_us": 10306186,
+            "sys_us": 2607657,
+            "phase_us": {
+              "arguments": 10843,
+              "preflight": 884763,
+              "approval": 342244,
+              "verification": 3438038,
+              "permissions": 1921,
+              "activation": 333888,
+              "supervision": 6572067
+            },
+            "commit_us": {
+              "arguments": 8035,
+              "supervision": 53764,
+              "complete": 13850
+            },
+            "unassigned_ns": 146894880,
+            "before_read_ns": 11494269808,
+            "read_ns": 138584304,
+            "after_read_ns": 111654768
+          }
+        },
+        "second_pair": {
+          "n": 6,
+          "median_cli_s": {
+            "before": 6.329183,
+            "after": 7.135333,
+            "pct": 12.74
+          },
+          "median_preview_s": {
+            "before": 1.565228,
+            "after": 1.640548,
+            "pct": 4.81
+          },
+          "median_cpu_s": {
+            "before": 6.902425,
+            "after": 6.184037,
+            "pct": -10.41
+          },
+          "median_read_s": {
+            "before": 0.183456,
+            "after": 0.135014,
+            "pct": -26.41
+          },
+          "median_publish_s": {
+            "before": 0.046676,
+            "after": 0.312738,
+            "pct": 570.02
+          },
+          "cli_faster": 4
+        },
+        "both": {
+          "n": 12,
+          "median_cli_s": {
+            "before": 6.724526,
+            "after": 7.135333,
+            "pct": 6.11
+          },
+          "median_preview_s": {
+            "before": 1.565228,
+            "after": 1.531689,
+            "pct": -2.14
+          },
+          "median_cpu_s": {
+            "before": 7.328072,
+            "after": 6.646303,
+            "pct": -9.3
+          },
+          "median_read_s": {
+            "before": 0.166584,
+            "after": 0.147398,
+            "pct": -11.52
+          },
+          "median_publish_s": {
+            "before": 0.045445,
+            "after": 0.072,
+            "pct": 58.43
+          },
+          "cli_faster": 5
+        },
+        "buffered2": {
+          "cli_s": {
+            "n": 6,
+            "median": 6.329183,
+            "maximum": 9.477475,
+            "total": 41.424984
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 1.565228,
+            "maximum": 2.1589,
+            "total": 10.020031
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 6.157,
+            "maximum": 9.317,
+            "total": 40.396
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.183456,
+            "maximum": 0.200403,
+            "total": 1.052629
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 6.902425,
+            "maximum": 10.436686,
+            "total": 45.564549
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.018137,
+              "maximum": 0.020583,
+              "total": 0.107982
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.948376,
+              "maximum": 1.073427,
+              "total": 5.821567
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.433969,
+              "maximum": 0.553762,
+              "total": 2.609209
+            },
+            "verification": {
+              "n": 6,
+              "median": 1.805843,
+              "maximum": 2.100284,
+              "total": 10.664988
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.00202,
+              "maximum": 0.008938,
+              "total": 0.018408
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.30321,
+              "maximum": 0.31214,
+              "total": 1.783316
+            },
+            "supervision": {
+              "n": 6,
+              "median": 2.383711,
+              "maximum": 6.108914,
+              "total": 19.380442
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.046676,
+            "maximum": 0.050802,
+            "total": 0.273866
+          },
+          "peak": {
+            "host": "arm",
+            "fixture": "stretch-wasm64_adm16",
+            "mode": "aot",
+            "begin_ns": 43313444448,
+            "wall_ns": 9477474960,
+            "user_us": 8083181,
+            "sys_us": 2353505,
+            "phase_us": {
+              "arguments": 17759,
+              "preflight": 939354,
+              "approval": 361385,
+              "verification": 1575437,
+              "permissions": 1449,
+              "activation": 312140,
+              "supervision": 6108914
+            },
+            "commit_us": {
+              "arguments": 14672,
+              "supervision": 12556,
+              "complete": 12107
+            },
+            "unassigned_ns": 148929960,
+            "before_read_ns": 9198555632,
+            "read_ns": 172078592,
+            "after_read_ns": 106840736
+          }
+        },
+        "direct2": {
+          "cli_s": {
+            "n": 6,
+            "median": 7.135333,
+            "maximum": 14.004771,
+            "total": 49.684685
+          },
+          "preview_s": {
+            "n": 6,
+            "median": 1.640548,
+            "maximum": 2.437172,
+            "total": 10.638559
+          },
+          "receipt_s": {
+            "n": 6,
+            "median": 6.659,
+            "maximum": 13.815,
+            "total": 48.033
+          },
+          "read_s": {
+            "n": 6,
+            "median": 0.135014,
+            "maximum": 0.24928,
+            "total": 0.955205
+          },
+          "user_and_sys_s": {
+            "n": 6,
+            "median": 6.184037,
+            "maximum": 12.450128,
+            "total": 42.260072
+          },
+          "phase_s": {
+            "arguments": {
+              "n": 6,
+              "median": 0.031496,
+              "maximum": 0.731032,
+              "total": 0.959401
+            },
+            "preflight": {
+              "n": 6,
+              "median": 0.88816,
+              "maximum": 1.071893,
+              "total": 5.470847
+            },
+            "approval": {
+              "n": 6,
+              "median": 0.383671,
+              "maximum": 0.610999,
+              "total": 2.424649
+            },
+            "verification": {
+              "n": 6,
+              "median": 1.833871,
+              "maximum": 2.532519,
+              "total": 11.517366
+            },
+            "permissions": {
+              "n": 6,
+              "median": 0.001587,
+              "maximum": 0.007425,
+              "total": 0.015673
+            },
+            "activation": {
+              "n": 6,
+              "median": 0.322558,
+              "maximum": 0.852057,
+              "total": 2.410192
+            },
+            "supervision": {
+              "n": 6,
+              "median": 3.578762,
+              "maximum": 8.498902,
+              "total": 25.226026
+            }
+          },
+          "publish_all_s": {
+            "n": 6,
+            "median": 0.312738,
+            "maximum": 7.867627,
+            "total": 9.253616
+          },
+          "peak": {
+            "host": "arm",
+            "fixture": "stretch-wasm64_adm16",
+            "mode": "int",
+            "begin_ns": 32612774592,
+            "wall_ns": 14004771056,
+            "user_us": 3818232,
+            "sys_us": 1834717,
+            "phase_us": {
+              "arguments": 731032,
+              "preflight": 868846,
+              "approval": 399214,
+              "verification": 2461742,
+              "permissions": 1540,
+              "activation": 852057,
+              "supervision": 8498902
+            },
+            "commit_us": {
+              "arguments": 728221,
+              "supervision": 7115660,
+              "complete": 23746
+            },
+            "unassigned_ns": 167692056,
+            "before_read_ns": 13604917856,
+            "read_ns": 249279680,
+            "after_read_ns": 150573520
+          }
+        }
+      },
+      "host_2_rounds": {
+        "cpu_s": {
+          "before": 309.484522,
+          "after": 188.12031,
+          "pct": -39.21
+        },
+        "wall_s": {
+          "before": 339.776938,
+          "after": 209.783439,
+          "pct": -38.26
+        }
+      }
+    }
+  },
+  "observations_per_deployment": 33,
+  "driver_isolation": {
+    "paired": {
+      "n": 18,
+      "median_cli_s": {
+        "before": 10.249388,
+        "after": 11.069708,
+        "pct": 8.0
+      },
+      "median_preview_s": {
+        "before": 2.59592,
+        "after": 2.484965,
+        "pct": -4.27
+      },
+      "median_cpu_s": {
+        "before": 13.805306,
+        "after": 12.03935,
+        "pct": -12.79
+      },
+      "median_read_s": {
+        "before": 0.349292,
+        "after": 0.469375,
+        "pct": 34.38
+      },
+      "median_publish_s": {
+        "before": 0.056323,
+        "after": 0.078721,
+        "pct": 39.77
+      },
+      "cli_faster": 6,
+      "cpu_s": {
+        "before": 348.679937,
+        "after": 298.302836,
+        "pct": -14.45
+      },
+      "wall_s": {
+        "before": 283.757433,
+        "after": 309.896837,
+        "pct": 9.21
+      }
+    },
+    "sequential": {
+      "n": 12,
+      "median_cli_s": {
+        "before": 11.493496,
+        "after": 12.392093,
+        "pct": 7.82
+      },
+      "median_preview_s": {
+        "before": 2.216462,
+        "after": 2.530337,
+        "pct": 14.16
+      },
+      "median_cpu_s": {
+        "before": 10.096904,
+        "after": 12.307217,
+        "pct": 21.89
+      },
+      "median_read_s": {
+        "before": 0.22595,
+        "after": 0.415473,
+        "pct": 83.88
+      },
+      "median_publish_s": {
+        "before": 0.227493,
+        "after": 0.504957,
+        "pct": 121.97
+      },
+      "cli_faster": 5,
+      "cpu_s": {
+        "before": 184.818337,
+        "after": 203.148843,
+        "pct": 9.92
+      },
+      "wall_s": {
+        "before": 181.987927,
+        "after": 236.360541,
+        "pct": 29.88
+      }
+    },
+    "first_five": {
+      "n": 30,
+      "median_cli_s": {
+        "before": 10.520998,
+        "after": 11.342919,
+        "pct": 7.81
+      },
+      "median_preview_s": {
+        "before": 2.523083,
+        "after": 2.484965,
+        "pct": -1.51
+      },
+      "median_cpu_s": {
+        "before": 12.329764,
+        "after": 12.03935,
+        "pct": -2.36
+      },
+      "median_read_s": {
+        "before": 0.281614,
+        "after": 0.436197,
+        "pct": 54.89
+      },
+      "median_publish_s": {
+        "before": 0.061546,
+        "after": 0.105446,
+        "pct": 71.33
+      },
+      "cli_faster": 11,
+      "cpu_s": {
+        "before": 533.498274,
+        "after": 501.451679,
+        "pct": -6.01
+      },
+      "wall_s": {
+        "before": 465.745359,
+        "after": 546.257378,
+        "pct": 17.29
+      }
+    },
+    "abba": {
+      "n": 12,
+      "median_cli_s": {
+        "before": 6.439011,
+        "after": 6.725857,
+        "pct": 4.45
+      },
+      "median_preview_s": {
+        "before": 1.681695,
+        "after": 1.71231,
+        "pct": 1.82
+      },
+      "median_cpu_s": {
+        "before": 7.972848,
+        "after": 7.232888,
+        "pct": -9.28
+      },
+      "median_read_s": {
+        "before": 0.234653,
+        "after": 0.194829,
+        "pct": -16.97
+      },
+      "median_publish_s": {
+        "before": 0.037372,
+        "after": 0.039593,
+        "pct": 5.94
+      },
+      "cli_faster": 7,
+      "cpu_s": {
+        "before": 147.052767,
+        "after": 121.769053,
+        "pct": -17.19
+      },
+      "wall_s": {
+        "before": 121.252705,
+        "after": 123.334751,
+        "pct": 1.72
+      }
+    },
+    "all": {
+      "n": 42,
+      "median_cli_s": {
+        "before": 9.561938,
+        "after": 9.744034,
+        "pct": 1.9
+      },
+      "median_preview_s": {
+        "before": 2.26647,
+        "after": 2.325593,
+        "pct": 2.61
+      },
+      "median_cpu_s": {
+        "before": 10.479983,
+        "after": 10.145895,
+        "pct": -3.19
+      },
+      "median_read_s": {
+        "before": 0.259772,
+        "after": 0.352645,
+        "pct": 35.75
+      },
+      "median_publish_s": {
+        "before": 0.05458,
+        "after": 0.069952,
+        "pct": 28.16
+      },
+      "cli_faster": 18,
+      "cpu_s": {
+        "before": 680.551041,
+        "after": 623.220732,
+        "pct": -8.42
+      },
+      "wall_s": {
+        "before": 586.998064,
+        "after": 669.592128,
+        "pct": 14.07
+      }
+    }
+  },
+  "vtune": {
+    "reference": {
+      "iterations": 32,
+      "instructions": 14380800000,
+      "sha_instructions": 11582400000,
+      "sha_cpu_s": 2.122024
+    },
+    "executables": {
+      "iterations": 32,
+      "instructions": 10898400000,
+      "sha_instructions": 8505600000,
+      "sha_cpu_s": 1.24504
+    }
+  },
+  "total": {
+    "positive_runs": 480,
+    "primary_runs": 120,
+    "primary_frames": 3960,
+    "negative_runs": 20,
+    "unique_attempts": 1000,
+    "boundary_cases": 1320
+  },
+  "readback": {
+    "inputs": {
+      "files": 145,
+      "bytes": 5731148986
+    },
+    "disks": {
+      "files": 206,
+      "bytes": 29654734209
+    }
+  },
+  "cgroup": {
+    "before": {
+      "low": 0,
+      "high": 0,
+      "max": 53957,
+      "oom": 1,
+      "oom_kill": 1,
+      "oom_group_kill": 0
+    },
+    "after": {
+      "low": 0,
+      "high": 0,
+      "max": 54365,
+      "oom": 1,
+      "oom_kill": 1,
+      "oom_group_kill": 0
+    }
+  }
+}

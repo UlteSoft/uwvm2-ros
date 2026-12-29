@@ -1,0 +1,26 @@
+inline constexpr std::string_view industrial_names[]{
+    "khi-ros2@1.0.0:read:/khi_controller0/khi_publisher/actual_current",
+    "khi-ros2@1.0.0:read:/khi_controller0/khi_publisher/error_info",
+    "melfa-ros2@1.0.0:read:/gpio_controller/controller_type",
+    "melfa-ros2@1.0.0:read:/gpio_controller/hand_io_state",
+    "melfa-ros2@1.0.0:read:/gpio_controller/io_control_mode",
+    "melfa-ros2@1.0.0:read:/gpio_controller/io_unit_state",
+    "melfa-ros2@1.0.0:read:/gpio_controller/misc1_io_state",
+    "melfa-ros2@1.0.0:read:/gpio_controller/misc2_io_state",
+    "melfa-ros2@1.0.0:read:/gpio_controller/misc3_io_state",
+    "melfa-ros2@1.0.0:read:/gpio_controller/plc_link_io_state",
+    "melfa-ros2@1.0.0:read:/gpio_controller/safety_io_state",
+};
+inline constexpr endpoint industrial_endpoints[]{
+    {{0x4db78d9d6c6e606eULL,0x99d83212517ffe7fULL,0x9df383235cdbcf9bULL,0xa427441e9340ad6eULL},0x8e10dcb1u,0u,0u,0x175c4f1au,false,platform_extensions::platform_id::ros2,0},
+    {{0xb672c849941a594fULL,0xf8f1c6606edc3012ULL,0x2e5520f463ef1210ULL,0x139aa35f5c0e4f4eULL},0x8e10dcb1u,0u,0u,0x63c29d6bu,false,platform_extensions::platform_id::ros2,0},
+    {{0x3bb01fe62dc09533ULL,0xb34f2629a391e7e9ULL,0xadd5dc70b0007f61ULL,0xa35802362c2cdc32ULL},0x4102f75au,0u,0u,0xcda9824au,false,platform_extensions::platform_id::ros2,0},
+    {{0x9a5ad7fb43327d64ULL,0x253dea0893c177b1ULL,0xc9c6d2c30bb821c4ULL,0x1baf8cf74257e921ULL},0x4102f75au,0u,0u,0x6f339b5au,false,platform_extensions::platform_id::ros2,0},
+    {{0xf0d79523b955050fULL,0x26823e8ce5914034ULL,0x04bcfb588ed688caULL,0x8228c5aa3bcd7defULL},0x4102f75au,0u,0u,0xe705c540u,false,platform_extensions::platform_id::ros2,0},
+    {{0x2e00e66c6a44ea06ULL,0x1376eef1647b9637ULL,0xfbe5caf0ba9b1065ULL,0xe863b0287ca8e591ULL},0x4102f75au,0u,0u,0x6f339b5au,false,platform_extensions::platform_id::ros2,0},
+    {{0xbea3a8013460c65fULL,0x1af00cb09e7c69f0ULL,0x45bc14ac86e87b27ULL,0xfa42aa27e589734fULL},0x4102f75au,0u,0u,0x6f339b5au,false,platform_extensions::platform_id::ros2,0},
+    {{0x761a4a103331ad55ULL,0xfe5af5dbeeef4edaULL,0xc00ecf5eef1d5977ULL,0xd8fc9c4ae732fdf0ULL},0x4102f75au,0u,0u,0x6f339b5au,false,platform_extensions::platform_id::ros2,0},
+    {{0xa322872a493083f5ULL,0x4124bce0b7873eccULL,0x25bfb3ebc5dcfd61ULL,0x563f1a5ad06f1262ULL},0x4102f75au,0u,0u,0x6f339b5au,false,platform_extensions::platform_id::ros2,0},
+    {{0x805fafa811758642ULL,0xc2889bf278b8efa5ULL,0x8f883cb5e8eb4ef9ULL,0xf921465f98456af5ULL},0x4102f75au,0u,0u,0x6f339b5au,false,platform_extensions::platform_id::ros2,0},
+    {{0x4e25ec3685cc04a3ULL,0xd1ac9ed217553524ULL,0x26014bd68ba1053bULL,0xea6ec9e72d2dcbfeULL},0x4102f75au,0u,0u,0x6f339b5au,false,platform_extensions::platform_id::ros2,0},
+};

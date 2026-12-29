@@ -1,0 +1,245 @@
+{
+  "hosts": {
+    "x86_64": {
+      "runtime": "7bb905261070d4389d374a81289177d229c4699d34fb1a904203df5b939f2c43",
+      "execution": "native",
+      "memory": {
+        "cases": 212,
+        "unchanged": 164,
+        "initial_receipt": "05edbd621bb3db06ecf7fd01f7d1a783d684436ed119334c8b7b797a8ae38e45",
+        "initial_worker_failures": 0,
+        "worker_cases": 48,
+        "worker_receipt": "4ce9cb742348e56b9716972021408faf964502595fa5e3856b2411560b7d7a47",
+        "worker_runner": "247fc2c8ed314f12d217318efd5cc26508e62d01e652137f308c8f984083ce94",
+        "initial_runner": "479e3f635811ba30a014bd0882f557a7c1b4c1f8bc0c37acc14acd9b2968c27a",
+        "statuses": {
+          "0": 112,
+          "122": 32,
+          "121": 20,
+          "37": 48
+        },
+        "emulator": null
+      },
+      "carriers": {
+        "cases": 72,
+        "client_calls": 14400,
+        "receipt": "7c5ca478e04b7ca6d2b43ae28f9571c2f818d8f8e54f97bc791d2f6facc7e9d0"
+      },
+      "frames": {
+        "cases": 216,
+        "receipt": "20d3321d117c95126bf97e40806f449a9c7f47254b3e8e03fde4ff159ed01605"
+      },
+      "dispatch": {
+        "cases": 72,
+        "receipt": "27fa871aa5501343b431a72b437f2111f6893956a3da0d544c168659a7b38dea"
+      },
+      "codecs": {
+        "cases": 288,
+        "receipt": "ab3ca5f6866c2238b27f3ffb747fb4a6d59112a742fc7e8a77f611df2cd351c9"
+      }
+    },
+    "i686": {
+      "runtime": "b11382de6b28424755e9932369aa9c8813b1361940871b820a8116431de5ebb7",
+      "execution": "native",
+      "memory": {
+        "cases": 212,
+        "unchanged": 164,
+        "initial_receipt": "19f8bef7904f8249b5184543df1fc8821adb26fe684c6c2581e576baacff69c5",
+        "initial_worker_failures": 0,
+        "worker_cases": 48,
+        "worker_receipt": "6b71c3b078508192cc7a758354c8fea125c862578883ac7e3f44790c80c14a58",
+        "worker_runner": "247fc2c8ed314f12d217318efd5cc26508e62d01e652137f308c8f984083ce94",
+        "initial_runner": "479e3f635811ba30a014bd0882f557a7c1b4c1f8bc0c37acc14acd9b2968c27a",
+        "statuses": {
+          "0": 112,
+          "122": 32,
+          "121": 20,
+          "37": 48
+        },
+        "emulator": null
+      },
+      "carriers": {
+        "cases": 72,
+        "client_calls": 14400,
+        "receipt": "0adf72b9a29ab18fe72f4d55fcd3650db69d14bc4ed48d134a46cbad7d29c782"
+      },
+      "frames": {
+        "cases": 216,
+        "receipt": "ba49b42be687844d0c72e1b8221b3309069305512cbd1281423878b39de318a1"
+      },
+      "dispatch": {
+        "cases": 72,
+        "receipt": "b73ed23f8e11f429ac674494eb26b7ff1fd02e78942c1b6413d4792ffaa98f38"
+      },
+      "codecs": {
+        "cases": 288,
+        "receipt": "903fcf963573765bfaf2a32c087458778332343245682f0998813c438f1e1b24"
+      }
+    },
+    "aarch64": {
+      "runtime": "ba6678dba55b6d8f3fe7f0d0f403dfdfa5afe3fed7c4b389e37636938293b6ef",
+      "execution": "qemu-linux-user",
+      "memory": {
+        "cases": 212,
+        "unchanged": 164,
+        "initial_receipt": "cc26e32d99f1adeb85cc81d29bd815e50f87e1f6b0ee9d7f1ec7b51bd5d73e55",
+        "initial_worker_failures": 11,
+        "worker_cases": 48,
+        "worker_receipt": "4290630367bfbcf17c948b8b0d510ee774984e34de98290c47de6fc76bc367f7",
+        "worker_runner": "247fc2c8ed314f12d217318efd5cc26508e62d01e652137f308c8f984083ce94",
+        "initial_runner": "7b906cc582dae2408f99959fcd9bbdc81f95b33cfc2f4a1648ac67ddafe2fda8",
+        "statuses": {
+          "0": 112,
+          "122": 32,
+          "121": 20,
+          "37": 48
+        },
+        "emulator": {
+          "mode": "linux-user",
+          "cpu": "max",
+          "binary": "d1e62de58bc53965da495299ed52788620f23850e59b4dfdc0fd7371d51d601a"
+        }
+      },
+      "mte": {
+        "cases": 332,
+        "unchanged": 284,
+        "initial_receipt": "29290108d2ea04a5b4c78575a8e717acd6ca0023b33433d81c46670d9e7fe308",
+        "initial_worker_failures": 24,
+        "worker_cases": 48,
+        "worker_receipt": "2a02a303ace96956b0f85e637706d751209ffb6fae96142db017e055a867dcab",
+        "worker_runner": "247fc2c8ed314f12d217318efd5cc26508e62d01e652137f308c8f984083ce94",
+        "initial_runner": "7b906cc582dae2408f99959fcd9bbdc81f95b33cfc2f4a1648ac67ddafe2fda8",
+        "statuses": {
+          "0": 64,
+          "122": 200,
+          "121": 20,
+          "37": 48
+        },
+        "emulator": {
+          "mode": "linux-user",
+          "cpu": "max",
+          "binary": "d1e62de58bc53965da495299ed52788620f23850e59b4dfdc0fd7371d51d601a",
+          "hwcap2": "0xbff47fc77fff"
+        }
+      },
+      "carriers": {
+        "cases": 72,
+        "client_calls": 14400,
+        "receipt": "5c597d54263b9c7c807c955f40ef054cf99e2eb884b778fc7e1c48d9282e3e0f"
+      },
+      "frames": {
+        "cases": 216,
+        "receipt": "daf4853a646eac7e86947df94496fd38914f1f639bb972647832ca81c00f7610"
+      },
+      "dispatch": {
+        "cases": 72,
+        "receipt": "5d2d02b3bdd7119e2e773ed1685791737500de4dae1b7f280a6bba7188edbf0b"
+      },
+      "codecs": {
+        "cases": 288,
+        "receipt": "a8079ed1a06c2e50b4017610b5fe9339885516adcada18e3842942e12437812a"
+      },
+      "tagged": {
+        "cases": 72,
+        "receipt": "687a21827c7255f924721adf07bac82d84c024b83d5efb055130e49ff0c015c3"
+      }
+    },
+    "armhf": {
+      "runtime": "92e50ff8521c2abda148f7a536280c925c21978bd0bf87dfbe39fa8a7bc868fa",
+      "execution": "qemu-linux-user",
+      "memory": {
+        "cases": 212,
+        "unchanged": 164,
+        "initial_receipt": "495a23109d396438735359eb8138dab011ec8ec3bfd83f4bab75084a2e71544a",
+        "initial_worker_failures": 23,
+        "worker_cases": 48,
+        "worker_receipt": "a56e8b3f8f2b89c967c1fa7ccbba499dcbf749ab5f8e65db501c1b97226f694a",
+        "worker_runner": "247fc2c8ed314f12d217318efd5cc26508e62d01e652137f308c8f984083ce94",
+        "initial_runner": "7b906cc582dae2408f99959fcd9bbdc81f95b33cfc2f4a1648ac67ddafe2fda8",
+        "statuses": {
+          "0": 112,
+          "122": 32,
+          "121": 20,
+          "37": 48
+        },
+        "emulator": {
+          "mode": "linux-user",
+          "cpu": "max",
+          "binary": "fa252357f6314be227945e79a4882c528bf5077768024dbe1972c7e39d0cb4b4"
+        }
+      },
+      "carriers": {
+        "cases": 72,
+        "client_calls": 14400,
+        "receipt": "a5f871c01756206fbc052d5cd8ed0c96aa2fee8e165f27709b8f04422db977de"
+      },
+      "frames": {
+        "cases": 216,
+        "receipt": "a5c020b8d7601ad38d83140e36e85d0243d866debf41bcb55a537754f23901e3"
+      },
+      "dispatch": {
+        "cases": 72,
+        "receipt": "c5cfb1c1b02701ed4b9342643fd41c8cdeed452c985d231ce9e3ba072a22277e"
+      },
+      "codecs": {
+        "cases": 288,
+        "receipt": "536b50c885633b9d5fad10ac4b33cd6d08e0adf6056501f2857121fb27591f60"
+      }
+    },
+    "arm": {
+      "runtime": "8e6f3716c9c5be6e38546cce0d4bd53bd92ac6a03bfa953b2a33dd09a06a4bd1",
+      "execution": "qemu-linux-user",
+      "memory": {
+        "cases": 212,
+        "unchanged": 164,
+        "initial_receipt": "7817ec396b4b6617c9fa72a7d520a2db0d34bda1b52b72354333656a4a7fbaec",
+        "initial_worker_failures": 24,
+        "worker_cases": 48,
+        "worker_receipt": "22b804732db917a54740c2068a71b9cecb0a4e0f607dc0ebadc3e7d8fbaef4e0",
+        "worker_runner": "247fc2c8ed314f12d217318efd5cc26508e62d01e652137f308c8f984083ce94",
+        "initial_runner": "7b906cc582dae2408f99959fcd9bbdc81f95b33cfc2f4a1648ac67ddafe2fda8",
+        "statuses": {
+          "0": 112,
+          "122": 32,
+          "121": 20,
+          "37": 48
+        },
+        "emulator": {
+          "mode": "linux-user",
+          "cpu": "max",
+          "binary": "fa252357f6314be227945e79a4882c528bf5077768024dbe1972c7e39d0cb4b4"
+        }
+      },
+      "carriers": {
+        "cases": 72,
+        "client_calls": 14400,
+        "receipt": "66653fa492d7080b21c879f0c7679722c10c829b3812adc99fc4355cbac8b4b4"
+      },
+      "frames": {
+        "cases": 216,
+        "receipt": "52335ec8590eb28fc5ac873a7142e34225b2a593bc876d5aab7ea7cfeda6c901"
+      },
+      "dispatch": {
+        "cases": 72,
+        "receipt": "f536fda4278e4bbfc8df9a17914a9a2b612a1cf526671d75818b9d2a6d9670d3"
+      },
+      "codecs": {
+        "cases": 288,
+        "receipt": "46c0edc80a3467d4acbc3c23f5fac5206b32970af1d64d65dfb9ca90479541c7"
+      }
+    }
+  },
+  "total": 4704,
+  "source_digests": [
+    "479e3f635811ba30a014bd0882f557a7c1b4c1f8bc0c37acc14acd9b2968c27a",
+    "7b906cc582dae2408f99959fcd9bbdc81f95b33cfc2f4a1648ac67ddafe2fda8",
+    "247fc2c8ed314f12d217318efd5cc26508e62d01e652137f308c8f984083ce94"
+  ],
+  "memory_per_arch": 212,
+  "carrier_per_arch": 72,
+  "mte_aarch64": 332,
+  "paired_source_files": 4284,
+  "arm_hardware_verified": false,
+  "all_memory_verified": true,
+  "all_carrier_replays_verified": true
+}

@@ -1,0 +1,63 @@
+{
+  "hosts": {
+    "x86_64": {
+      "imports": 383,
+      "groups": 38,
+      "memory_callers": 10,
+      "secondary_sdk": 8,
+      "indexed-state": 12,
+      "indexed-private": 432,
+      "indexed-shared": 432,
+      "indexed-bridge-private": 216,
+      "indexed-bridge-shared": 216
+    },
+    "i686": {
+      "imports": 383,
+      "groups": 38,
+      "memory_callers": 8,
+      "secondary_sdk": 8,
+      "indexed-state": 12,
+      "indexed-private": 432,
+      "indexed-shared": 432,
+      "indexed-bridge-private": 216,
+      "indexed-bridge-shared": 216
+    },
+    "aarch64": {
+      "state-arm-mte": 12,
+      "state-software": 12,
+      "memory_indices": 76,
+      "imports": 383,
+      "groups": 38,
+      "secondary_sdk": 8,
+      "memory_callers": 10
+    },
+    "armhf": {
+      "state-software": 12,
+      "memory_indices": 76,
+      "imports": 383,
+      "groups": 38,
+      "secondary_sdk": 8,
+      "memory_callers": 8
+    },
+    "arm": {
+      "state-software": 12,
+      "memory_indices": 76,
+      "imports": 383,
+      "groups": 38,
+      "secondary_sdk": 8,
+      "memory_callers": 8
+    }
+  },
+  "vm": {
+    "x86_64": "7bb905261070d4389d374a81289177d229c4699d34fb1a904203df5b939f2c43",
+    "i686": "b11382de6b28424755e9932369aa9c8813b1361940871b820a8116431de5ebb7",
+    "aarch64": "ba6678dba55b6d8f3fe7f0d0f403dfdfa5afe3fed7c4b389e37636938293b6ef",
+    "armhf": "92e50ff8521c2abda148f7a536280c925c21978bd0bf87dfbe39fa8a7bc868fa",
+    "arm": "8e6f3716c9c5be6e38546cce0d4bd53bd92ac6a03bfa953b2a33dd09a06a4bd1"
+  },
+  "runs": 3128,
+  "source": "7e20ea3292998827f3bd316b42cc5ce973401074a093eac2e804196afc056215",
+  "header": "d68b757fb9cb0f71043e6ab900a1ada61a17d305b4d76cebf5aa7168605eed32",
+  "memory": "e594e90bfd6ae64c47f17d819693f49b0b9a1f6078e4dfb96d641e23938e2d11",
+  "arm_aot_policy": "debug"
+}

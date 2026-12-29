@@ -1,0 +1,21 @@
+Function,CPU Time,CPU Time:Effective Time,CPU Time:Spin Time,CPU Time:Overhead Time,Instructions Retired,Microarchitecture Usage(%),Microarchitecture Usage:Microarchitecture Usage(%),Microarchitecture Usage:CPI Rate,Module,Function (Full),Source File,Start Address
+llvm::Value::getValueID,0.265873,0.265873,0.0,0.0,852000000,78.0,78.0,0.174648,uwvm2-ros,llvm::Value::getValueID(void) const,[Unknown],0x4f4c830
+[Outside any known module],0.197421,0.197421,0.0,0.0,496800000,32.3,32.3,0.371981,[Unknown],[Outside any known module],[Unknown],0x0
+llvm::User::getOperandList,0.164683,0.164683,0.0,0.0,588000000,72.1,72.1,0.167347,uwvm2-ros,llvm::User::getOperandList(void) const,[Unknown],0x4f69560
+(anonymous namespace)::Verifier::visitInstruction,0.137897,0.137897,0.0,0.0,720000000,71.5,71.5,0.086667,uwvm2-ros,(anonymous namespace)::Verifier::visitInstruction(llvm::Instruction&),[Unknown],0x8c0f980
+llvm::Expected<unsigned long>::getStorage,0.113095,0.113095,0.0,0.0,765600000,100.0,100.0,0.065831,uwvm2-ros,llvm::Expected<unsigned long>::getStorage(void),[Unknown],0x611a1f0
+(anonymous namespace)::BitcodeReader::parseFunctionBody,0.102183,0.102183,0.0,0.0,225600000,44.6,44.6,0.393617,uwvm2-ros,(anonymous namespace)::BitcodeReader::parseFunctionBody(llvm::Function*),[Unknown],0x7ec1250
+llvm::simplify_type<llvm::Value const* const>::getSimplifiedValue,0.086310,0.086310,0.0,0.0,530400000,100.0,100.0,0.081448,uwvm2-ros,llvm::simplify_type<llvm::Value const* const>::getSimplifiedValue(llvm::Value const* const&),[Unknown],0x4f4c730
+"llvm::ilist_detail::node_base_prevnext<llvm::ilist_node_base<(bool)0, llvm::BasicBlock>, (bool)0>::getNext",0.084325,0.084325,0.0,0.0,144000000,52.9,52.9,0.450000,uwvm2-ros,"llvm::ilist_detail::node_base_prevnext<llvm::ilist_node_base<(bool)0, llvm::BasicBlock>, (bool)0>::getNext(void) const",[Unknown],0x4f4d8b0
+llvm::Instruction::getMetadata,0.082341,0.082341,0.0,0.0,1089600000,79.1,79.1,0.030837,uwvm2-ros,llvm::Instruction::getMetadata(unsigned int) const,[Unknown],0x4f575a0
+llvm::densemap::detail::used,0.082341,0.082341,0.0,0.0,468000000,92.0,92.0,0.092308,uwvm2-ros,"llvm::densemap::detail::used(unsigned int const*, unsigned long)",[Unknown],0x4f5db90
+llvm::User::getOperand,0.071429,0.071429,0.0,0.0,727200000,71.5,71.5,0.029703,uwvm2-ros,llvm::User::getOperand(unsigned int) const,[Unknown],0x4f68040
+llvm::Value::getContext,0.070437,0.070437,0.0,0.0,144000000,99.1,99.1,0.183333,uwvm2-ros,llvm::Value::getContext(void) const,[Unknown],0x4f4d9e0
+llvm::Value::getType,0.069444,0.069444,0.0,0.0,163200000,56.6,56.6,0.279412,uwvm2-ros,llvm::Value::getType(void) const,[Unknown],0x4f4baf0
+llvm::SmallVectorBase<unsigned int>::size,0.062500,0.062500,0.0,0.0,652800000,62.8,62.8,0.095588,uwvm2-ros,llvm::SmallVectorBase<unsigned int>::size(void) const,[Unknown],0x9e67cf0
+llvm::densemap::detail::mix,0.061508,0.061508,0.0,0.0,280800000,89.8,89.8,0.188034,uwvm2-ros,llvm::densemap::detail::mix(unsigned long),[Unknown],0x4f5dc40
+llvm::SimpleBitstreamCursor::Read,0.060516,0.060516,0.0,0.0,312000000,100.0,100.0,0.092308,uwvm2-ros,llvm::SimpleBitstreamCursor::Read(unsigned int),[Unknown],0x7eab9e0
+__memset_avx2_unaligned_erms,0.055556,0.055556,0.0,0.0,168000000,50.0,50.0,0.185714,libc.so.6,__memset_avx2_unaligned_erms,memset-vec-unaligned-erms.S,0x1985c0
+llvm::Type::getTypeID,0.055556,0.055556,0.0,0.0,362400000,55.1,55.1,0.092715,uwvm2-ros,llvm::Type::getTypeID(void) const,[Unknown],0x4f4c100
+llvm::User::getIntrusiveOperands,0.054563,0.054563,0.0,0.0,465600000,88.5,88.5,0.082474,uwvm2-ros,llvm::User::getIntrusiveOperands(void) const,[Unknown],0x4f695d0
+llvm::Instruction::getDbgRecordRange,0.052579,0.052579,0.0,0.0,72000000,41.7,41.7,0.466667,uwvm2-ros,llvm::Instruction::getDbgRecordRange(void) const,[Unknown],0x7f49db0

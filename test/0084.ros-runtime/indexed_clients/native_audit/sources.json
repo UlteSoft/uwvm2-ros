@@ -1,0 +1,295 @@
+{
+  "archives": {
+    "ai-client@0.3.3": {
+      "sha256": "4a4f74ed0da3b4a4410ff6ed1c5f4fff5eff31d8b28d511105ec9d1214ea83e8",
+      "tree": "87e099cc313feff2113f80d6237d92a93b92c873cacbea1a0360c34e5b9e4202",
+      "url": "https://codeload.github.com/hello-robot/stretch_ai/tar.gz/443118775f4c768b7d17c6aa17148136e6bbb018"
+    },
+    "body4@2026.10.21.2": {
+      "sha256": "8236d14d9e3160630e9d643ddea7d6fcab8960cea88e89f9d01640c81795fdf4",
+      "tree": "2a31224117ae3f81362f054e21a67ec4d6ce996d0fb060e69d0c49e90e39aed5",
+      "url": "https://files.pythonhosted.org/packages/d2/9e/d0982025e01e76ec6b9ccdc5d900035134c1ab653cc42a54bad2850e4b97/hello_robot_stretch4_body-2026.10.21.2-py3-none-any.whl"
+    },
+    "body4@2026.11.2": {
+      "sha256": "bc75c30dd8d0a64dfe2c87d504331fba7782584da88efcc636fb297130aaf9ef",
+      "tree": "f5d40bda2dcd8c1d5ce870f7c60dbb2a1a25ce562b93995b4abacc0117e6ae41",
+      "url": "https://files.pythonhosted.org/packages/04/c4/786d86a5c77af8110a642a816ec6fda9b048d8fef66c96618d2d824222b9/hello_robot_stretch4_body-2026.11.2-py3-none-any.whl"
+    },
+    "body4@2026.5.27": {
+      "sha256": "afd331abbf904fe105f39f3d7e637bfabb4b68e3d36b2dd2b29b3efe4812e803",
+      "tree": "afd5519a29d1e8664673fdaf0ebaa783d25605d56f68ca3e0168afe9abd788c1",
+      "url": "https://files.pythonhosted.org/packages/d1/ae/8acddeae9182cb84b2d2369f0fc76fb58bfd22c92b76f3086936e9c11a29/hello_robot_stretch4_body-2026.5.27-py3-none-any.whl"
+    },
+    "body4@2026.6.25": {
+      "sha256": "f57a9957597e729c54c014eef6b7929a51e12f177fcc4f52761b931a61add887",
+      "tree": "6e2f4c5926203871e00a910ca587869b3397bb8aca5e7f8ab09cf41f8643acb4",
+      "url": "https://files.pythonhosted.org/packages/b7/50/1c6c918f15959a96076e267965b3e41ecfbea06626c334b3786847c4829f/hello_robot_stretch4_body-2026.6.25-py3-none-any.whl"
+    },
+    "body@0.0.9": {
+      "sha256": "f915b8277e8348a8a13946a89b1b538b73a424ea76f3799364c2965d6eb184f5",
+      "tree": "a9914cbde55e93adfe58f4e2c7cfab2583ddd0a27edc5f39b51429d9616eb666",
+      "url": "https://files.pythonhosted.org/packages/24/d6/82677117e6b9e9fb555a0ece927df2478b4bacbf3d28aa0ff53bc7b207dd/hello_robot_stretch_body-0.0.9-py2-none-any.whl"
+    },
+    "body@0.1.2": {
+      "sha256": "599d67e8ecc3cf500e35438159ba42a1d75b0d96d3e1d0d0666888023a5e601e",
+      "tree": "3b2ca21ca33c0dd8309a4216d6043ae5578df003230718b9ce36c0d9c1f801f3",
+      "url": "https://files.pythonhosted.org/packages/0f/63/9bf040bc201de7cb9ee4d1f679d48922167b6697faf93092f50b3bec3b21/hello_robot_stretch_body-0.1.2-py2-none-any.whl"
+    },
+    "body@0.1.9": {
+      "sha256": "9027fb67c5f70d74626545b5db4fb59969d7c26e95dfe059a83c1a31dc0cc9b2",
+      "tree": "5113590f9e3f8d2c04b92a9026c0d1f7fa1de71d08888bda0fa2856a92923cb8",
+      "url": "https://files.pythonhosted.org/packages/e5/79/89892a0f8d12f6dd41e2b7e422eee65d9c1353da1c6277e57fc974553cfc/hello_robot_stretch_body-0.1.9-py2-none-any.whl"
+    },
+    "body@0.3.5.dev0": {
+      "sha256": "2fbce0ea3e34651a3a67eb5c5965e8264f25d41cce109cd42e8442821949b1ae",
+      "tree": "4b45925d613d70f0f3258cca9f9f56afdf95ef014a4d7b6000a619f254896aa7",
+      "url": "https://files.pythonhosted.org/packages/ed/b3/664a14fa3207fe09a35f4a8947b3db5bc11d502df602cfa4d8ea7e383628/hello_robot_stretch_body-0.3.5.dev0-py3-none-any.whl"
+    },
+    "body@0.3.5.dev2": {
+      "sha256": "07a38a91893cab0477c6c8fdd182bf8163f44936c72e5e71dd82a91a5836a779",
+      "tree": "1fb4b5d4a4e3db4581bc8474774a495d3f54a9c857cc7f968bb95f8571462c79",
+      "url": "https://files.pythonhosted.org/packages/ac/6f/2430d932f10ca55e7378b235638e9ee38dc9061d86bd9ddc013a7926694c/hello_robot_stretch_body-0.3.5.dev2-py3-none-any.whl"
+    },
+    "body@0.4.27": {
+      "sha256": "8b8da011b5c962ac17068bd283ffbc046783028cd81cb71ce6b8ffa8d30ab64f",
+      "tree": "71347354af41b025372f1b82434bfb1c8628f9faebf5c675f91dd07bcf69351b",
+      "url": "https://files.pythonhosted.org/packages/ed/e0/9e60aa9e7f51c42997589ed4eb80cb851da801a83477a5fcc57b0cdc6a72/hello_robot_stretch_body-0.4.27-py3-none-any.whl"
+    },
+    "body@0.7.12": {
+      "sha256": "e44587643c18f627ee82b4d368647ed8b5bd11f8d7ae22620101375d8a4d32d8",
+      "tree": "f4d552ea9e41554e2beaeac69e970b7ec6a677d9bdeb67847ca7ce7515b29000",
+      "url": "https://files.pythonhosted.org/packages/b1/4b/c8c52a92f73c54cae336cd0b7050482382ed408ea7fb0e39eb32b78a1fc7/hello_robot_stretch_body-0.7.12-py3-none-any.whl"
+    },
+    "body@0.7.2": {
+      "sha256": "4511c12f86792b246be77b3a513948849fed3020ada967d2f49962f3b26ee69e",
+      "tree": "b7ef82dd9f2a79742c3eaef06e24df0d0276a1fe9ae3b8d80774a19d354a3784",
+      "url": "https://files.pythonhosted.org/packages/dc/8a/b6dccba12e4a9b76d4570af1453a4adfee0421aef1465b0cdea5a846ec5c/hello_robot_stretch_body-0.7.2-py3-none-any.whl"
+    },
+    "body@0.7.31": {
+      "sha256": "c4e73403e125afdb613d806a073f7c8d1fe4566e2fef9091c101e58a634844f8",
+      "tree": "0871c7f4b9594df589b7261d1a1be373afa8f69b29c6a5a00c5e8e99d1497990",
+      "url": "https://files.pythonhosted.org/packages/00/70/7b263201d3815bedf81a588857466effbcf5c2c8931d50f29a1596d2b7d8/hello_robot_stretch_body-0.7.31-py3-none-any.whl"
+    },
+    "drfl-v3@1.33.5": {
+      "sha256": "6c955ca95177af6beaf5afbe9c2a768f343395bc15108780e3a5ec6b429a371f",
+      "tree": "3153e84a41f2cf9e1a078a1cfc66b0f3e7b71a6785b35bf16009b12cc703ea25",
+      "url": "https://codeload.github.com/DoosanRobotics/API-DRFL/tar.gz/f2e3c641cdafc32599bf7a83022408aa5e275119"
+    },
+    "jaco-v1.2.1@1.2.1": {
+      "sha256": "1ffce8c7342fbea20a5f6a35ad8171a9f07f5f42a36796797ef63014d302c88f",
+      "tree": "6ed9321cca436950d2d2de45e589d22a422e6c16203674d8d5a67eebca33196c",
+      "url": "https://codeload.github.com/Kinovarobotics/kinova-ros/tar.gz/02a11b6ab8f2daf21ba464730723d308a041256f"
+    },
+    "libfranka@0.12.1": {
+      "sha256": "ed8464c3fe198b24764a0bd5bc5a931423dc90fa0b3ad7baeec03321e2ff2c82",
+      "tree": "f33dbc44bb365028806005cb862ea33461232168defdd1bb662fe4b68002801d",
+      "url": "https://codeload.github.com/frankarobotics/libfranka/tar.gz/d0c9f3ce102ad6f26fbbc767a9895d85077ba668"
+    },
+    "libfranka@0.20.4": {
+      "sha256": "f2b93fcaf477ccab7dc8b3711594bda5b21286fecf9a88d2be6854077cc93a3a",
+      "tree": "e849f7df9168544efc497bcaf298475af771f7883ef5ddf84115090109190c81",
+      "url": "https://codeload.github.com/frankarobotics/libfranka/tar.gz/95b406f47c97cedfbe426c04d8fb7f83a9885e1c"
+    },
+    "libfranka@0.21.3": {
+      "sha256": "3de008ee89e117437517c6c17d8d0117c2174c2cd594b58e50d808a31e0caaf5",
+      "tree": "9e8e8a17fdcf6018a2f37b05fdbab3a77f3c218937172a1e2aed3d22d6b0a801",
+      "url": "https://codeload.github.com/frankarobotics/libfranka/tar.gz/85912fe02258d8cb811d3eff1f11e52ce89e3217"
+    },
+    "libfranka@0.6.0": {
+      "sha256": "f20c56eb740a6d79be5077de0ec8aaa9ff17dc690d7d07ddc01de236061c1d54",
+      "tree": "71562132e88071954cd9195f9bc5c41e2ee5fc4be7b1ef37fd052d94b4f85e32",
+      "url": "https://codeload.github.com/frankarobotics/libfranka/tar.gz/2b99ab93298eff2e653fdacc51835ff9177e7cd2"
+    },
+    "mujoco4@2026.5.7": {
+      "sha256": "af6ed8afeef018f7deb7940cafb9993d80ec7744a4cb539f144ac40f66ad1366",
+      "tree": "ef46c5b1ad31809127b01058171904addf1669c1af6924264eb69d6a458ca11d",
+      "url": "https://codeload.github.com/hello-robot/stretch4_mujoco/tar.gz/f4de3647a6e2392db16093161af6e6d5c6022681"
+    },
+    "mujoco@0.5.0": {
+      "sha256": "f45eb48d001822eff8bfb0edafbb46d90e27f4ba2029b04a6a86298dafab40cd",
+      "tree": "9adbf0fc13f5c0963f40a20e69934c88718335004954b0183f036ee8e29c1def",
+      "url": "https://codeload.github.com/hello-robot/stretch_mujoco/tar.gz/c78d6a1cd79bb5ead1b679610299563c1a91124a"
+    },
+    "ur_rtde@1.6.6": {
+      "sha256": "60e3ccfd0fc5874a0d59be6174de98307614758e19f1451a4d5ae21db080f0f1",
+      "tree": "0ac5106ad83dc294426eaa8e0c6c20ed7c190841f3653d943eeb041529820c0b",
+      "url": "https://files.pythonhosted.org/packages/d5/f2/0f7d654501ec64d3e93f7920425c4a078c7259aeec2abb9e2f3615cfd4c6/ur_rtde-1.6.6.tar.gz"
+    }
+  },
+  "common": {
+    "common@0.12.1/research_interface/gripper/types.h": {
+      "sha256": "f37afe4c1b4ab0b651706faed7e57e1c5542dc7b5840abcec06659a4ab22ac36",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/dd768c882855801b64b37ab82a05a4db11fa8166/include/research_interface/gripper/types.h"
+    },
+    "common@0.12.1/research_interface/robot/error.h": {
+      "sha256": "a48665b5fc3c60807f25b9360a99d195eafcca3e8722349041d1df0c43952894",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/dd768c882855801b64b37ab82a05a4db11fa8166/include/research_interface/robot/error.h"
+    },
+    "common@0.12.1/research_interface/robot/rbk_types.h": {
+      "sha256": "6e854cd9a49e4b677385fdca8772ae030b1fd1e17edd8e29f1a7b760a119d9f2",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/5adeec6566d6badf5a7ed99326ee212103328bf1/include/research_interface/robot/rbk_types.h"
+    },
+    "common@0.12.1/research_interface/robot/service_traits.h": {
+      "sha256": "d52291ea4465d44b8e51bc284d1c054c05dc084c1f6aa60665b278b3d606d316",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/dd768c882855801b64b37ab82a05a4db11fa8166/include/research_interface/robot/service_traits.h"
+    },
+    "common@0.12.1/research_interface/robot/service_types.h": {
+      "sha256": "536de4ce28fd7244b881b419ce41c45a7d0599089c50beb93d078d95c0ba554f",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/5adeec6566d6badf5a7ed99326ee212103328bf1/include/research_interface/robot/service_types.h"
+    },
+    "common@0.12.1/research_interface/vacuum_gripper/types.h": {
+      "sha256": "f98875f7ed7b4b657a7f755371df9cdb456be7bf57a664889ebcf0afae5520d4",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/dd768c882855801b64b37ab82a05a4db11fa8166/include/research_interface/vacuum_gripper/types.h"
+    },
+    "common@0.20.4/research_interface/gripper/types.h": {
+      "sha256": "a8087d2cb0bf33d71859f0d7b8a61ce5dd7dd39836aae0ac5bede8cbb76c27f6",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/gripper/types.h"
+    },
+    "common@0.20.4/research_interface/robot/error.h": {
+      "sha256": "23701ab61c37332c4158fed55d3e4ad3dba1f5db9492b3ab70034cb5ef137b7a",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/robot/error.h"
+    },
+    "common@0.20.4/research_interface/robot/rbk_types.h": {
+      "sha256": "975f007782d2ad416634e5e764d6a2de1be02e6089e26d58e94a461caaaf10f3",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/robot/rbk_types.h"
+    },
+    "common@0.20.4/research_interface/robot/service_traits.h": {
+      "sha256": "28ddced7a4704383100668fe97beff21d41b99433df2f375074979cbef57a9ee",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/robot/service_traits.h"
+    },
+    "common@0.20.4/research_interface/robot/service_types.h": {
+      "sha256": "e9af4e13a4f6db43676337368528a1c394a2daf8e32171f767c3314fa69deefb",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/robot/service_types.h"
+    },
+    "common@0.20.4/research_interface/vacuum_gripper/types.h": {
+      "sha256": "49ea4af47e81244f7491b82f5a74fdef0d18137bf5a668cb214a1fd34db39745",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/vacuum_gripper/types.h"
+    },
+    "common@0.21.3/research_interface/gripper/types.h": {
+      "sha256": "a8087d2cb0bf33d71859f0d7b8a61ce5dd7dd39836aae0ac5bede8cbb76c27f6",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/gripper/types.h"
+    },
+    "common@0.21.3/research_interface/robot/error.h": {
+      "sha256": "23701ab61c37332c4158fed55d3e4ad3dba1f5db9492b3ab70034cb5ef137b7a",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/robot/error.h"
+    },
+    "common@0.21.3/research_interface/robot/rbk_types.h": {
+      "sha256": "975f007782d2ad416634e5e764d6a2de1be02e6089e26d58e94a461caaaf10f3",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/robot/rbk_types.h"
+    },
+    "common@0.21.3/research_interface/robot/service_traits.h": {
+      "sha256": "28ddced7a4704383100668fe97beff21d41b99433df2f375074979cbef57a9ee",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/robot/service_traits.h"
+    },
+    "common@0.21.3/research_interface/robot/service_types.h": {
+      "sha256": "e9af4e13a4f6db43676337368528a1c394a2daf8e32171f767c3314fa69deefb",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/robot/service_types.h"
+    },
+    "common@0.21.3/research_interface/vacuum_gripper/types.h": {
+      "sha256": "49ea4af47e81244f7491b82f5a74fdef0d18137bf5a668cb214a1fd34db39745",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/2e090a65e51c94a98f9fc82b6ec3d1aa54d0f85f/include/research_interface/vacuum_gripper/types.h"
+    },
+    "common@0.6.0/research_interface/gripper/types.h": {
+      "sha256": "f37afe4c1b4ab0b651706faed7e57e1c5542dc7b5840abcec06659a4ab22ac36",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/dd768c882855801b64b37ab82a05a4db11fa8166/include/research_interface/gripper/types.h"
+    },
+    "common@0.6.0/research_interface/robot/error.h": {
+      "sha256": "77967584bc5999bdc8ca37e9907e5161c3dc12f34b0c81aff476101ea87aeab5",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/405524b9469712bffc3442873b6e7828593a5b4b/include/research_interface/robot/error.h"
+    },
+    "common@0.6.0/research_interface/robot/rbk_types.h": {
+      "sha256": "65cb718541a0793f7285f4a8458fd3ebe0e567fde982cbcfd1c498fd439654b5",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/277a0fc6ce3de03e13d8d537c245d9d95cdae215/include/research_interface/robot/rbk_types.h"
+    },
+    "common@0.6.0/research_interface/robot/service_traits.h": {
+      "sha256": "3e56c3532d48b881a451bc7dad20237fe1763b618c85c0d5cba06d7bcdf16505",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/277a0fc6ce3de03e13d8d537c245d9d95cdae215/include/research_interface/robot/service_traits.h"
+    },
+    "common@0.6.0/research_interface/robot/service_types.h": {
+      "sha256": "a2bec876bdce749c99f401f19e52ad2b0f36dd19440e50c3db2a20dafa19cd72",
+      "url": "https://raw.githubusercontent.com/frankarobotics/libfranka-common/6c99ef99e54b5b3a2f18d45f4b1946c2c80df1a1/include/research_interface/robot/service_types.h"
+    }
+  },
+  "pymycobot": {
+    "DM.py": "1a942a35d3c9ddf36b0fb983254bd5e9bf15c4012ad3ae93a6a0430a2c410e50",
+    "DM_CAN.py": "485634e3cad97b8ba98fbe420b13f99b1d048af8b542b600422ffc809789a284",
+    "Interface.py": "8938ff05a177b4bf3017e8332dec1bc2757016af97cf8491ba2a3f177fca18d2",
+    "Pro320_Modbus.py": "9726280d7400276ddc048870334d47c088612420c7f4953463e1b175912928c8",
+    "__init__.py": "c7df5331b9640f89bd5e31cd6d46abedc9f315f863b6fe1e7e5ca8d31b2c538f",
+    "bluet.py": "4a8d9e27501c8a7cd3a97ccc0797dd2f701be0adcc3526283209d3230c29c94b",
+    "close_loop.py": "d9476604971387f1dccacd4e3c7b17412cc601d99f8b5b0d2d273a35b0300310",
+    "common.py": "429c1b17a8c0dedf57a2d4ff92a4cb23a357acc72397229b276a0232ee8857ac",
+    "conveyor_api.py": "960bb872a46421610c19e443fa5e50b88486f9bed9cd44a67350c7ad186f6214",
+    "dualcobotx.py": "3ff5dbf0f5a74845cbcb2cc359654bb37a7dd35f92050b1dfbaea538c6a15c4b",
+    "elephantrobot.py": "d151ee2bff8bb57c6abda4cfe32c5cbd98ebd8762813dceaa8ceb11076e9093e",
+    "end_control.py": "c0ae802107700b43eaeccac98d11a9f31866552e5871755d67a8933eb595b9ab",
+    "error.py": "0e24efe0c34d26f217ec56568e8f817e5edd503936ec3cd08537bb2abbf1e353",
+    "exoskeleton.py": "0db9efe5f4f27f7f8be477f6d0dc36eed31a16c8c240b05664dab5d6d3a55a6f",
+    "exoskeletonsocket.py": "0626fa7ef92e6324cef49ee6a3b77cfbe47839d09a34d946fc5c5ae753e5ceed",
+    "generate.py": "85d9dbbb92dcffeec76d797a0a050fb6b3efa4b30878329dba3618a3050ffaf0",
+    "genre.py": "9bbfb9d91aa2f27aeda20a403a3598ba240bbb65c799bbefc0e0fcf9a59d53ba",
+    "language.py": "8fdad188d562ac6c08974061be04d533af3e6547e3326694432faa2c93feb922",
+    "log.py": "a6c0ee35d69e2c6859f3c6efc4afa530a66377f710564c5d1073777b7cc4b754",
+    "mecharm.py": "7238b29b2174a973ec20243d86f6833eae6d162d88ea1f2e26a57a7bb78d730f",
+    "mecharm270.py": "605871462bb2a33a8035b194e3cb34d8d539075a6e26d2beb44d585c3bfa5aec",
+    "mecharmsocket.py": "24bb7abbb085ef09d60b263bf9f938cfbbaa8fcb9fabdf156b4e9a894136084a",
+    "mercury.py": "1ef25da281a3aebf3b76c28a87984f774513c7e5a81e44d502a862044f933a34",
+    "mercury_api.py": "807dc76fbd0f63e68b20242bb001a52c164a54e3a32b089f86e35a3916a38d6e",
+    "mercury_arms_socket.py": "93e41269c93f2c0a7ff75f0e38acc8477b6dc56dcb3b439762ce44ca320656d5",
+    "mercury_ros_api.py": "b534904ac3f216ae9662159099321ef70ff939476660e16efd81675cd2cc9f45",
+    "mercurychassis.py": "5ab6c21b118d3147aa2b736d6022c24a2d2c71ec045c46170a78677bd47cab3f",
+    "mercurychassis_api.py": "df20d3a2da225b03155fd5a13f7d729ff6fe4b7e1d6341f969ed4c308551e994",
+    "mercurysocket.py": "ad13ef972dbaf8ee075e70109c9c88fff846a82191e05688bba73fcff6b1ab43",
+    "myagv.py": "ded16b68a451b6a7ddfb6bf329f7dcccce9f86d73f7922705b8de1416a81b715",
+    "myagvapi.py": "761258d31bf98191cfd4691b05c08b731f95c06c1277bc0b17630b28b322511e",
+    "myagvplus.py": "cf0e9ff8d1b8c8160356c4f879ead993163ba76b22065edf94081228c947a48f",
+    "myagvplus_close_loop.py": "d9f4aac31a9f4f3f254a376e694773e034f5bd769e866a16e4777810a84dec00",
+    "myagvplusapi.py": "f82525d8e2a58a458aa6b519405ef5166b1a3ff9ca7c7fa408842277f2212fad",
+    "myagvplussocket.py": "d75f0cb67f4e96b4f14853866b6cc66085d58522fd8b37206c77afd330766b91",
+    "myagvpro.py": "7a26b44196a3b410936eeef02bdcc7c5b943986acf4487680b22ea4e9b12f91d",
+    "myagvpro_bluetooth.py": "738f1ab15389b27625dec4f1232a9f60eceb2c1fe575b40b06581fb4b622eaa7",
+    "myagvpro_socket.py": "cec926faa0d36852008cac0566d8d8e0c49d8cbd10e5055e91625ffa2413c44e",
+    "myarm.py": "c0354d21cfdd6a966189518123f3f03428c5e450c6b06f2e9adf8698b678f545",
+    "myarm_api.py": "66b74ce4d159b92613c472c40ab4a603c19fb402a4c6b98fa9e638d2754a7162",
+    "myarmc.py": "f8537cb1bb1ab6cedec209e1f73c00f3097c76b0c6c0c7ad8727e737fba12f9d",
+    "myarmm.py": "bbd6fe74c1ed1544c73fbcb8b6792a1b0738df374b67f778280a581ac0268913",
+    "myarmm_control.py": "244136cccaab0e991b39f9827b82f6fb737d2f4df36f3c57451de4b0957cdafa",
+    "myarmsocket.py": "e88ca1c949f42f2fe340b53bb217dc05976f5108058e4d35b73e476349dd260b",
+    "mybuddy.py": "931c96b0b0ec0c6734c255259a016036009cfae6e165a00695f8f4612324a32e",
+    "mybuddybluetooth.py": "f5af248c5fbfa6aad9b35e254b58d20f880a7be1c4b5a52bc734e549377baabe",
+    "mybuddyemoticon.py": "ef7f86be1e2f58ae342ae55e2a50ece48fa7b962ed1271ac68b6ec6a239fa03d",
+    "mybuddysocket.py": "b32409f1304e44930d36a3b2a08dce12ed47cef3485d80c61f43fec48090cd8d",
+    "mycobot.py": "879ca9a41d97058b71aa3400033cac353ef77fa287810139b0c5db623b814d97",
+    "mycobot280.py": "7efa8934c17af5af6e32b8e4cba1a1d8bc3d3fe7d27415b7f9c76314169ed20b",
+    "mycobot280rdkx5.py": "11a255641b07dca3bed84de65fc50e97ca8efcb26af566dc855dc8eb2aab6aed",
+    "mycobot280socket.py": "611cdb5597198e0b6db1b0a2eb58c54fbb5ed7454d79dc0ec6901df8a08d446a",
+    "mycobot320.py": "ca8582fa1e9f5e9e75130747739983ebc839afec3496fc40a8998fd766748cee",
+    "mycobot320socket.py": "c6b254a466317f06821c445dc57e8851158ffb2f89a4462affe07f9a525e3523",
+    "mycobotpro630.py": "447a2500e982f90a964b6692793610497e303896d5535e221a8c5ed381a76578",
+    "mycobotsocket.py": "da3775b3e28a0778bcfe4c98fa22b1443553a7459a6be2aeb8bce45f397d2f24",
+    "mypalletizer.py": "cf445b937b472a51a1e677c2e5b7c9423269e12100ac6e7a6058d614216e842f",
+    "mypalletizer260.py": "a3a38cdf11ea024a53b945eb55d4ebdc6ea23ea34761f969b14794b4fa2b12af",
+    "mypalletizersocket.py": "8832bb47fa71bc79d7d81766a7542f8227be0f336b748fa5b80d8fa7af28a9e0",
+    "pro400.py": "3eb4f6899e4acc1beac8e3be9408949e7b86957b650ae0c59e89bf70d9082231",
+    "pro400client.py": "8bdfc924dd0dc1772a57c208c842cc97980c04989c7bb88a0043dffaa528328c",
+    "pro450_close_loop.py": "ec7c0dd45df4064d156ac265e53825bfaf508915ca7ab6ab8073a1799144b3cf",
+    "pro450client.py": "c41d838dbe70ceeaa2685080422adcc68a8531cd3faf7dad892f123795a086aa",
+    "pro630.py": "ed0891ddd3a5613c109053120ce4e725ba95905b67c2592685250fc23f33a309",
+    "pro630client.py": "5601663d5da218669e717d5cd7a59e3f776a9d20eda9393630780054bcddcfbf",
+    "pro630common.py": "30ebdbefb790042f5e4762180be801d2fafc018c81069581e2b48bfafb18a382",
+    "progripper.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "protocol_packet_handler.py": "209cea00a68c05918aa393acdcac253ccf0be52fa4605f8cb7ae74f8fb49ddb2",
+    "public.py": "8e47ffbc3ea539d38f60ade5b5e5a1af1e1d60a3317b9084eb790ef30cf090b9",
+    "robot_info.py": "bd8eca42f684ed518230fca3dad54fde88df811df8fa39619787795d8a3f3a8c",
+    "sms.py": "572ef9aeec9f5e096dcf2b5d0f25af19d32708655e18480e9bef67a9d2109fbc",
+    "tool_coords.py": "1424718779fe0b8b360a2224b80efc54f5ce3022a3df2ec8a0094459b26ea982",
+    "ultraArm.py": "12553b617f36978551c8de6ab5a520027425ac8bb904aab161703bdcd8164888",
+    "ultraArmP1.py": "f7d4f455070f77dcb6d45c74bfbfe0ed0c7b29999bc90e26d9aa0b9e4c51a551",
+    "ultraArmP340.py": "bdc88c4c67aa3fd66fb740f0ef398e202cf087adbfc6b389f3fd82c925e64efe",
+    "ultraarm_p1_base.py": "ef9e39d4195c05caf802ea202a0b9392c0747f676e5f64ce045fbf33eb1d6fa7",
+    "ultraarm_p1_bluetooth.py": "5608ef41545c3afa84f7501acbb9d8cb7de2515dc6ccc31e073f501efd2a2128",
+    "ultraarm_p1_internal.py": "7558a17cf9b9b00782b31b74f6c88d74dd142746a4e232e7ced9eeafc21dd28e",
+    "ultraarm_p1_socket.py": "b8855fb40538ace2fe42874098639b0cd9a4ea857682e1044b7b22bf651acc86",
+    "utils.py": "caf664172fb748a65b5479cba7a907eb6d896da43c2e51a1b160be4faecb127e"
+  }
+}

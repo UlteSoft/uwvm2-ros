@@ -1,0 +1,163 @@
+{
+  "cgroup": "wrosvendor.slice",
+  "memory_max": 68719476736,
+  "swap_max": 0,
+  "filesystem": "ext4",
+  "compiler": {
+    "module": "binaryen/index.js",
+    "direct_ref_manifest": "ac44a722be539c14979814528ae4e57ac33ea2f5665237f7051603d9cbb0d781",
+    "first_read": "22b07fa363c87cd3ef54dd584d8a8e7ffb2f28553f41e0d4cb0d09444bab3e91",
+    "byte_positions_one_based": [
+      10375393,
+      10375421
+    ]
+  },
+  "vm": {
+    "baseline": "7bb905261070d4389d374a81289177d229c4699d34fb1a904203df5b939f2c43",
+    "changed_read": "a1c0fa70fdef0628dd7a61e0e1c34b93fdca281741105c491c2d0d8dbc1caba3",
+    "byte_positions_one_based": [
+      162345953,
+      162345957,
+      162345961,
+      162345981
+    ],
+    "rechecked": {
+      "typed": 33,
+      "examples": 68
+    },
+    "initial_package_batch": "REJECTED",
+    "all_packages_rebuilt": 222,
+    "guard_negative_control": "PASS",
+    "pins": {
+      "build/paired/aarch64/uwvm2-ros": "ba6678dba55b6d8f3fe7f0d0f403dfdfa5afe3fed7c4b389e37636938293b6ef",
+      "build/paired/arm/uwvm2-ros": "8e6f3716c9c5be6e38546cce0d4bd53bd92ac6a03bfa953b2a33dd09a06a4bd1",
+      "build/paired/armhf/uwvm2-ros": "92e50ff8521c2abda148f7a536280c925c21978bd0bf87dfbe39fa8a7bc868fa",
+      "build/paired/i686/uwvm2-ros": "b11382de6b28424755e9932369aa9c8813b1361940871b820a8116431de5ebb7",
+      "build/paired/x86_64/uwvm2-ros": "7bb905261070d4389d374a81289177d229c4699d34fb1a904203df5b939f2c43"
+    },
+    "periodic_samples": 104,
+    "post_run_direct": {
+      "build/paired/x86_64/uwvm2-ros": "7bb905261070d4389d374a81289177d229c4699d34fb1a904203df5b939f2c43",
+      "build/paired/i686/uwvm2-ros": "b11382de6b28424755e9932369aa9c8813b1361940871b820a8116431de5ebb7",
+      "build/paired/aarch64/uwvm2-ros": "ba6678dba55b6d8f3fe7f0d0f403dfdfa5afe3fed7c4b389e37636938293b6ef",
+      "build/paired/armhf/uwvm2-ros": "92e50ff8521c2abda148f7a536280c925c21978bd0bf87dfbe39fa8a7bc868fa",
+      "build/paired/arm/uwvm2-ros": "8e6f3716c9c5be6e38546cce0d4bd53bd92ac6a03bfa953b2a33dd09a06a4bd1"
+    }
+  },
+  "cause": "UNDETERMINED",
+  "unit_tests": 17,
+  "spot": {
+    "identical_runs": 11,
+    "sha256": "13db068a10f7031e4676733f0ad2eed317b41f59383a4c61d6d61a08095ab5ad"
+  },
+  "repeated_fde": {
+    "raw": [
+      {
+        "per_fde_cpu_ns": "7619070",
+        "grouped_cpu_ns": "222625"
+      },
+      {
+        "per_fde_cpu_ns": "8900483",
+        "grouped_cpu_ns": "209380"
+      },
+      {
+        "per_fde_cpu_ns": "10028006",
+        "grouped_cpu_ns": "250670"
+      },
+      {
+        "per_fde_cpu_ns": "9816963",
+        "grouped_cpu_ns": "248658"
+      },
+      {
+        "per_fde_cpu_ns": "9626714",
+        "grouped_cpu_ns": "263073"
+      },
+      {
+        "per_fde_cpu_ns": "10101962",
+        "grouped_cpu_ns": "269502"
+      },
+      {
+        "per_fde_cpu_ns": "10064889",
+        "grouped_cpu_ns": "240999"
+      },
+      {
+        "per_fde_cpu_ns": "10067873",
+        "grouped_cpu_ns": "249314"
+      },
+      {
+        "per_fde_cpu_ns": "9698169",
+        "grouped_cpu_ns": "263755"
+      },
+      {
+        "per_fde_cpu_ns": "8871998",
+        "grouped_cpu_ns": "252944"
+      },
+      {
+        "per_fde_cpu_ns": "8646292",
+        "grouped_cpu_ns": "247303"
+      },
+      {
+        "per_fde_cpu_ns": "8666932",
+        "grouped_cpu_ns": "231377"
+      },
+      {
+        "per_fde_cpu_ns": "8565179",
+        "grouped_cpu_ns": "217880"
+      },
+      {
+        "per_fde_cpu_ns": "8214813",
+        "grouped_cpu_ns": "245267"
+      },
+      {
+        "per_fde_cpu_ns": "8620935",
+        "grouped_cpu_ns": "226088"
+      }
+    ],
+    "median": {
+      "per_fde_cpu_ns": 8900483,
+      "grouped_cpu_ns": 247303
+    }
+  },
+  "archive_negative_controls": [
+    "changed_digest_rejected",
+    "duplicate_field_with_recomputed_digest_rejected"
+  ],
+  "verification_sources": {
+    "V/test/0084.ros-runtime/run_ros_indexed_sdk.py": "14b36c2f6fe03a7fa700e7f0998d94ceaa75f6c31b38aea6e0abfb0e0582fa1a",
+    "V/test/0084.ros-runtime/run_ros_memory_types.py": "247fc2c8ed314f12d217318efd5cc26508e62d01e652137f308c8f984083ce94",
+    "V/test/0084.ros-runtime/run_ros_memory_callers.py": "f2dec62f590f9d413192d8635b40e4876db369617cf20159dd0b20d7bdd0c038",
+    "V/test/0084.ros-runtime/run_ros_memory_indices.py": "bfc50bacc3245cba68f04d4027f8b16efdd40123435c5ecd097406f61ee93c8a",
+    "V/test/0084.ros-runtime/run_ros_secondary_sdk.py": "a820e2922e0a700614f200dab73f6df8b7c37f0f80a577bef560719b9fbf9601",
+    "V/test/0084.ros-runtime/state_workspace_guest.c": "7e20ea3292998827f3bd316b42cc5ce973401074a093eac2e804196afc056215",
+    "V/test/0014.llvm_jit/llvm_jit_eh_frame_records.cc": "72e5497573d4e3067a165124e9cd3de21448ba98e841aa0f626ebc18f8cd2055",
+    "V/third-parties/llvm-runtimes/sources.sha256": "5462908afe3ffd89d3b14c32d89e451fee3ab66499338dbef1fcdcd5872f0142",
+    "V/test/0084.ros-runtime/indexed_clients/vendor_methods.py": "8ba6c359167357fdde8dc663dc07655c91ff1b330524ed5ce879bf14427d8a00",
+    "V/test/0084.ros-runtime/indexed_clients/elephant_contracts.py": "076aaf0a7cac645fb913daf7367432c34ab0557b7d7d7a96704f4c06ee3fafd3",
+    "V/test/0084.ros-runtime/indexed_clients/spot_methods.py": "a9775f6271539e8bf05dc14925c0b0e9984e638fe6cafce12b7818a67bf5bf8c",
+    "V/test/0084.ros-runtime/indexed_clients/as_toolchain.py": "b86058d560a78f76da7474a484459516f8f9f442204894403da942a85fc64ae8",
+    "V/test/0084.ros-runtime/indexed_clients/compare_fields.py": "6252a5a7efe832c3a4bcc2c7f818bfcb05c3f4ae025ec3bedf3bef173c364abc",
+    "V/test/0084.ros-runtime/indexed_clients/direct.py": "4e0733b1e7318bf661b75ad971d297fe584abb6ca9791cf1c7c0a64a99059b7c",
+    "V/test/0084.ros-runtime/indexed_clients/field_clients.py": "b06da782b87a49a8ce0ff46448e4ae2492685865f6e4bf4839476749014462b0",
+    "V/test/0084.ros-runtime/indexed_clients/host_matrix.py": "3aa5560498baed0d0809907e38d65928b72456cd9b13ae8d240199792124d4e1",
+    "V/test/0084.ros-runtime/indexed_clients/kortex_clients.py": "b44844e739895164737b3e6f46ed27660884c6c9ef60c2d2564e12acefa52db7",
+    "V/test/0084.ros-runtime/indexed_clients/platform_matrix.py": "432da990736ec28594fc9d06b2a6a062ef3de1bb0024fedf85eabaa3f89a1046",
+    "V/test/0084.ros-runtime/indexed_clients/relay.py": "567ffb6010a3a14537c0ff19edc28189e4fd6e49c123d172d180c133e3358720",
+    "V/test/0084.ros-runtime/indexed_clients/service_clients.py": "eaac36b728ea6e9e52d132641e4c13d67c8fe5edb0cb9df0831e228011518fbc",
+    "V/test/0084.ros-runtime/indexed_clients/service_matrix.py": "134955b27da66389b1bba0faa7d8f9b136f96d5d026a0012d5fa8783f159cf1d",
+    "V/test/0084.ros-runtime/indexed_clients/packaged_examples.py": "2adf112057cf66d1babdd3fa4ccdac4150221499d2fa51425206c7335631d845",
+    "V/test/0084.ros-runtime/indexed_clients/test_service_bindings.py": "6b9d38ae7d40e3a9d06f3da2fabfbe8fb51ee8fbd9222af5e001c899d67e85a4",
+    "V/test/0084.ros-runtime/indexed_clients/test_verify_matrix.py": "58cd122783a5e7171807c95bda6cae340c9d5abe5822b9a85d2214d5a929766e",
+    "V/test/0084.ros-runtime/indexed_clients/verify_hosts.py": "fd78bdb92a5e170e0ea2daec840fab804ac2d9c91a7780f79331059598f943a2",
+    "V/test/0084.ros-runtime/indexed_clients/verify_matrix.py": "123281e505fac53c9243d5ad9f94c5b624552ff17b52b5736748e2f1cda033a3",
+    "SDK/install/install.py": "5bee6a965eb1fbdc2f787722712ec699f7a6854ff1c9b0ffaff8e43fc49659e4",
+    "SDK/src/platform/generate_ros_services.py": "5467bc95caf6316b9acb965cdabde63c5403fc315d7ed8dc55ae2b7f2dffd20b",
+    "SDK/platform/robot_state/guest.h": "d68b757fb9cb0f71043e6ab900a1ada61a17d305b4d76cebf5aa7168605eed32",
+    "SDK/platform/robot_state/memory.h": "e594e90bfd6ae64c47f17d819693f49b0b9a1f6078e4dfb96d641e23938e2d11",
+    "SDK/platform/elephant/elephant.py": "4af6fe5615e542954e0dcfd47528fd275572c10180d5b6fa91a0ef98a5d0a609",
+    "SDK/tools/secondary_memories.py": "fefccf53016ca4cc620d60cd7448beb81ceeb1589ab6a5e8e3278c4d2ec58654",
+    "SDK/include/u2rosv2/platform/shared/ros_services.py": "28557f65fafa1cc5af6a462b21c593ef656479b1594cb75def5b352a7afed369",
+    "SDK/include/u2rosv2/platform/shared/ros_services.json": "19752aa4f9ec35c6f57a3ca0150c2cee7b8db0b49ea9506e5f0885660f8393a6",
+    "SDK/include/u2rosv2/platform/shared/service_bindings.py": "142924c0c7cde1aa310d3653552051a3c9fbc997160add37c443060afa6e477d",
+    "SDK/include/u2rosv2/platform/shared/vendor_methods.json": "ba44348b08fa958ce5c5a344f141567186575bd94e360d6f77c4643804926833"
+  }
+}

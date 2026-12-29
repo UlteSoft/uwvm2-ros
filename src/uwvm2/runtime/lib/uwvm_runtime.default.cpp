@@ -197,12 +197,15 @@
 #  include <llvm/TargetParser/Host.h>
 #  include <llvm/Transforms/InstCombine/InstCombine.h>
 #  include <llvm/Transforms/Scalar.h>
+#  include <llvm/Transforms/Scalar/DCE.h>
+#  include <llvm/Transforms/Scalar/EarlyCSE.h>
 #  include <llvm/Transforms/Scalar/GVN.h>
 #  include <llvm/Transforms/Scalar/SimplifyCFG.h>
 #  include <uwvm2/runtime/compiler/llvm_jit/memory_minimum_proof.h>
 #  include <uwvm2/runtime/compiler/llvm_jit/memtag_projection.h>
 #  include <llvm/Transforms/Utils.h>
 #  include <llvm/Transforms/Utils/LoopSimplify.h>
+#  include <llvm/Transforms/Utils/Mem2Reg.h>
 #  include "uwvm_runtime_llvm_memtag_loop_versioning.h"
 #  include <uwvm2/runtime/compiler/llvm_jit/debug_numeric_local_ssa.h>
 # endif
@@ -550,7 +553,7 @@ namespace uwvm2::runtime::lib
             // Unknown host code may change rounding, exception masks, or architecture controls such as FTZ/DAZ. Save
             // and restore the active Wasm environment around every normal callback return. Non-local jumps across this
             // frame are outside the embedding contract; fatal Wasm traps terminate rather than attempting recovery.
-            ::uwvm2::runtime::lib::details::scoped_llvm_wasm_host_fp_environment_restore fp_environment_guard{
+            ::uwvm2::runtime::lib::details::scoped_wasm_host_fp_control_restore fp_environment_guard{
                 get_llvm_wasm_fp_environment_active_marker()};
             if(!fp_environment_guard.ready()) [[unlikely]] { ::fast_io::fast_terminate(); }
             ::std::forward<Callable>(callable)();
@@ -1103,6 +1106,11 @@ namespace uwvm2::runtime::lib
             ::uwvm2::utils::container::vector<::std::size_t> type_canon_index{};
 #if defined(UWVM_RUNTIME_LLVM_JIT)
             ::uwvm2::utils::container::vector<::uwvm2::utils::container::vector<runtime_llvm_jit_raw_call_target_t>> llvm_jit_call_indirect_targets{};
+            bool llvm_jit_pre_ir_bundle_hit{};
+            bool llvm_jit_pre_ir_capture_enabled{};
+            bool llvm_jit_pre_ir_native_exception_imports{};
+            ::uwvm2::utils::container::std_vector<::uwvm2::runtime::lib::details::runtime_llvm_jit_gc_private_clone> llvm_jit_pre_ir_gc_private_clones{};
+            ::uwvm2::utils::container::vector<::uwvm2::utils::container::vector<::std::byte>> llvm_jit_pre_ir_captured_objects{};
 #endif
 
             inline constexpr compiled_module_record() = default;
@@ -1553,7 +1561,7 @@ namespace uwvm2::runtime::lib
         struct call_stack_tls_state
         {
             inline static constexpr ::std::size_t kCallStackMaxDepth{4096uz};
-            inline static constexpr ::std::size_t kCallIndirectCacheEntries{8uz};
+            inline static constexpr ::std::size_t kCallIndirectCacheEntries{256uz};
 
             using thread_local_allocator = ::fast_io::native_thread_local_allocator;
             ::uwvm2::utils::container::vector<call_stack_frame, thread_local_allocator> frames{};
@@ -2584,46 +2592,28 @@ namespace uwvm2::runtime::lib
 
         inline constexpr void refresh_llvm_jit_unwind_entry_bounds() noexcept;
 
-        inline constexpr void
-            record_llvm_jit_unwind_entry(::std::size_t module_id, ::std::size_t function_index, ::std::uintptr_t address, bool raw_entry,
-                                        bool wrapper_entry = false) noexcept
+        inline constexpr void append_llvm_jit_unwind_entry(
+            ::uwvm2::utils::container::vector<llvm_jit_unwind_entry>& entries, ::std::size_t module_id,
+            ::std::size_t function_index, ::std::uintptr_t address, bool raw_entry, bool wrapper_entry = false) noexcept
         {
             // The loader publishes callable pointers; unwind PCs refer to executable
             // bytes. ELFv1 descriptors must not become entries in the PC range map.
             address = ::uwvm2::runtime::lib::details::native_function_code_address(address);
-            // Re-materialization can publish the same address again. Update in place so the sorted table remains unique by address.
             if(address == 0u) [[unlikely]] { return; }
-
-            auto& entries{g_runtime.llvm_jit_unwind_entries};
-            for(auto& entry: entries)
-            {
-                if(entry.address != address) { continue; }
-                entry.module_id = module_id;
-                entry.function_index = function_index;
-                entry.raw_entry = raw_entry;
-                entry.wrapper_entry = wrapper_entry;
-                refresh_llvm_jit_unwind_entry_bounds();
-                return;
-            }
-
             entries.push_back(llvm_jit_unwind_entry{address, 0u, module_id, function_index, raw_entry, wrapper_entry});
-            ::std::sort(entries.begin(), entries.end(), [](auto const& lhs, auto const& rhs) constexpr noexcept { return lhs.address < rhs.address; });
-            refresh_llvm_jit_unwind_entry_bounds();
         }
 
-        inline constexpr void record_llvm_jit_code_range(::std::uintptr_t begin, ::std::uintptr_t size) noexcept
+        inline constexpr void append_llvm_jit_range(
+            ::uwvm2::utils::container::vector<llvm_jit_code_range>& ranges, ::std::uintptr_t begin, ::std::uintptr_t size) noexcept
         {
-            // Keep ranges merged. Trap reporting first tests whether an IP belongs to generated code before resolving its
-            // concrete native Wasm function.
-            if(begin == 0u || size == 0u) [[unlikely]] { return; }
+            if(begin == 0u || size == 0u || size > UINTPTR_MAX - begin) [[unlikely]] { return; }
+            ranges.push_back({begin, begin + size});
+        }
 
-            auto const end{begin + size};
-            if(end <= begin) [[unlikely]] { return; }
-
-            auto& ranges{g_runtime.llvm_jit_code_ranges};
-            ranges.push_back(llvm_jit_code_range{begin, end});
+        inline constexpr void merge_llvm_jit_code_ranges(::uwvm2::utils::container::vector<llvm_jit_code_range>& ranges) noexcept
+        {
+            // Trap reporting first tests whether an IP belongs to generated code.
             ::std::sort(ranges.begin(), ranges.end(), [](auto const& lhs, auto const& rhs) constexpr noexcept { return lhs.begin < rhs.begin; });
-
             ::std::size_t write_index{};
             for(::std::size_t read_index{}; read_index != ranges.size(); ++read_index)
             {
@@ -2638,7 +2628,23 @@ namespace uwvm2::runtime::lib
                 if(range.end > previous.end) { previous.end = range.end; }
             }
             ranges.resize(write_index);
+        }
+
+        inline constexpr void record_llvm_jit_code_range(::std::uintptr_t begin, ::std::uintptr_t size) noexcept
+        {
+            auto& ranges{g_runtime.llvm_jit_code_ranges};
+            append_llvm_jit_range(ranges, begin, size);
+            merge_llvm_jit_code_ranges(ranges);
             refresh_llvm_jit_unwind_entry_bounds();
+        }
+
+        inline constexpr void sort_llvm_jit_native_function_ranges(::uwvm2::utils::container::vector<llvm_jit_code_range>& ranges) noexcept
+        {
+            ::std::sort(ranges.begin(), ranges.end(), [](auto const& lhs, auto const& rhs) noexcept
+                { return lhs.begin < rhs.begin || (lhs.begin == rhs.begin && lhs.end < rhs.end); });
+            auto const last{::std::unique(ranges.begin(), ranges.end(), [](auto const& lhs, auto const& rhs) noexcept
+                { return lhs.begin == rhs.begin; })};
+            ranges.resize(static_cast<::std::size_t>(last - ranges.begin()));
         }
 
         inline constexpr void record_llvm_jit_native_function_range(::std::uintptr_t begin, ::std::uintptr_t size) noexcept
@@ -2675,21 +2681,40 @@ namespace uwvm2::runtime::lib
             return ip >= range.begin && ip < range.end;
         }
 
-        inline constexpr void refresh_llvm_jit_unwind_entry_bounds() noexcept
+        inline constexpr void set_llvm_jit_unwind_entry_bounds(::uwvm2::utils::container::vector<llvm_jit_unwind_entry>& entries,
+            ::uwvm2::utils::container::vector<llvm_jit_code_range> const& functions) noexcept
         {
             // A next-Wasm-entry bound can include a private host-tail adapter in
             // the same text section. Resolve only the actual loaded function body;
             // absent symbol metadata fails closed instead of inventing ownership.
-            auto& entries{g_runtime.llvm_jit_unwind_entries};
-            auto const& functions{g_runtime.llvm_jit_native_function_ranges};
+            auto function{functions.begin()};
             for(auto& entry: entries)
             {
-                auto const it{::std::lower_bound(functions.begin(), functions.end(), entry.address,
-                    [](auto const& range, auto address) constexpr noexcept { return range.begin < address; })};
-                // [functions.begin ... it ... end] check end before field access.
-                // [safe                         ] copy the integer extent under the writer lock.
-                entry.end = it != functions.end() && it->begin == entry.address ? it->end : entry.address;
+                while(function != functions.end() && function->begin < entry.address) { ++function; }
+                entry.end = function != functions.end() && function->begin == entry.address ? function->end : entry.address;
             }
+        }
+
+        inline constexpr void refresh_llvm_jit_unwind_entry_bounds() noexcept
+        {
+            set_llvm_jit_unwind_entry_bounds(g_runtime.llvm_jit_unwind_entries, g_runtime.llvm_jit_native_function_ranges);
+        }
+
+        inline void sort_llvm_jit_unwind_entries(::uwvm2::utils::container::vector<llvm_jit_unwind_entry>& entries,
+            ::uwvm2::utils::container::vector<llvm_jit_code_range> const& functions) noexcept
+        {
+            // A repeated address keeps the most recently materialized entry.
+            ::std::stable_sort(entries.begin(), entries.end(),
+                [](auto const& lhs, auto const& rhs) noexcept { return lhs.address < rhs.address; });
+            ::std::size_t unique{};
+            for(auto const& entry: entries)
+            {
+                if(unique == 0u || entries.index_unchecked(unique - 1u).address != entry.address)
+                { entries.index_unchecked(unique++) = entry; }
+                else { entries.index_unchecked(unique - 1u) = entry; }
+            }
+            entries.resize(unique);
+            set_llvm_jit_unwind_entry_bounds(entries, functions);
         }
 
         class uwvm_llvm_jit_code_range_listener final : public ::llvm::JITEventListener
@@ -5480,7 +5505,7 @@ namespace uwvm2::runtime::lib
         {
             if(module_id >= g_runtime.modules.size()) { return true; }
             auto const* caller{g_runtime.modules.index_unchecked(module_id).runtime_module};
-            return caller == nullptr || caller->memory_policy.check_tags();
+            return caller == nullptr || caller->memory_checks_tags(0uz);
         }
 
 #if !defined(UWVM_DISABLE_LOCAL_IMPORTED_WASIP1) && defined(UWVM_IMPORT_WASI_WASIP1)
@@ -5725,6 +5750,38 @@ namespace uwvm2::runtime::lib
             }
         }
 
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+        [[nodiscard]] inline constexpr bool is_ros_host_module_name(::uwvm2::utils::container::u8string_view name) noexcept
+        {
+            if(name.size() < 11u || name.front() != u8'u') [[likely]] { return false; }
+            constexpr ::uwvm2::utils::container::u8string_view platform_prefix{u8"uwvm_ros_v2.platform_extension."};
+            if(name.starts_with(platform_prefix))
+            {
+                auto const ext{name.subview(platform_prefix.size())};
+                return ext == u8"agibot.v1" || ext == u8"agilex.v1" || ext == u8"booster.v1" ||
+                       ext == u8"boston_dynamics.v1" || ext == u8"clearpath.v1" || ext == u8"deep_robotics.v1" ||
+                       ext == u8"dobot.v1" || ext == u8"doosan.v1" || ext == u8"elephant.v1" ||
+                       ext == u8"fanuc.v1" || ext == u8"flexiv.v1" || ext == u8"fourier.v1" ||
+                       ext == u8"franka.v1" || ext == u8"hello_robot.v1" || ext == u8"kinova.v1" ||
+                       ext == u8"kuka.v1" || ext == u8"abb.v1" || ext == u8"leju.v1" ||
+                       ext == u8"limx.v1" || ext == u8"nvidia.v1" || ext == u8"nvidia-groot.v1" ||
+                       ext == u8"nvidia-isaac-ros.v1" || ext == u8"nvidia-isaac-sim.v1" || ext == u8"pal.v1" ||
+                       ext == u8"realman.v1" || ext == u8"robotis.v1" || ext == u8"ros.v1" ||
+                       ext == u8"ros1.v1" || ext == u8"ros2.v1" || ext == u8"trossen.v1" ||
+                       ext == u8"ubtech.v1" || ext == u8"ufactory.v1" || ext == u8"unitree.v1" ||
+                       ext == u8"universal_robots.v1" || ext == u8"wasi.v1" || ext == u8"yaskawa.v1" || ext == u8"robot_state.v1";
+            }
+            if(name.starts_with(u8"uwvm_ros"))
+            {
+                return name == u8"uwvm_ros1_v1" || name == u8"uwvm_ros2_v1" ||
+                       name == u8"uwvm_ros1_client_v1" || name == u8"uwvm_ros2_client_v1" ||
+                       name == u8"uwvm_ros2_rmw_v1" || name == u8"uwvm_ros2_rmw_sub_v1" ||
+                       name == u8"uwvm_ros2_rmw_srv_v1" || name == u8"uwvm_ros_v2";
+            }
+            return name == u8"uwvm_portable_robot_v1";
+        }
+#endif
+
         inline constexpr void call_local_imported_with_wasip1_env(local_imported_t const& module,
                                                                   ::std::size_t function_index,
                                                                   local_imported_wasm_fp_control_policy_t fp_control_policy,
@@ -5737,17 +5794,16 @@ namespace uwvm2::runtime::lib
             if(::uwvm2::utils::thread::process_exit::exit_claimed.load(::std::memory_order_acquire))
             { ::uwvm2::utils::thread::process_exit::request_process_exit(0u); }
 #endif
+            [[maybe_unused]] auto const name{module.get_module_name()};
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
             preload_module_memory_attribute_t ros_memory_attribute{};
-            auto const name{module.get_module_name()};
-            auto const ros_call{name == u8"uwvm_ros1_v1" || name == u8"uwvm_ros2_v1" ||
-                                name == u8"uwvm_ros1_client_v1" || name == u8"uwvm_ros2_client_v1" || name == u8"uwvm_ros2_rmw_v1" || name == u8"uwvm_ros2_rmw_sub_v1" || name == u8"uwvm_ros2_rmw_srv_v1" || name == u8"uwvm_portable_robot_v1" || name == u8"uwvm_ros_v2"};
+            auto const ros_call{is_ros_host_module_name(name)};
             if(ros_call) { ros_memory_attribute.memory_access_mode = ::uwvm2::uwvm::wasm::type::preload_module_memory_access_mode_t::copy; }
             preload_call_context_guard ros_context{ros_call ? ::std::addressof(ros_memory_attribute) : nullptr, nullptr, caller_module_id,
                                                   ros_call, ::std::addressof(module), function_index};
 #endif
 #if defined(UWVM_ROS_ZERO_HOST_DEFAULTS) && defined(UWVM_CPP_EXCEPTIONS)
-            if(module.get_module_name() == u8"wasi_snapshot_preview1")
+            if(name == u8"wasi_snapshot_preview1")
             {
                 auto const information{module.get_function_information_from_index(function_index)};
                 if(information.successed && (information.function_name == u8"proc_exit" || information.function_name == u8"proc_exit_wasm64"))
@@ -5772,7 +5828,7 @@ namespace uwvm2::runtime::lib
                 [&]() noexcept
                 {
 #if defined(UWVM_ROS_ZERO_HOST_DEFAULTS)
-                if(module.get_module_name() == u8"wasi_snapshot_preview1")
+                if(name == u8"wasi_snapshot_preview1")
                 {
                     using quota_result=::uwvm2::imported::wasi::wasip1::environment::quota_call_result;
                     ::uwvm2::utils::thread::execution_domain::host_wait_registration wake_on_close{
@@ -5914,6 +5970,38 @@ namespace uwvm2::runtime::lib
 #else
         [[nodiscard]] inline constexpr bool is_wasip1_import_visible_for_runtime_module_id(::std::size_t) noexcept { return true; }
 
+#if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
+        [[nodiscard]] inline constexpr bool is_ros_host_module_name(::uwvm2::utils::container::u8string_view name) noexcept
+        {
+            if(name.size() < 11u || name.front() != u8'u') [[likely]] { return false; }
+            constexpr ::uwvm2::utils::container::u8string_view platform_prefix{u8"uwvm_ros_v2.platform_extension."};
+            if(name.starts_with(platform_prefix))
+            {
+                auto const ext{name.subview(platform_prefix.size())};
+                return ext == u8"agibot.v1" || ext == u8"agilex.v1" || ext == u8"booster.v1" ||
+                       ext == u8"boston_dynamics.v1" || ext == u8"clearpath.v1" || ext == u8"deep_robotics.v1" ||
+                       ext == u8"dobot.v1" || ext == u8"doosan.v1" || ext == u8"elephant.v1" ||
+                       ext == u8"fanuc.v1" || ext == u8"flexiv.v1" || ext == u8"fourier.v1" ||
+                       ext == u8"franka.v1" || ext == u8"hello_robot.v1" || ext == u8"kinova.v1" ||
+                       ext == u8"kuka.v1" || ext == u8"abb.v1" || ext == u8"leju.v1" ||
+                       ext == u8"limx.v1" || ext == u8"nvidia.v1" || ext == u8"nvidia-groot.v1" ||
+                       ext == u8"nvidia-isaac-ros.v1" || ext == u8"nvidia-isaac-sim.v1" || ext == u8"pal.v1" ||
+                       ext == u8"realman.v1" || ext == u8"robotis.v1" || ext == u8"ros.v1" ||
+                       ext == u8"ros1.v1" || ext == u8"ros2.v1" || ext == u8"trossen.v1" ||
+                       ext == u8"ubtech.v1" || ext == u8"ufactory.v1" || ext == u8"unitree.v1" ||
+                       ext == u8"universal_robots.v1" || ext == u8"wasi.v1" || ext == u8"yaskawa.v1" || ext == u8"robot_state.v1";
+            }
+            if(name.starts_with(u8"uwvm_ros"))
+            {
+                return name == u8"uwvm_ros1_v1" || name == u8"uwvm_ros2_v1" ||
+                       name == u8"uwvm_ros1_client_v1" || name == u8"uwvm_ros2_client_v1" ||
+                       name == u8"uwvm_ros2_rmw_v1" || name == u8"uwvm_ros2_rmw_sub_v1" ||
+                       name == u8"uwvm_ros2_rmw_srv_v1" || name == u8"uwvm_ros_v2";
+            }
+            return name == u8"uwvm_portable_robot_v1";
+        }
+#endif
+
         inline constexpr void call_local_imported_with_wasip1_env(local_imported_t const& module,
                                                                   ::std::size_t function_index,
                                                                   local_imported_wasm_fp_control_policy_t fp_control_policy,
@@ -5925,8 +6013,7 @@ namespace uwvm2::runtime::lib
 #if defined(UWVM_IMPORT_ROS1) || defined(UWVM_IMPORT_ROS2) || defined(UWVM_IMPORT_ROSV2)
             preload_module_memory_attribute_t ros_memory_attribute{};
             auto const name{module.get_module_name()};
-            auto const ros_call{name == u8"uwvm_ros1_v1" || name == u8"uwvm_ros2_v1" ||
-                                name == u8"uwvm_ros1_client_v1" || name == u8"uwvm_ros2_client_v1" || name == u8"uwvm_ros2_rmw_v1" || name == u8"uwvm_ros2_rmw_sub_v1" || name == u8"uwvm_ros2_rmw_srv_v1" || name == u8"uwvm_portable_robot_v1" || name == u8"uwvm_ros_v2"};
+            auto const ros_call{is_ros_host_module_name(name)};
             if(ros_call) { ros_memory_attribute.memory_access_mode = ::uwvm2::uwvm::wasm::type::preload_module_memory_access_mode_t::copy; }
             preload_call_context_guard ros_context{ros_call ? ::std::addressof(ros_memory_attribute) : nullptr, nullptr, caller_module_id,
                                                   ros_call, ::std::addressof(module), function_index};
@@ -6318,6 +6405,14 @@ namespace uwvm2::runtime::lib
             return false;
         }
 
+        // Address masking and sharing are independent properties of the resolved
+        // owner. Even a plain shared memory needs atomic byte copies when the
+        // caller has no active WASI thread context (including Wasm imports).
+        [[nodiscard]] inline constexpr bool requires_checked_preload_copy(native_memory_t const& memory) noexcept
+        {
+            return memory.memtag_shadow.shared() || memory.memtag_shadow.ignored_bits() != 0u;
+        }
+
         [[nodiscard]] inline constexpr bool
             preload_memory_read_impl(::std::size_t memory_index, ::std::uint_least64_t offset, void* destination, ::std::size_t size) noexcept
         {
@@ -6326,8 +6421,10 @@ namespace uwvm2::runtime::lib
 
             resolved_preload_memory_t resolved{};
             if(!try_build_preload_memory_descriptor(memory_index, nullptr, ::std::addressof(resolved), nullptr)) [[unlikely]] { return false; }
-            if(resolved.native_memory != nullptr && resolved.native_memory->memtag_shadow.ignored_bits())
+            if(resolved.native_memory != nullptr && requires_checked_preload_copy(*resolved.native_memory))
             {
+                auto const* const active_mod{get_active_preload_runtime_module()};
+                ::uwvm2::extension::memtag::scoped_access_checks const mem_checks{active_mod == nullptr || active_mod->memory_checks_tags(memory_index)};
                 auto const checked{::uwvm2::runtime::memtag::copy_host_access<false>(
                     *resolved.native_memory,offset,destination,size)};
                 ::uwvm2::runtime::memtag::record_host_fault(memory_index,offset,checked);
@@ -6390,8 +6487,10 @@ namespace uwvm2::runtime::lib
 
             resolved_preload_memory_t resolved{};
             if(!try_build_preload_memory_descriptor(memory_index, nullptr, ::std::addressof(resolved), nullptr)) [[unlikely]] { return false; }
-            if(resolved.native_memory != nullptr && resolved.native_memory->memtag_shadow.ignored_bits())
+            if(resolved.native_memory != nullptr && requires_checked_preload_copy(*resolved.native_memory))
             {
+                auto const* const active_mod{get_active_preload_runtime_module()};
+                ::uwvm2::extension::memtag::scoped_access_checks const mem_checks{active_mod == nullptr || active_mod->memory_checks_tags(memory_index)};
                 auto const checked{::uwvm2::runtime::memtag::copy_host_access<true>(
                     *resolved.native_memory,offset,const_cast<void*>(source),size)};
                 ::uwvm2::runtime::memtag::record_host_fault(memory_index,offset,checked);
@@ -7070,12 +7169,25 @@ namespace uwvm2::runtime::lib
 
         struct interpreter_tail_activation
         {
+            inline static constexpr ::std::size_t kInlineBytes{128uz};
+            ::std::byte inline_arguments[kInlineBytes];
             ::uwvm2::utils::container::vector<::std::byte> arguments{};
             ::std::size_t module_id{};
             ::std::size_t function_index{};
             ::std::size_t argument_bytes{};
             ::std::size_t result_bytes{};
+            bool use_heap{};
             bool pending{};
+
+            [[nodiscard]] UWVM_ALWAYS_INLINE inline constexpr ::std::byte* data() noexcept
+            { return use_heap ? arguments.data() : inline_arguments; }
+
+            UWVM_ALWAYS_INLINE inline constexpr void reserve_capacity(::std::size_t capacity) noexcept
+            {
+                if(capacity <= kInlineBytes) { use_heap = false; return; }
+                use_heap = true;
+                if(arguments.size() < capacity) { arguments.resize(capacity); }
+            }
         };
 
         UWVM2_RUNTIME_INTERPRETER_CALLBACK_FUNC_ATTR inline constexpr void queue_interpreter_tail_transfer(
@@ -7085,10 +7197,10 @@ namespace uwvm2::runtime::lib
             auto& activation{*static_cast<interpreter_tail_activation*>(opaque)};
             if(activation.pending) [[unlikely]] { ::fast_io::fast_terminate(); }
             auto const capacity{::std::max(1uz, ::std::max(argument_bytes, activation.result_bytes))};
-            activation.arguments.resize(capacity);
+            activation.reserve_capacity(capacity);
             // [callee arguments] end; synchronous borrowed source from the
             // outgoing frame. Own the bytes before that frame is released.
-            if(argument_bytes != 0uz) { ::std::memcpy(activation.arguments.data(), arguments, argument_bytes); }
+            if(argument_bytes != 0uz) { ::std::memcpy(activation.data(), arguments, argument_bytes); }
             activation.module_id = module_id;
             activation.function_index = function_index;
             activation.argument_bytes = argument_bytes;
@@ -7307,7 +7419,7 @@ namespace uwvm2::runtime::lib
             runtime_local_func_storage_t const* runtime_func, compiled_local_func_t const* compiled_func,
             ::std::size_t param_bytes, ::std::size_t result_bytes, ::std::byte** caller_stack_top_ptr) UWVM_THROWS
         {
-            if(compiled_func->has_tail_transfer) [[unlikely]]
+            if(compiled_func->has_tail_transfer)
             {
                 execute_interpreter_tail_chain(call_stack, runtime_func, compiled_func, param_bytes, result_bytes, caller_stack_top_ptr);
             }
@@ -7426,7 +7538,7 @@ namespace uwvm2::runtime::lib
                 activation.pending = false;
                 // [owned argument/result buffer] end
                 // [safe                        ]; queue reserved max(params, results, 1).
-                auto buffer_top{activation.arguments.data() + activation.argument_bytes};
+                auto buffer_top{activation.data() + activation.argument_bytes};
                 //                                        ^^ buffer_top: one-past params is legal.
                 auto const execute_target{[&](call_stack_frame frame, runtime_local_func_storage_t const* runtime_target,
                     compiled_local_func_t const* compiled_target, ::std::size_t target_params, ::std::size_t target_results) UWVM_THROWS
@@ -7439,8 +7551,16 @@ namespace uwvm2::runtime::lib
 #endif
                     call_stack.frames.index_unchecked(frame_index) = frame;
                     // ROS full mode materializes every target before execution admission.
-                    execute_compiled_defined_tail_once(call_stack, runtime_target, compiled_target, target_params, target_results,
-                                                       ::std::addressof(buffer_top), ::std::addressof(activation));
+                    if(!compiled_target->has_tail_transfer) [[likely]]
+                    {
+                        execute_compiled_defined_once<false>(call_stack, runtime_target, compiled_target, target_params, target_results,
+                                                             ::std::addressof(buffer_top));
+                    }
+                    else
+                    {
+                        execute_compiled_defined_tail_once(call_stack, runtime_target, compiled_target, target_params, target_results,
+                                                           ::std::addressof(buffer_top), ::std::addressof(activation));
+                    }
                 }};
                 if(function_index < imports)
                 {
@@ -7459,7 +7579,7 @@ namespace uwvm2::runtime::lib
                             if(target.reference_params && target.origin_module_id != target.frame.module_id)
                             {
                                 retain_import_reference_values(target.frame.module_id, target.signature().params,
-                                                               activation.arguments.data(), target.param_bytes);
+                                                               activation.data(), target.param_bytes);
                             }
                             execute_target(target.frame, target.u.defined.runtime_func, target.u.defined.compiled_func,
                                            target.param_bytes, target.result_bytes);
@@ -7483,7 +7603,7 @@ namespace uwvm2::runtime::lib
                 // The old frame has returned, including scratch release. The next
                 // iteration can reuse both host stack and transfer-buffer capacity.
                 if(activation.pending) { continue; }
-                if(result_bytes != 0uz) { copy_bytes_small(*caller_stack_top_ptr, activation.arguments.data(), result_bytes); }
+                if(result_bytes != 0uz) { copy_bytes_small(*caller_stack_top_ptr, activation.data(), result_bytes); }
                 // [caller free result region] end; validated result arity is fixed
                 // throughout the chain, regardless of target parameter count.
                 *caller_stack_top_ptr += result_bytes;
@@ -8152,18 +8272,21 @@ namespace uwvm2::runtime::lib
             // An explicitly disabled persistent cache has no effective path.
             // Keep its mode in the signature so mode changes still fail the
             // published-state check; environment-derived paths are irrelevant.
-            if(runtime_mode::global_runtime_llvm_jit_cache_path_mode !=
-               runtime_mode::runtime_llvm_jit_cache_path_mode_t::disabled)
+            if(runtime_mode::global_runtime_compiler == runtime_mode::runtime_compiler_t::llvm_jit_only)
             {
-                auto const configured_cache_path{::uwvm2::runtime::llvm_jit_cache::configured_cache_directory()};
-                signature.llvm_jit_cache_path_size = configured_cache_path.size();
-                signature.llvm_jit_cache_path_hash =
-                    details::stable_runtime_state_u8_hash(configured_cache_path.data(), configured_cache_path.size());
+                if(runtime_mode::global_runtime_llvm_jit_cache_path_mode !=
+                   runtime_mode::runtime_llvm_jit_cache_path_mode_t::disabled)
+                {
+                    auto const configured_cache_path{::uwvm2::runtime::llvm_jit_cache::configured_cache_directory()};
+                    signature.llvm_jit_cache_path_size = configured_cache_path.size();
+                    signature.llvm_jit_cache_path_hash =
+                        details::stable_runtime_state_u8_hash(configured_cache_path.data(), configured_cache_path.size());
+                }
+                auto const cache_policy{::uwvm2::runtime::llvm_jit_cache::default_cache_policy()};
+                signature.llvm_jit_cache_enabled = cache_policy.enable;
+                signature.llvm_jit_cache_generate_signature = cache_policy.generate_signature;
+                signature.llvm_jit_cache_verify_signature = cache_policy.verify_signature;
             }
-            auto const cache_policy{::uwvm2::runtime::llvm_jit_cache::default_cache_policy()};
-            signature.llvm_jit_cache_enabled = cache_policy.enable;
-            signature.llvm_jit_cache_generate_signature = cache_policy.generate_signature;
-            signature.llvm_jit_cache_verify_signature = cache_policy.verify_signature;
 #endif
             return signature;
         }
@@ -8516,7 +8639,13 @@ namespace uwvm2::runtime::lib
                 ::llvm::initializeInstCombine(pass_registry);
                 ::llvm::initializeAnalysis(pass_registry);
                 ::llvm::initializeTarget(pass_registry);
-                success.store(initialize_llvm_jit_process_target(), ::std::memory_order_release);
+                bool const ok{initialize_llvm_jit_process_target()};
+                if(ok)
+                {
+                    (void)get_llvm_jit_host_cpu_name_storage();
+                    (void)get_llvm_jit_host_target_attribute_storage();
+                }
+                success.store(ok, ::std::memory_order_release);
                 initialized.store(true, ::std::memory_order_release);
             }
 
@@ -8530,52 +8659,61 @@ namespace uwvm2::runtime::lib
             // Snapshot host CPU features as owned strings; StringRefs used by LLVM later must outlive the EngineBuilder call.
             namespace llvm_jit_translate_details = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
 
-            ::uwvm2::utils::container::vector<::uwvm2::utils::container::u8string> mattrs{};
-            auto host_features{::llvm::sys::getHostCPUFeatures()};
-            if(!host_features.empty())
+            auto const compute{[&]() noexcept
             {
-                mattrs.reserve(host_features.size());
-                for(auto const& [feature_name, feature_enabled]: host_features)
+                ::uwvm2::utils::container::vector<::uwvm2::utils::container::u8string> mattrs{};
+                auto host_features{::llvm::sys::getHostCPUFeatures()};
+                if(!host_features.empty())
                 {
-                    mattrs.push_back(::uwvm2::utils::container::u8concat_uwvm(feature_enabled ? u8"+" : u8"-",
-                                                                              llvm_jit_translate_details::get_uwvm_u8string_view(feature_name)));
+                    mattrs.reserve(host_features.size());
+                    for(auto const& [feature_name, feature_enabled]: host_features)
+                    {
+                        mattrs.push_back(::uwvm2::utils::container::u8concat_uwvm(feature_enabled ? u8"+" : u8"-",
+                                                                                  llvm_jit_translate_details::get_uwvm_u8string_view(feature_name)));
+                    }
                 }
-            }
 # if (defined(__mips__) || defined(__MIPS__) || defined(_MIPS_ARCH)) && !defined(__mips_msa)
-            // Match optional JIT FP units to the runtime's protected controls and MSA-compatible ABI.
-            mattrs.emplace_back(u8"-msa");
+                // Match optional JIT FP units to the runtime's protected controls and MSA-compatible ABI.
+                mattrs.emplace_back(u8"-msa");
 # endif
 # if defined(__riscv) && !defined(__riscv_flen)
-            mattrs.emplace_back(u8"-f");
-            mattrs.emplace_back(u8"-d");
-            mattrs.emplace_back(u8"-v");
+                mattrs.emplace_back(u8"-f");
+                mattrs.emplace_back(u8"-d");
+                mattrs.emplace_back(u8"-v");
 # endif
-            if(::llvm::Triple{::llvm::sys::getProcessTriple()}.getArch() == ::llvm::Triple::ve)
-            {
-                // LLVM 23 VE's VPU legalizer widens Wasm's short vectors to
-                // 256 lanes, has missing widening patterns, and may spill a
-                // kilobyte for a 16-byte operation. Use its scalar backend for
-                // these generated entries, preserving guarded volatile memory
-                // operations rather than splitting them prematurely in IR.
-                // This MUST configure TargetMachine: VE ignores per-function
-                // target-features, so adding -vpu only to IR is ineffective.
-                // Apply to full/lazy preoptimization and final MCJIT alike;
-                // the resulting target feature string is also part of the cache.
-                mattrs.emplace_back(u8"-vpu");
-            }
+                if(::llvm::Triple{::llvm::sys::getProcessTriple()}.getArch() == ::llvm::Triple::ve)
+                {
+                    mattrs.emplace_back(u8"-vpu");
+                }
 # if (defined(__powerpc__) || defined(__powerpc64__) || defined(__ppc__) || defined(__ppc64__)) && !defined(__ALTIVEC__) && !defined(__linux__)
-            mattrs.emplace_back(u8"-altivec");
-            mattrs.emplace_back(u8"-vsx");
+                mattrs.emplace_back(u8"-altivec");
+                mattrs.emplace_back(u8"-vsx");
 # endif
-            return mattrs;
+                return mattrs;
+            }};
+            if !consteval
+            {
+                static ::uwvm2::utils::container::vector<::uwvm2::utils::container::u8string> const cached{compute()};
+                return cached;
+            }
+            return compute();
         }
 
         [[nodiscard]] inline constexpr ::uwvm2::utils::container::u8string get_llvm_jit_host_cpu_name_storage() noexcept
         {
             namespace llvm_jit_translate_details = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
-            auto const host_cpu_name{::uwvm2::runtime::compiler::llvm_jit::details::llvm_jit_abi_host_cpu_name(
-                ::llvm::Triple{::llvm::sys::getProcessTriple()}, ::llvm::sys::getHostCPUName())};
-            return ::uwvm2::utils::container::u8string{llvm_jit_translate_details::get_uwvm_u8string_view(host_cpu_name)};
+            auto const compute{[]() noexcept
+            {
+                auto const host_cpu_name{::uwvm2::runtime::compiler::llvm_jit::details::llvm_jit_abi_host_cpu_name(
+                    ::llvm::Triple{::llvm::sys::getProcessTriple()}, ::llvm::sys::getHostCPUName())};
+                return ::uwvm2::utils::container::u8string{llvm_jit_translate_details::get_uwvm_u8string_view(host_cpu_name)};
+            }};
+            if !consteval
+            {
+                static ::uwvm2::utils::container::u8string const cached{compute()};
+                return cached;
+            }
+            return compute();
         }
 
         inline constexpr void
@@ -8934,9 +9072,51 @@ namespace uwvm2::runtime::lib
             ::fast_io::fast_terminate();
         }
 
+        [[nodiscard]] inline bool function_has_mte_opt_targets(::llvm::Function const& fn) noexcept
+        {
+            for(auto const& bb : fn)
+            {
+                for(auto const& inst : bb)
+                {
+                    if(inst.getMetadata("uwvm.memtag.extract") != nullptr ||
+                       inst.getMetadata("uwvm.memtag.reader") != nullptr)
+                    { return true; }
+                    if(auto const* call{::llvm::dyn_cast<::llvm::CallBase>(&inst)})
+                    {
+                        if(auto const* callee{call->getCalledFunction()};
+                           callee && (callee->hasFnAttribute("uwvm.memtag.shared_acquire") ||
+                                      callee->hasFnAttribute("uwvm.memtag.threaded_scalar_enter") ||
+                                      callee->hasFnAttribute("uwvm.memtag.outlined_chk1") ||
+                                      callee->hasFnAttribute("uwvm.memtag.outlined_chk2") ||
+                                      callee->getAttributes().hasParamAttr(1u, "uwvm.memtag.preserves.low60") ||
+                                      callee->getAttributes().hasParamAttr(2u, "uwvm.memtag.preserves.low60") ||
+                                      callee->getAttributes().hasParamAttr(1u, "uwvm.memtag.preserves.tag56") ||
+                                      callee->getAttributes().hasParamAttr(2u, "uwvm.memtag.preserves.tag56")))
+                        { return true; }
+                    }
+                    if(auto const* load{::llvm::dyn_cast<::llvm::LoadInst>(&inst)})
+                    {
+                        if(auto const* tbaa{load->getMetadata(::llvm::LLVMContext::MD_tbaa)};
+                           tbaa && tbaa->getNumOperands() >= 2u)
+                        {
+                            if(auto const* base_ty{::llvm::dyn_cast<::llvm::MDNode>(tbaa->getOperand(0u))};
+                               base_ty && base_ty->getNumOperands() >= 1u)
+                            {
+                                if(auto const* nm{::llvm::dyn_cast<::llvm::MDString>(base_ty->getOperand(0u))};
+                                   nm && nm->getString() == "uwvm.tbaa.memtag_shadow")
+                                { return true; }
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
         inline constexpr void run_runtime_llvm_jit_legacy_light_function_pipeline(::llvm::Module& module, ::llvm::TargetMachine& target_machine) noexcept
         {
             // Lightweight per-function optimization pipeline used when compile time matters more than whole-module optimization.
+            ::uwvm2::runtime::compiler::llvm_jit::expose_private_memtag_allocation_alignment(module);
             ::llvm::legacy::FunctionPassManager function_pass_manager(::std::addressof(module));
             function_pass_manager.add(::llvm::createTargetTransformInfoWrapperPass(target_machine.getTargetIRAnalysis()));
             function_pass_manager.add(::llvm::createPromoteMemoryToRegisterPass());
@@ -8975,6 +9155,46 @@ namespace uwvm2::runtime::lib
             }
             if(checkpoint_prefix) { checkpoint_prefix->doFinalization(); }
             function_pass_manager.doFinalization();
+
+            // Apply targeted MTE reserve+activate fusion, projection & 100%-proven-safe
+            // check elision on fast-compile modules too (e.g. large Official Go modules).
+            if(module.getNamedMetadata("uwvm.memtag.extract") != nullptr ||
+               module.getNamedMetadata("uwvm.memtag.priv_reserve") != nullptr)
+            {
+                bool const has_extract{module.getNamedMetadata("uwvm.memtag.extract") != nullptr};
+                bool const has_reserve{module.getNamedMetadata("uwvm.memtag.priv_reserve") != nullptr};
+                ::llvm::LoopAnalysisManager lam{};
+                ::llvm::FunctionAnalysisManager fam{};
+                ::llvm::CGSCCAnalysisManager cgam{};
+                ::llvm::ModuleAnalysisManager mam{};
+                ::llvm::PassBuilder pb{::std::addressof(target_machine)};
+                pb.registerModuleAnalyses(mam);
+                pb.registerCGSCCAnalyses(cgam);
+                pb.registerFunctionAnalyses(fam);
+                pb.registerLoopAnalyses(lam);
+                pb.crossRegisterProxies(lam, fam, cgam, mam);
+                ::llvm::FunctionPassManager mte_fpm{};
+                if(has_reserve)
+                {
+                    mte_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_reserve_activate_fusion_pass{});
+                }
+                if(has_extract)
+                {
+                    mte_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_projection_pass{});
+                    mte_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_proven_safe_check_elision_pass{});
+                    mte_fpm.addPass(::llvm::SimplifyCFGPass{});
+                }
+                mte_fpm.addPass(::llvm::InstCombinePass{});
+                constexpr ::std::size_t legacy_mte_block_limit{12288uz};
+                for(auto& fn : module)
+                {
+                    if(fn.isDeclaration() || fn.hasOptNone() || fn.size() > legacy_mte_block_limit) { continue; }
+                    if(!function_has_mte_opt_targets(fn)) { continue; }
+                    mte_fpm.run(fn, fam);
+                    fam.invalidate(fn, ::llvm::PreservedAnalyses::none());
+                }
+            }
+            ::uwvm2::runtime::compiler::llvm_jit::fold_private_memtag_pointer_returns(module);
         }
 
         [[nodiscard]] inline constexpr ::uwvm2::utils::container::delete_owned_ptr<::llvm::TargetMachine> make_runtime_llvm_jit_materialize_target_machine(
@@ -9195,6 +9415,35 @@ namespace uwvm2::runtime::lib
 
         }
 
+        [[nodiscard]] inline constexpr bool prefer_streamed_runtime_llvm_jit(::std::size_t function_count,
+            ::std::size_t total_wasm_code_bytes,
+            ::uwvm2::utils::container::u8string_view policy) noexcept
+        {
+#if defined(__linux__) && (defined(__i386__) || defined(__arm__))
+            constexpr ::std::size_t large_module_functions{32768uz};
+            // An instrumented interpreter can exhaust a 32-bit LLVM process with
+            // a few thousand large functions. Include their Wasm body sizes.
+            constexpr ::std::size_t large_module_code_bytes{4uz << 20u};
+            return (function_count >= large_module_functions || total_wasm_code_bytes >= large_module_code_bytes) && policy == u8"aot:max" &&
+                   !::uwvm2::uwvm::runtime::runtime_mode::runtime_compile_threads_existed;
+#else
+            if constexpr(sizeof(::std::uintptr_t) >= 8uz)
+            {
+                constexpr ::std::size_t large_module_functions{2048uz};
+                constexpr ::std::size_t large_module_code_bytes{3uz << 20u};
+                bool const eligible_policy{policy == u8"aot:max" || policy == u8"policy:balanced" || policy == u8"policy:fast-compile"};
+                return eligible_policy && (function_count >= large_module_functions || total_wasm_code_bytes >= large_module_code_bytes);
+            }
+            else
+            {
+                static_cast<void>(function_count);
+                static_cast<void>(total_wasm_code_bytes);
+                static_cast<void>(policy);
+                return false;
+            }
+#endif
+        }
+
         struct runtime_llvm_jit_parallel_object_emit_failure_state
         {
             // Shared cancellation flag: any worker failure makes the main materializer fall back to single-object MCJIT.
@@ -9218,7 +9467,8 @@ namespace uwvm2::runtime::lib
             ::std::unique_ptr<::llvm::MemoryBuffer>& object_output,
             runtime_llvm_jit_parallel_object_emit_failure_state& failure_state,
             ::uwvm2::runtime::llvm_jit_cache::cache_context const& cache_context,
-            ::uwvm2::runtime::llvm_jit_cache::cache_policy const& cache_policy) noexcept
+            ::uwvm2::runtime::llvm_jit_cache::cache_policy const& cache_policy,
+            bool skip_persistent_cache = false) noexcept
         {
             // Materialize only this partition's bodies. Eagerly parsing the complete instrumented module in every
             // worker multiplies cold IR memory by the worker count for large language runtimes.
@@ -9231,6 +9481,9 @@ namespace uwvm2::runtime::lib
 # endif
             {
                 ::llvm::LLVMContext context{};
+# if !defined(UWVM_TEST)
+                context.setDiscardValueNames(true);
+# endif
                 auto parsed_module_expected{
                     ::llvm::getLazyBitcodeModule(::llvm::MemoryBufferRef(llvm_jit_translate_details::get_llvm_string_ref(source_bitcode),
                                                                      llvm_jit_translate_details::get_llvm_string_ref(u8"uwvm2-llvm-jit-object-emit-source")),
@@ -9320,7 +9573,12 @@ namespace uwvm2::runtime::lib
                 // safepoints, typed packets, source-step deadlines or explicit policies.
                 runtime_llvm_jit_native_ir_size const size{*module};
                 auto const native_budget_applied{debug_session_native_budget && size.exceeds_debug_budget()};
-                auto const effective_codegen_opt_level{native_budget_applied ? ::llvm::CodeGenOptLevel::None : codegen_opt_level};
+                bool const large_aggressive_partition{
+                    !native_budget_applied && codegen_opt_level == ::llvm::CodeGenOptLevel::Aggressive &&
+                    (size.largest_function > 24576uz || size.total > 120000uz)};
+                auto const effective_codegen_opt_level{
+                    native_budget_applied ? ::llvm::CodeGenOptLevel::None :
+                    (large_aggressive_partition ? ::llvm::CodeGenOptLevel::Less : codegen_opt_level)};
                 if(::uwvm2::uwvm::io::enable_runtime_log)
                 {
                     ::std::lock_guard lock{failure_state.native_policy_log_mutex};
@@ -9354,14 +9612,18 @@ namespace uwvm2::runtime::lib
                     co_return;
                 }
 
-                auto partition_context{cache_context};
-                partition_context.target_options = ::uwvm2::runtime::llvm_jit_cache::target_machine_identity(*target_machine);
-                partition_context.cache_key_is_complete = false;
-                ::uwvm2::runtime::llvm_jit_cache::llvm_jit_object_cache object_cache{::std::move(partition_context), cache_policy};
-                if(auto cached{object_cache.getObject(module.get())})
+                ::std::optional<::uwvm2::runtime::llvm_jit_cache::llvm_jit_object_cache> object_cache{};
+                if(!skip_persistent_cache)
                 {
-                    object_output = ::std::move(cached);
-                    co_return;
+                    auto partition_context{cache_context};
+                    partition_context.target_options = ::uwvm2::runtime::llvm_jit_cache::target_machine_identity(*target_machine);
+                    partition_context.cache_key_is_complete = false;
+                    object_cache.emplace(::std::move(partition_context), cache_policy);
+                    if(auto cached{object_cache->getObject(module.get())})
+                    {
+                        object_output = ::std::move(cached);
+                        co_return;
+                    }
                 }
 
                 ::llvm::legacy::PassManager pass_manager{};
@@ -9374,8 +9636,11 @@ namespace uwvm2::runtime::lib
                 }
 
                 pass_manager.run(*module);
-                object_cache.notifyObjectCompiled(module.get(), ::llvm::MemoryBufferRef{
-                    ::llvm::StringRef{object_buffer.data(), object_buffer.size()}, module->getModuleIdentifier()});
+                if(object_cache.has_value())
+                {
+                    object_cache->notifyObjectCompiled(module.get(), ::llvm::MemoryBufferRef{
+                        ::llvm::StringRef{object_buffer.data(), object_buffer.size()}, module->getModuleIdentifier()});
+                }
                 object_output = ::llvm::MemoryBuffer::getMemBufferCopy(
                     ::llvm::StringRef{object_buffer.data(), object_buffer.size()}, "uwvm2-llvm-jit-object");
                 if(object_output == nullptr)
@@ -9404,7 +9669,8 @@ namespace uwvm2::runtime::lib
                                                    ::uwvm2::utils::container::vector<::std::unique_ptr<::llvm::MemoryBuffer>>& object_outputs,
                                                    ::std::size_t& defined_function_count,
                                                    ::uwvm2::runtime::llvm_jit_cache::cache_context const& cache_context,
-                                                   ::uwvm2::runtime::llvm_jit_cache::cache_policy const& cache_policy) noexcept
+                                                   ::uwvm2::runtime::llvm_jit_cache::cache_policy const& cache_policy,
+                                                   bool skip_persistent_cache = false) noexcept
         {
             // Optional compile-time optimization: emit multiple native object files in parallel and load all of them into one MCJIT engine.
             defined_function_count = 0uz;
@@ -9448,7 +9714,7 @@ namespace uwvm2::runtime::lib
                                                                           task_index,
                                                                           verify_llvm_jit_ir,
                                                                           object_outputs.index_unchecked(task_index),
-                                                                          failure_state, cache_context, cache_policy)};
+                                                                          failure_state, cache_context, cache_policy, skip_persistent_cache)};
                 ::std::construct_at(task_batch.handles.buffer + task_batch.handle_count, task.release());
                 ++task_batch.handle_count;
             }
@@ -9535,6 +9801,13 @@ namespace uwvm2::runtime::lib
                 pipeline_tuning_options.LoopInterleaving = pipeline_tuning_options.LoopUnrolling;
                 pipeline_tuning_options.LoopVectorization = optimize_for_speed;
                 pipeline_tuning_options.SLPVectorization = optimize_for_speed;
+                if constexpr(sizeof(::std::uintptr_t) >= 8uz)
+                {
+                    if(pipeline_opt_level == ::llvm::OptimizationLevel::O1)
+                    {
+                        pipeline_tuning_options.InlinerThreshold = 75;
+                    }
+                }
                 // New-PM optional passes honor optnone through instrumentation,
                 // rather than the legacy skipFunction() path. Keep this owner
                 // alive until the synchronous module pipeline has completed.
@@ -9544,14 +9817,25 @@ namespace uwvm2::runtime::lib
                 ::llvm::PassBuilder pass_builder{::std::addressof(target_machine), pipeline_tuning_options,
                     ::std::nullopt, ::std::addressof(pass_instrumentation)};
                 details::register_runtime_llvm_jit_expanded_lane_unroll_policy(pass_builder);
-                if(module.getNamedMetadata("uwvm.memtag.extract"))
+                bool const module_has_mte_extract{module.getNamedMetadata("uwvm.memtag.extract") != nullptr};
+                bool const module_has_mte_reserve{module.getNamedMetadata("uwvm.memtag.priv_reserve") != nullptr};
+                if(module_has_mte_extract || module_has_mte_reserve)
                 {
                     // The balanced AOT pipeline uses O1. Its peephole hook
-                    // runs on complete SSA after SROA and before loop motion.
-                    pass_builder.registerPeepholeEPCallback([](::llvm::FunctionPassManager& passes, ::llvm::OptimizationLevel)
-                    {
-                        passes.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_projection_pass{});
-                    });
+                    // runs on complete SSA after SROA and before loop motion,
+                    // avoiding premature CFG distortion before AlwaysInliner/SROA.
+                    pass_builder.registerPeepholeEPCallback(
+                        [module_has_mte_extract, module_has_mte_reserve](::llvm::FunctionPassManager& passes, ::llvm::OptimizationLevel)
+                        {
+                            if(module_has_mte_reserve)
+                            {
+                                passes.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_reserve_activate_fusion_pass{});
+                            }
+                            if(module_has_mte_extract)
+                            {
+                                passes.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_projection_pass{});
+                            }
+                        });
                 }
 
                 pass_builder.registerModuleAnalyses(module_analysis_manager);
@@ -9560,22 +9844,179 @@ namespace uwvm2::runtime::lib
                 pass_builder.registerLoopAnalyses(loop_analysis_manager);
                 pass_builder.crossRegisterProxies(loop_analysis_manager, function_analysis_manager, cgscc_analysis_manager, module_analysis_manager);
 
+                // Guard single-threaded PassBuilder and backend MachineCSE
+                // against quadratic blowups on genuinely huge mega-CFG
+                // functions (> 16K blocks at O2/O3, > 24K blocks at O1).
+                constexpr ::std::size_t pre_simplify_block_threshold{3072uz};
+                auto const mega_cfg_block_limit{optimize_for_speed ? 16384uz : 24576uz};
+                bool any_mega_optnone{};
+                {
+                    ::llvm::FunctionPassManager pre_linear_fpm;
+                    pre_linear_fpm.addPass(::llvm::PromotePass{});
+                    pre_linear_fpm.addPass(::llvm::EarlyCSEPass{});
+                    pre_linear_fpm.addPass(::llvm::SimplifyCFGPass{});
+                    pre_linear_fpm.addPass(::llvm::EarlyCSEPass{});
+                    if(module_has_mte_reserve)
+                    {
+                        pre_linear_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_reserve_activate_fusion_pass{});
+                    }
+                    if(module_has_mte_extract)
+                    {
+                        pre_linear_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_projection_pass{});
+                        pre_linear_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_proven_safe_check_elision_pass{});
+                    }
+                    pre_linear_fpm.addPass(::llvm::SimplifyCFGPass{});
+                    pre_linear_fpm.addPass(::llvm::DCEPass{});
+                    bool ran_pre{};
+                    auto& fam{module_analysis_manager.getResult<::llvm::FunctionAnalysisManagerModuleProxy>(module).getManager()};
+                    for(auto& fn : module)
+                    {
+                        if(fn.isDeclaration() || fn.hasOptNone() || fn.hasFnAttribute(::llvm::Attribute::AlwaysInline))
+                        { continue; }
+                        if(fn.size() > pre_simplify_block_threshold)
+                        {
+                            pre_linear_fpm.run(fn, fam);
+                            fam.invalidate(fn, ::llvm::PreservedAnalyses::none());
+                            ran_pre = true;
+                            if(fn.size() > mega_cfg_block_limit)
+                            {
+                                fn.addFnAttr(::llvm::Attribute::OptimizeNone);
+                                fn.addFnAttr(::llvm::Attribute::NoInline);
+                                any_mega_optnone = true;
+                            }
+                        }
+                    }
+                    if(ran_pre)
+                    {
+                        module_analysis_manager.invalidate(module, ::llvm::PreservedAnalyses::none());
+                    }
+                }
+
                 auto module_pass_manager{pass_builder.buildPerModuleDefaultPipeline(pipeline_opt_level)};
                 module_pass_manager.run(module, module_analysis_manager);
+                // Guard backend CodeGen if O3 inlining/unrolling expanded a
+                // function above mega_cfg_block_limit after PassBuilder.
+                for(auto& fn : module)
+                {
+                    if(!fn.isDeclaration() && !fn.hasOptNone() && fn.size() > mega_cfg_block_limit)
+                    {
+                        fn.addFnAttr(::llvm::Attribute::OptimizeNone);
+                        fn.addFnAttr(::llvm::Attribute::NoInline);
+                        any_mega_optnone = true;
+                    }
+                }
+                if(any_mega_optnone)
+                {
+                    ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details::legalize_llvm_jit_o0_vector_phis(module);
+                }
+                ::llvm::SmallPtrSet<::llvm::Function*, 32u> ran_post_gvn{};
+                // Run post-inlining MTE fusion + projection + 100%-proven-safe
+                // check elision + SimplifyCFG FIRST (shrinking CFGs), then GVN
+                // on bounded functions (<= 4096 blocks) to deduplicate newly
+                // merged linear-data, memory_length, and shadow loads.
+                if(module_has_mte_extract || module_has_mte_reserve ||
+                   (pipeline_opt_level == ::llvm::OptimizationLevel::O1 &&
+                    (module.getNamedMetadata("uwvm.memtag.preserves.low60") ||
+                     module.getNamedMetadata("uwvm.memtag.preserves.tag56"))))
+                {
+                    ::llvm::FunctionPassManager mte_elide_fpm;
+                    if(module_has_mte_reserve)
+                    {
+                        mte_elide_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_reserve_activate_fusion_pass{});
+                    }
+                    if(module_has_mte_extract)
+                    {
+                        mte_elide_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_projection_pass{});
+                        mte_elide_fpm.addPass(::uwvm2::runtime::compiler::llvm_jit::memtag_proven_safe_check_elision_pass{});
+                        mte_elide_fpm.addPass(::llvm::SimplifyCFGPass{});
+                    }
+                    mte_elide_fpm.addPass(::llvm::InstCombinePass{});
+
+                    ::llvm::FunctionPassManager mte_post_gvn_fpm;
+                    mte_post_gvn_fpm.addPass(::llvm::GVNPass{});
+                    mte_post_gvn_fpm.addPass(::llvm::SimplifyCFGPass{});
+                    mte_post_gvn_fpm.addPass(::llvm::InstCombinePass{});
+
+                    ::llvm::FunctionPassManager mte_post_cse_fpm;
+                    mte_post_cse_fpm.addPass(::llvm::EarlyCSEPass{false});
+                    mte_post_cse_fpm.addPass(::llvm::SimplifyCFGPass{});
+                    mte_post_cse_fpm.addPass(::llvm::InstCombinePass{});
+
+                    auto& fam{module_analysis_manager.getResult<::llvm::FunctionAnalysisManagerModuleProxy>(module).getManager()};
+                    for(auto& fn : module)
+                    {
+                        if(fn.isDeclaration() || fn.hasOptNone() || fn.size() > mega_cfg_block_limit) { continue; }
+                        if(!function_has_mte_opt_targets(fn)) { continue; }
+                        fam.invalidate(fn, ::llvm::PreservedAnalyses::none());
+                        auto const pre_sz{fn.size()};
+                        mte_elide_fpm.run(fn, fam);
+                        if(pipeline_opt_level == ::llvm::OptimizationLevel::O1 || fn.size() < pre_sz)
+                        {
+                            fam.invalidate(fn, ::llvm::PreservedAnalyses::none());
+                            if(fn.size() <= 4096u) { mte_post_gvn_fpm.run(fn, fam); }
+                            else { mte_post_cse_fpm.run(fn, fam); }
+                            ran_post_gvn.insert(&fn);
+                        }
+                    }
+                    module_analysis_manager.invalidate(module, ::llvm::PreservedAnalyses::none());
+                }
                 // A current-size acquire can become unused after range and
                 // address simplification. Only our versioned stable-minimum
                 // bounds witness permits removing it: a grown-suffix access
                 // still consumes the size and retains its publication acquire.
-                if(::uwvm2::runtime::compiler::llvm_jit::memory_minimum_proof::discard_unused_bounds_reads(module) != 0uz)
+                ::llvm::SmallVector<::llvm::Function*, 32u> bounds_modified{};
+                if(::uwvm2::runtime::compiler::llvm_jit::memory_minimum_proof::discard_unused_bounds_reads(module, &bounds_modified) != 0uz)
                 {
+                    ::llvm::FunctionPassManager cleanup_gvn;
+                    cleanup_gvn.addPass(::llvm::InstCombinePass{});
+                    cleanup_gvn.addPass(::llvm::GVNPass{});
+                    cleanup_gvn.addPass(::llvm::SimplifyCFGPass{});
+                    ::llvm::FunctionPassManager cleanup_light;
+                    cleanup_light.addPass(::llvm::InstCombinePass{});
+                    cleanup_light.addPass(::llvm::SimplifyCFGPass{});
+                    ::llvm::FunctionPassManager cleanup_cfg_only;
+                    cleanup_cfg_only.addPass(::llvm::SimplifyCFGPass{});
+                    auto& fam{module_analysis_manager.getResult<::llvm::FunctionAnalysisManagerModuleProxy>(module).getManager()};
+                    for(auto* fn : bounds_modified)
+                    {
+                        if(!fn || fn->isDeclaration() || fn->hasOptNone()) { continue; }
+                        fam.invalidate(*fn, ::llvm::PreservedAnalyses::none());
+                        if(fn->size() <= 2048u)
+                        {
+                            cleanup_gvn.run(*fn, fam);
+                            ran_post_gvn.insert(fn);
+                        }
+                        else if(fn->size() <= mega_cfg_block_limit) { cleanup_light.run(*fn, fam); }
+                        else { cleanup_cfg_only.run(*fn, fam); }
+                    }
                     module_analysis_manager.invalidate(module, ::llvm::PreservedAnalyses::none());
-                    ::llvm::FunctionPassManager cleanup;
-                    cleanup.addPass(::llvm::InstCombinePass{});
-                    cleanup.addPass(::llvm::GVNPass{});
-                    cleanup.addPass(::llvm::SimplifyCFGPass{});
-                    ::llvm::ModulePassManager finish;
-                    finish.addPass(::llvm::createModuleToFunctionPassAdaptor(::std::move(cleanup)));
-                    finish.run(module, module_analysis_manager);
+                }
+                if constexpr(sizeof(::std::uintptr_t) >= 8uz)
+                {
+                    if(pipeline_opt_level == ::llvm::OptimizationLevel::O1)
+                    {
+                        ::llvm::FunctionPassManager o1_gvn_fpm;
+                        o1_gvn_fpm.addPass(::llvm::GVNPass{});
+                        o1_gvn_fpm.addPass(::llvm::SimplifyCFGPass{});
+                        ::llvm::FunctionPassManager o1_cse_fpm;
+                        o1_cse_fpm.addPass(::llvm::EarlyCSEPass{false});
+                        o1_cse_fpm.addPass(::llvm::SimplifyCFGPass{});
+                        bool ran_o1_gvn{};
+                        auto& fam{module_analysis_manager.getResult<::llvm::FunctionAnalysisManagerModuleProxy>(module).getManager()};
+                        for(auto& fn : module)
+                        {
+                            if(fn.isDeclaration() || fn.hasOptNone() || ran_post_gvn.contains(&fn)) { continue; }
+                            if(fn.size() < 2u || fn.size() > mega_cfg_block_limit) { continue; }
+                            fam.invalidate(fn, ::llvm::PreservedAnalyses::none());
+                            if(fn.size() <= 4096u) { o1_gvn_fpm.run(fn, fam); }
+                            else { o1_cse_fpm.run(fn, fam); }
+                            ran_o1_gvn = true;
+                        }
+                        if(ran_o1_gvn)
+                        {
+                            module_analysis_manager.invalidate(module, ::llvm::PreservedAnalyses::none());
+                        }
+                    }
                 }
                 // Opt-in study for exclusive execution of private owners. It
                 // retains the original checked loop as the fallback, and runs
@@ -9698,11 +10139,695 @@ namespace uwvm2::runtime::lib
         // but final symbol lookup and runtime publication remain single-record
         // operations on compiled_module_record.
         //
+        inline void append_runtime_module_llvm_jit_cache_identity(
+            ::uwvm2::utils::container::u8string& out_key,
+            runtime_module_storage_t const& runtime_module,
+            runtime_llvm_jit_full_materialize_strategy const& strategy,
+            ::llvm::CodeGenOptLevel effective_codegen_opt_level,
+            bool verify_llvm_jit_ir,
+            bool is_streamed,
+            bool emit_call_stack_frames,
+            bool emit_unwind_call_stack_frames,
+            bool route_wasm_calls_through_runtime_bridge,
+            bool emit_precise_gc_root_frames) noexcept
+        {
+            namespace llvm_jit_translate_details = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
+            namespace mt = ::uwvm2::extension::memtag;
+            auto id_out{::uwvm2::utils::container::u8string_ref_uwvm{::std::addressof(out_key)}};
+            auto const hw_caps{mt::hardware_mte::query_capabilities()};
+            auto const x86_caps{mt::software_x86::host_features};
+            auto const hw_cap_bits{
+                (hw_caps.checked_mappings ? 1u : 0u) |
+                (hw_caps.asymmetric_faults ? 2u : 0u) |
+                (hw_caps.tagged_fault_address ? 4u : 0u) |
+                (hw_caps.store_only_checking ? 8u : 0u) |
+                (hw_caps.canonical_tags ? 16u : 0u) |
+                (hw_caps.no_address_tags ? 32u : 0u) |
+                (hw_caps.darwin_emte_detected ? 64u : 0u)};
+            auto const x86_cap_bits{
+                (x86_caps.bmi2_popcnt ? 1u : 0u) |
+                (x86_caps.avx2 ? 2u : 0u) |
+                (x86_caps.avx512bw ? 4u : 0u)};
+            ::fast_io::io::print(id_out,
+                u8"|translation|", strategy.policy_name,
+                u8"|p=", static_cast<unsigned>(strategy.pipeline),
+                u8",cg=", static_cast<unsigned>(effective_codegen_opt_level),
+                u8",db=", strategy.uses_debug_session_budget() ? 1u : 0u,
+                u8",ver=", verify_llvm_jit_ir ? 1u : 0u,
+                u8",st=", is_streamed ? 1u : 0u,
+                u8"|eh=", static_cast<unsigned>(::uwvm2::uwvm::runtime::runtime_mode::global_runtime_llvm_jit_exception_dispatch),
+                u8",cs=", emit_call_stack_frames ? 1u : 0u,
+                u8",uw=", emit_unwind_call_stack_frames ? 1u : 0u,
+                u8",br=", route_wasm_calls_through_runtime_bridge ? 1u : 0u,
+                u8",gc=", emit_precise_gc_root_frames ? 1u : 0u,
+                u8"|mt=", static_cast<unsigned>(mt::selected_fault_delivery.load(::std::memory_order_relaxed)),
+                u8",as=", mt::asymmetric_requested() ? 1u : 0u,
+                u8",so=", mt::store_only_requested() ? 1u : 0u,
+                u8",lg=", mt::logging_requested() ? 1u : 0u,
+                u8",hw=", mt::hardware_checked_access_requested() ? 1u : 0u,
+                u8",dz=", hw_caps.dczid_block_bytes,
+                u8",hv=", hw_caps.minimum_architectural_version,
+                u8",hb=", hw_cap_bits,
+                u8",xb=", x86_cap_bits,
+                u8",em=", runtime_module.effective_module_checks_tags() ? 1u : 0u,
+                u8",ml=", ::uwvm_study::memtag_loop::requested() ? 1u : 0u,
+                u8",fp=", ::uwvm2::runtime::compiler::shared::strict_float::needs_extended_rounding ? 1u : 0u,
+                u8"|adm-mte-v3|", static_cast<unsigned>(runtime_module.memory_policy.mode),
+                u8",", static_cast<unsigned>(runtime_module.memory_policy.backend));
+            if(runtime_module.translation.scheduling_policy)
+            {
+                ::fast_io::io::print(id_out,
+                    u8"|sp=", static_cast<unsigned>(*runtime_module.translation.scheduling_policy),
+                    u8",", runtime_module.translation.scheduling_size);
+            }
+
+            auto const* const feature_param{find_validator_feature_parameter_storage(runtime_module.module_name)};
+            llvm_jit_translate_details::parser_feature_parameter_t const default_feature_param{};
+            auto const& effective_feature_param{feature_param != nullptr ? *feature_param : default_feature_param};
+            auto const feature_id{::uwvm2::runtime::checkpoint::module_feature_policy::from_actual_parameter(
+                ::uwvm2::uwvm::wasm::feature::wasm_binfmt_ver1_wasm1p1_parameter(effective_feature_param)).cache_identity()};
+            ::fast_io::io::print(id_out, u8"|feat");
+            for(auto word : feature_id) { ::fast_io::io::print(id_out, u8",", word); }
+
+            struct resolved_storage_owner
+            {
+                ::std::size_t module_id{};
+                ::std::size_t local_index{};
+                bool found{};
+                bool same_module{};
+            };
+            auto const locate_owner{[&](auto const* ptr, auto member_ptr) noexcept -> resolved_storage_owner
+            {
+                if(ptr == nullptr) { return {}; }
+                for(::std::size_t mid{}; mid != g_runtime.modules.size(); ++mid)
+                {
+                    auto const* mod_ptr{g_runtime.modules.index_unchecked(mid).runtime_module};
+                    if(mod_ptr == nullptr) { continue; }
+                    auto const& vec{mod_ptr->*member_ptr};
+                    ::std::size_t idx{};
+                    if(llvm_jit_translate_details::classify_runtime_storage_pointer(
+                           vec.data(), vec.size(), ptr, idx) ==
+                       llvm_jit_translate_details::runtime_storage_pointer_membership::element)
+                    {
+                        return {mid, idx, true, mod_ptr == ::std::addressof(runtime_module)};
+                    }
+                }
+                return {};
+            }};
+
+            ::fast_io::io::print(id_out, u8"|imp=",
+                runtime_module.imported_function_vec_storage.size(), u8",",
+                runtime_module.imported_table_vec_storage.size(), u8",",
+                runtime_module.imported_memory_vec_storage.size(), u8",",
+                runtime_module.imported_global_vec_storage.size(), u8",",
+                runtime_module.imported_tag_vec_storage.size());
+            if(!runtime_module.rewritten_import_vec_storage.empty())
+            {
+                ::fast_io::io::print(id_out, u8"|rw=", runtime_module.rewritten_import_vec_storage.size());
+                for(auto const& rw : runtime_module.rewritten_import_vec_storage)
+                {
+                    ::fast_io::io::print(id_out, u8";", rw.module_name.size(), u8":", rw.module_name,
+                                         u8",", rw.extern_name.size(), u8":", rw.extern_name);
+                }
+            }
+            for(::std::size_t ifn_idx{}; ifn_idx != runtime_module.imported_function_vec_storage.size(); ++ifn_idx)
+            {
+                using fn_link_t = ::uwvm2::uwvm::runtime::storage::imported_function_link_kind;
+                auto const& ifn{runtime_module.imported_function_vec_storage.index_unchecked(ifn_idx)};
+                ::fast_io::io::print(id_out, u8"|if", ifn_idx, u8":", static_cast<unsigned>(ifn.link_kind));
+                if(ifn.import_type_ptr != nullptr)
+                {
+                    ::fast_io::io::print(id_out, u8",", ifn.import_type_ptr->module_name.size(), u8":", ifn.import_type_ptr->module_name,
+                                         u8",", ifn.import_type_ptr->extern_name.size(), u8":", ifn.import_type_ptr->extern_name);
+                }
+                auto const* cur_ifn{::std::addressof(ifn)};
+                for(::std::size_t hops{}; hops != 8192uz && cur_ifn != nullptr && cur_ifn->link_kind == fn_link_t::imported; ++hops)
+                {
+                    cur_ifn = cur_ifn->target.imported_ptr;
+                }
+                if(cur_ifn == nullptr) { ::fast_io::io::print(id_out, u8",null"); continue; }
+                if(cur_ifn != ::std::addressof(ifn))
+                {
+                    ::fast_io::io::print(id_out, u8",rk=", static_cast<unsigned>(cur_ifn->link_kind));
+                }
+                if(cur_ifn->link_kind == fn_link_t::defined)
+                {
+                    auto const own{locate_owner(cur_ifn->target.defined_ptr, &runtime_module_storage_t::local_defined_function_vec_storage)};
+                    if(own.found)
+                    {
+                        ::fast_io::io::print(id_out,
+                            own.same_module ? ::uwvm2::utils::container::u8string_view{u8",self:"}
+                                            : ::uwvm2::utils::container::u8string_view{u8",def:"},
+                            own.module_id, u8":", own.local_index);
+                    }
+                    else
+                    {
+                        ::fast_io::io::print(id_out, u8",def?");
+                    }
+                }
+                else if(cur_ifn->link_kind == fn_link_t::local_imported && cur_ifn->target.local_imported.module_ptr != nullptr)
+                {
+                    auto const host_mod{cur_ifn->target.local_imported.module_ptr->get_module_name()};
+                    auto const fp_pol{query_local_imported_function_wasm_fp_control_policy(
+                        cur_ifn->target.local_imported.module_ptr, cur_ifn->target.local_imported.index)};
+                    ::fast_io::io::print(id_out, u8",li=", host_mod.size(), u8":", host_mod, u8":",
+                                         cur_ifn->target.local_imported.index, u8",fp=", static_cast<unsigned>(fp_pol));
+                }
+#if defined(UWVM_SUPPORT_PRELOAD_DL)
+                else if(cur_ifn->link_kind == fn_link_t::dl && cur_ifn->target.dl_ptr != nullptr)
+                {
+                    auto const* dlp{cur_ifn->target.dl_ptr};
+                    ::uwvm2::utils::container::u8string_view dln{};
+                    if(dlp->func_name_ptr != nullptr && dlp->func_name_length != 0uz)
+                    {
+                        dln = ::uwvm2::utils::container::u8string_view{
+                            reinterpret_cast<char8_t const*>(dlp->func_name_ptr), dlp->func_name_length};
+                    }
+                    ::fast_io::io::print(id_out, u8",dl=", dln.size(), u8":", dln);
+                }
+#endif
+            }
+
+            auto const all_table_count{
+                runtime_module.imported_table_vec_storage.size() + runtime_module.local_defined_table_vec_storage.size()};
+            for(::std::size_t t_idx{}; t_idx != all_table_count; ++t_idx)
+            {
+                ::fast_io::io::print(id_out, u8"|t", t_idx);
+                if(t_idx < runtime_module.imported_table_vec_storage.size())
+                {
+                    auto const& itbl{runtime_module.imported_table_vec_storage.index_unchecked(t_idx)};
+                    ::fast_io::io::print(id_out, u8":lk=", static_cast<unsigned>(itbl.link_kind));
+                    if(itbl.import_type_ptr != nullptr)
+                    {
+                        ::fast_io::io::print(id_out, u8",", itbl.import_type_ptr->module_name.size(), u8":", itbl.import_type_ptr->module_name,
+                                             u8",", itbl.import_type_ptr->extern_name.size(), u8":", itbl.import_type_ptr->extern_name);
+                    }
+                }
+                auto const a64{::uwvm2::uwvm::runtime::storage::runtime_table_is_address64(runtime_module, t_idx)};
+                ::fast_io::io::print(id_out, u8",a64=", a64 ? 1u : 0u);
+                if(auto const* tbl{llvm_jit_translate_details::resolve_runtime_table_storage(
+                       runtime_module, static_cast<::std::uint_least32_t>(t_idx))}; tbl != nullptr)
+                {
+                    auto const fam{::uwvm2::uwvm::runtime::storage::runtime_table_family(*tbl)};
+                    auto const own{locate_owner(tbl, &runtime_module_storage_t::local_defined_table_vec_storage)};
+                    ::fast_io::io::print(id_out, u8",fam=", static_cast<unsigned>(fam));
+                    if(own.found) { ::fast_io::io::print(id_out, u8",def=", own.module_id, u8":", own.local_index); }
+                }
+            }
+
+            for(::std::size_t g_idx{}; g_idx != runtime_module.imported_global_vec_storage.size(); ++g_idx)
+            {
+                auto const& iglb{runtime_module.imported_global_vec_storage.index_unchecked(g_idx)};
+                ::fast_io::io::print(id_out, u8"|ig", g_idx, u8":", static_cast<unsigned>(iglb.link_kind));
+                if(iglb.import_type_ptr != nullptr)
+                {
+                    ::fast_io::io::print(id_out, u8",", iglb.import_type_ptr->module_name.size(), u8":", iglb.import_type_ptr->module_name,
+                                         u8",", iglb.import_type_ptr->extern_name.size(), u8":", iglb.import_type_ptr->extern_name);
+                }
+                auto const ginfo{llvm_jit_translate_details::resolve_runtime_global_access_info(
+                    runtime_module, static_cast<::std::uint_least32_t>(g_idx))};
+                ::fast_io::io::print(id_out, u8",vt=", static_cast<unsigned>(ginfo.value_type),
+                                     u8",mut=", ginfo.is_mutable ? 1u : 0u);
+                if(ginfo.defined_storage_ptr != nullptr)
+                {
+                    auto const own{locate_owner(ginfo.defined_storage_ptr, &runtime_module_storage_t::local_defined_global_vec_storage)};
+                    if(own.found) { ::fast_io::io::print(id_out, u8",def=", own.module_id, u8":", own.local_index); }
+                    else { ::fast_io::io::print(id_out, u8",def?"); }
+                }
+                else if(ginfo.local_imported_module_ptr != nullptr)
+                {
+                    auto const host_mod{ginfo.local_imported_module_ptr->get_module_name()};
+                    ::fast_io::io::print(id_out, u8",li=", host_mod.size(), u8":", host_mod, u8":", ginfo.local_imported_global_index);
+                }
+            }
+
+            for(::std::size_t tag_idx{}; tag_idx != runtime_module.imported_tag_vec_storage.size(); ++tag_idx)
+            {
+                auto const& itag{runtime_module.imported_tag_vec_storage.index_unchecked(tag_idx)};
+                ::fast_io::io::print(id_out, u8"|itag", tag_idx);
+                if(itag.import_type_ptr != nullptr)
+                {
+                    ::fast_io::io::print(id_out, u8":", itag.import_type_ptr->module_name.size(), u8":", itag.import_type_ptr->module_name,
+                                         u8",", itag.import_type_ptr->extern_name.size(), u8":", itag.import_type_ptr->extern_name);
+                }
+                auto const own{locate_owner(itag.resolved_tag, &runtime_module_storage_t::local_defined_tag_vec_storage)};
+                if(own.found) { ::fast_io::io::print(id_out, u8",def=", own.module_id, u8":", own.local_index); }
+            }
+
+            auto const memory_count{runtime_module.imported_memory_vec_storage.size() + runtime_module.local_defined_memory_vec_storage.size()};
+            for(::std::size_t index{}; index != memory_count; ++index)
+            {
+                auto const memory{llvm_jit_translate_details::resolve_runtime_memory_access_info(
+                    runtime_module, static_cast<::std::uint_least32_t>(index))};
+                ::fast_io::io::print(id_out, u8"|m", index, u8":",
+                    static_cast<unsigned>(runtime_module.memory_requested_mode(index)), u8",",
+                    runtime_module.memory_checks_tags(index) ? 1u : 0u);
+                if(index < runtime_module.imported_memory_vec_storage.size())
+                {
+                    using mem_link_t = ::uwvm2::uwvm::runtime::storage::imported_memory_storage_t::imported_memory_link_kind;
+                    auto const& imem{runtime_module.imported_memory_vec_storage.index_unchecked(index)};
+                    ::fast_io::io::print(id_out, u8",lk=", static_cast<unsigned>(imem.link_kind));
+                    if(imem.import_type_ptr != nullptr)
+                    {
+                        ::fast_io::io::print(id_out, u8",", imem.import_type_ptr->module_name.size(), u8":", imem.import_type_ptr->module_name,
+                                             u8",", imem.import_type_ptr->extern_name.size(), u8":", imem.import_type_ptr->extern_name);
+                    }
+                    auto const* cur_mem{::std::addressof(imem)};
+                    for(::std::size_t hops{}; hops != 8192uz && cur_mem != nullptr && cur_mem->link_kind == mem_link_t::imported; ++hops)
+                    {
+                        cur_mem = cur_mem->target.imported_ptr;
+                    }
+                    if(cur_mem != nullptr && cur_mem->link_kind == mem_link_t::defined)
+                    {
+                        auto const own{locate_owner(cur_mem->target.defined_ptr, &runtime_module_storage_t::local_defined_memory_vec_storage)};
+                        if(own.found) { ::fast_io::io::print(id_out, u8",def=", own.module_id, u8":", own.local_index); }
+                    }
+                }
+                ::fast_io::io::print(id_out, u8",a64=",
+                    ::uwvm2::uwvm::runtime::storage::runtime_memory_is_address64(runtime_module, index) ? 1u : 0u);
+                if(memory.effective_page_limits)
+                {
+                    ::fast_io::io::print(id_out, u8",pg");
+                    for(auto word : memory.effective_page_limits->policy_identity()) { ::fast_io::io::print(id_out, u8":", word); }
+                    ::fast_io::io::print(id_out, u8":", memory.max_limit_memory_length);
+                }
+                ::fast_io::io::print(id_out, u8",mm=",
+                    memory.declared_minimum_byte_length, u8",",
+                    memory.direct_memory_is_shared ? 1u : 0u, u8",",
+                    memory.custom_page_size_log2, u8",",
+                    memory.stable_memory_reserved_span_bytes, u8",",
+                    memory.mmap_requires_dynamic_bounds ? 1u : 0u, u8",",
+                    memory.mmap_covers_adm_domain ? 1u : 0u, u8",",
+                    memory.mmap_partial_guard_limit, u8",",
+                    memory.mmap_data_capacity, u8",",
+                    memory.mmap_covers_wasm32_effective_domain ? 1u : 0u);
+                if(!memory.memory_p)
+                {
+                    ::fast_io::io::print(id_out, u8"|provider");
+                    if(memory.local_imported_module_ptr != nullptr)
+                    {
+                        auto const host_mod{memory.local_imported_module_ptr->get_module_name()};
+                        ::fast_io::io::print(id_out, u8":", host_mod.size(), u8":", host_mod,
+                                             u8":", memory.local_imported_memory_index,
+                                             u8":", memory.local_imported_page_size_bytes);
+                    }
+                    continue;
+                }
+                auto const& shadow{memory.memory_p->memtag_shadow};
+                ::fast_io::io::print(id_out, u8",sh=",
+                    static_cast<unsigned>(shadow.width()), u8",",
+                    shadow.ignored_bits(), u8",",
+                    shadow.enabled() ? 1u : 0u, u8",",
+                    shadow.shared() ? 1u : 0u, u8",",
+                    shadow.hardware_selected() ? 1u : 0u, u8",",
+                    shadow.has_private_tag_lookahead() ? 1u : 0u, u8",",
+                    shadow.enabled() ? shadow.tag_start_bit() : 0u, u8",",
+                    static_cast<unsigned>(shadow.resolved_backend()), u8",",
+                    shadow.maximum_memory_bytes(), u8",",
+                    shadow.address_mask(), u8",",
+                    memory.memory_p->diagnostic_owner_memory_index);
+                if(shadow.hardware_selected())
+                {
+                    bool const canonical{mt::hardware_mte::canonical_native_span(
+                        reinterpret_cast<::std::uintptr_t>(memory.stable_memory_begin),
+                        memory.stable_memory_reserved_span_bytes)};
+                    ::fast_io::io::print(id_out, u8",cn=", canonical ? 1u : 0u);
+                }
+            }
+        }
+
+        [[nodiscard]] inline bool parse_pre_ir_u32_token(::std::string_view sv, ::std::size_t& pos, ::std::uint_least32_t& out) noexcept
+        {
+            if(pos >= sv.size() || sv[pos] < '0' || sv[pos] > '9') { return false; }
+            ::std::uint_least64_t val{};
+            while(pos < sv.size() && sv[pos] >= '0' && sv[pos] <= '9')
+            {
+                val = val * 10u + static_cast<::std::uint_least64_t>(sv[pos] - '0');
+                if(val > (::std::numeric_limits<::std::uint_least32_t>::max)()) { return false; }
+                ++pos;
+            }
+            out = static_cast<::std::uint_least32_t>(val);
+            return true;
+        }
+
+        [[nodiscard]] inline ::std::uintptr_t try_resolve_runtime_module_host_symbol(::std::string_view name) noexcept
+        {
+            namespace llvm_jit_translate_details = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
+            for(auto const& rec : g_runtime.modules)
+            {
+                if(rec.runtime_module == nullptr) { continue; }
+                auto const& mod{*rec.runtime_module};
+                auto const prefix_u8{llvm_jit_translate_details::get_llvm_runtime_module_symbol_prefix(mod)};
+                ::std::string_view const prefix{reinterpret_cast<char const*>(prefix_u8.data()), prefix_u8.size()};
+                if(!name.starts_with(prefix)) { continue; }
+                ::std::string_view const rest{name.substr(prefix.size())};
+                if(rest == "_runtime_module") { return reinterpret_cast<::std::uintptr_t>(::std::addressof(mod)); }
+                if(rest == "_call_indirect_table_views")
+                {
+                    return reinterpret_cast<::std::uintptr_t>(mod.llvm_jit_call_indirect_table_views.data());
+                }
+                if(rest == "_gc_local_owner_v2" || rest == "_gc_local_buckets_v2")
+                {
+                    ::std::uintptr_t domain[2]{};
+                    if(auto const* store{mod.gc_store.get()}; store != nullptr) { store->jit_local_index_domain(domain); }
+                    return rest == "_gc_local_owner_v2" ? domain[0] : domain[1];
+                }
+                if(rest.starts_with("_memory_"))
+                {
+                    ::std::size_t pos{8uz};
+                    ::std::uint_least32_t mem_idx{};
+                    if(!parse_pre_ir_u32_token(rest, pos, mem_idx)) { return 0u; }
+                    auto const mem_total{mod.imported_memory_vec_storage.size() + mod.local_defined_memory_vec_storage.size()};
+                    if(static_cast<::std::size_t>(mem_idx) >= mem_total) { return 0u; }
+                    auto const tail{rest.substr(pos)};
+                    auto const info{llvm_jit_translate_details::resolve_runtime_memory_access_info(mod, mem_idx)};
+                    if(tail == "_native_memory") { return reinterpret_cast<::std::uintptr_t>(info.memory_p); }
+                    if(tail == "_local_imported_module") { return reinterpret_cast<::std::uintptr_t>(info.local_imported_module_ptr); }
+                    return 0u;
+                }
+                if(rest.starts_with("_memory"))
+                {
+                    ::std::size_t pos{7uz};
+                    ::std::uint_least32_t mem_idx{};
+                    if(!parse_pre_ir_u32_token(rest, pos, mem_idx)) { return 0u; }
+                    auto const mem_total{mod.imported_memory_vec_storage.size() + mod.local_defined_memory_vec_storage.size()};
+                    if(static_cast<::std::size_t>(mem_idx) >= mem_total) { return 0u; }
+                    auto const tail{rest.substr(pos)};
+                    auto const info{llvm_jit_translate_details::resolve_runtime_memory_access_info(mod, mem_idx)};
+                    if(tail == "_begin") { return reinterpret_cast<::std::uintptr_t>(info.stable_memory_begin); }
+                    if(tail == "_length") { return reinterpret_cast<::std::uintptr_t>(info.stable_memory_length_p); }
+                    if(tail == "_memtag")
+                    {
+                        return info.memory_p ? reinterpret_cast<::std::uintptr_t>(info.memory_p->memtag_shadow.tag_data()) : 0u;
+                    }
+                    if(tail == "_memtag_gate")
+                    {
+                        return info.memory_p ? reinterpret_cast<::std::uintptr_t>(info.memory_p->memtag_shadow.shared_tag_lease_word()) : 0u;
+                    }
+                    return 0u;
+                }
+                if(rest.starts_with("_global_"))
+                {
+                    ::std::size_t pos{8uz};
+                    ::std::uint_least32_t g_idx{};
+                    if(!parse_pre_ir_u32_token(rest, pos, g_idx)) { return 0u; }
+                    auto const global_total{mod.imported_global_vec_storage.size() + mod.local_defined_global_vec_storage.size()};
+                    if(static_cast<::std::size_t>(g_idx) >= global_total) { return 0u; }
+                    auto const tail{rest.substr(pos)};
+                    auto const info{llvm_jit_translate_details::resolve_runtime_global_access_info(mod, g_idx)};
+                    if(tail == "_local_imported_module") { return reinterpret_cast<::std::uintptr_t>(info.local_imported_module_ptr); }
+                    if(tail == "_storage" && info.storage_ptr != nullptr)
+                    {
+                        using value_type_e = llvm_jit_translate_details::runtime_operand_stack_value_type;
+                        if(llvm_jit_translate_details::get_runtime_wasm_value_type_encoding(info.value_type) == 0x69u)
+                        {
+                            return reinterpret_cast<::std::uintptr_t>(::std::addressof(info.storage_ptr->storage.ref));
+                        }
+                        switch(info.value_type)
+                        {
+                            case value_type_e::i32: return reinterpret_cast<::std::uintptr_t>(::std::addressof(info.storage_ptr->storage.i32));
+                            case value_type_e::i64: return reinterpret_cast<::std::uintptr_t>(::std::addressof(info.storage_ptr->storage.i64));
+                            case value_type_e::f32: return reinterpret_cast<::std::uintptr_t>(::std::addressof(info.storage_ptr->storage.f32));
+                            case value_type_e::f64: return reinterpret_cast<::std::uintptr_t>(::std::addressof(info.storage_ptr->storage.f64));
+                            case value_type_e::v128: return reinterpret_cast<::std::uintptr_t>(::std::addressof(info.storage_ptr->storage.v128));
+                            case value_type_e::funcref:
+                            case value_type_e::externref:
+                                return reinterpret_cast<::std::uintptr_t>(::std::addressof(info.storage_ptr->storage.ref));
+                            default: return 0u;
+                        }
+                    }
+                    return 0u;
+                }
+                if(rest.starts_with("_function_"))
+                {
+                    ::std::size_t pos{10uz};
+                    ::std::uint_least32_t f_idx{};
+                    if(!parse_pre_ir_u32_token(rest, pos, f_idx)) { return 0u; }
+                    if(rest.substr(pos) == "_reference_record")
+                    {
+                        auto const total_funcs{mod.imported_function_vec_storage.size() + mod.local_defined_function_vec_storage.size()};
+                        if(static_cast<::std::size_t>(f_idx) >= total_funcs) { return 0u; }
+                        auto const ref{llvm_jit_translate_details::llvm_jit_funcref_from_table_elem(
+                            llvm_jit_translate_details::llvm_jit_resolve_table_elem_from_func_index(
+                                mod, static_cast<llvm_jit_translate_details::validation_module_traits_t::wasm_u32>(f_idx)))};
+                        return reinterpret_cast<::std::uintptr_t>(ref.ref.storage.ptr);
+                    }
+                    return 0u;
+                }
+            }
+            return 0u;
+        }
+
+        struct pre_ir_bundle_symbol_record
+        {
+            ::std::uint_least8_t kind{};
+            ::std::int_least64_t anchor_delta{};
+            ::uwvm2::utils::container::std_string name{};
+        };
+
+        struct pre_ir_bundle_elf_slice
+        {
+            ::std::size_t offset{};
+            ::std::size_t size{};
+        };
+
+        inline constexpr char pre_ir_bundle_magic[8]{'U', 'W', 'V', 'M', 'P', 'I', 'R', '1'};
+        inline constexpr ::std::uint_least32_t pre_ir_bundle_flag_native_eh{1u};
+        inline constexpr ::std::uint_least32_t pre_ir_bundle_flag_aligned_16{2u};
+
+        [[nodiscard]] inline bool serialize_pre_ir_bundle_payload(
+            bool native_exception_imports_requested,
+            ::uwvm2::utils::container::std_vector<::uwvm2::runtime::lib::details::runtime_llvm_jit_gc_private_clone> const& gc_clones,
+            ::uwvm2::utils::container::std_vector<pre_ir_bundle_symbol_record> const& symbols,
+            ::uwvm2::utils::container::vector<::uwvm2::utils::container::vector<::std::byte>> const& objects,
+            ::uwvm2::utils::container::vector<::std::byte>& out) noexcept
+        {
+            namespace cache_fmt = ::uwvm2::runtime::llvm_jit_cache::details;
+            out.clear();
+            if(objects.empty() || objects.size() > 4096uz ||
+               gc_clones.size() > 65536uz || symbols.size() > 65536uz) { return false; }
+
+            ::std::size_t total_reserve{64uz};
+            for(auto const& obj : objects)
+            {
+                if(obj.size() < 16uz) { return false; }
+                total_reserve += 8uz + 15uz + obj.size();
+            }
+            out.reserve(total_reserve);
+
+            cache_fmt::append_bytes(out, reinterpret_cast<::std::byte const*>(pre_ir_bundle_magic),
+                reinterpret_cast<::std::byte const*>(pre_ir_bundle_magic) + sizeof(pre_ir_bundle_magic));
+            cache_fmt::append_u32_le(
+                out,
+                (native_exception_imports_requested ? pre_ir_bundle_flag_native_eh : 0u) | pre_ir_bundle_flag_aligned_16);
+            cache_fmt::append_u32_le(out, static_cast<::std::uint_least32_t>(gc_clones.size()));
+            for(auto const& clone : gc_clones)
+            {
+                if(clone.name.size() > 4096uz) { out.clear(); return false; }
+                cache_fmt::append_u64_le(out, static_cast<::std::uint_least64_t>(clone.function_index));
+                out.push_back(clone.wrapper_entry ? ::std::byte{1} : ::std::byte{0});
+                cache_fmt::append_u32_le(out, static_cast<::std::uint_least32_t>(clone.name.size()));
+                if(!clone.name.empty())
+                {
+                    auto const* const p{reinterpret_cast<::std::byte const*>(clone.name.data())};
+                    cache_fmt::append_bytes(out, p, p + clone.name.size());
+                }
+            }
+            cache_fmt::append_u32_le(out, static_cast<::std::uint_least32_t>(symbols.size()));
+            for(auto const& sym : symbols)
+            {
+                if((sym.kind != 1u && sym.kind != 2u) || sym.name.empty() || sym.name.size() > 4096uz)
+                {
+                    out.clear();
+                    return false;
+                }
+                out.push_back(static_cast<::std::byte>(sym.kind));
+                cache_fmt::append_u64_le(out, static_cast<::std::uint_least64_t>(sym.anchor_delta));
+                cache_fmt::append_u32_le(out, static_cast<::std::uint_least32_t>(sym.name.size()));
+                auto const* const p{reinterpret_cast<::std::byte const*>(sym.name.data())};
+                cache_fmt::append_bytes(out, p, p + sym.name.size());
+            }
+            cache_fmt::append_u32_le(out, static_cast<::std::uint_least32_t>(objects.size()));
+            for(auto const& obj : objects)
+            {
+                cache_fmt::append_u64_le(out, static_cast<::std::uint_least64_t>(obj.size()));
+                auto const pad{(16uz - (out.size() & 15uz)) & 15uz};
+                for(::std::size_t k{}; k != pad; ++k) { out.push_back(::std::byte{0}); }
+                cache_fmt::append_bytes(out, obj.cbegin(), obj.cend());
+            }
+            return true;
+        }
+
+        [[nodiscard]] inline bool parse_pre_ir_bundle_payload(
+            ::uwvm2::utils::container::vector<::std::byte> const& blob,
+            bool& out_native_exception_imports,
+            ::uwvm2::utils::container::std_vector<::uwvm2::runtime::lib::details::runtime_llvm_jit_gc_private_clone>& out_gc_clones,
+            ::uwvm2::utils::container::std_vector<pre_ir_bundle_symbol_record>& out_symbols,
+            ::uwvm2::utils::container::vector<pre_ir_bundle_elf_slice>& out_slices) noexcept
+        {
+            out_native_exception_imports = false;
+            out_gc_clones.clear();
+            out_symbols.clear();
+            out_slices.clear();
+            auto const* const base{blob.data()};
+            auto const total{blob.size()};
+            ::std::size_t pos{};
+            if(total < sizeof(pre_ir_bundle_magic) + 12uz) { return false; }
+            if(::std::memcmp(base, pre_ir_bundle_magic, sizeof(pre_ir_bundle_magic)) != 0) { return false; }
+            pos += sizeof(pre_ir_bundle_magic);
+
+            auto const read_u8{[&](::std::uint_least8_t& val) noexcept -> bool
+            {
+                if(total - pos < 1uz) { return false; }
+                val = ::std::to_integer<::std::uint_least8_t>(base[pos++]);
+                return true;
+            }};
+            auto const read_u32{[&](::std::uint_least32_t& val) noexcept -> bool
+            {
+                if(total - pos < 4uz) { return false; }
+                ::std::uint_least32_t raw{};
+                ::std::memcpy(::std::addressof(raw), base + pos, 4uz);
+                val = ::fast_io::little_endian(raw);
+                pos += 4uz;
+                return true;
+            }};
+            auto const read_u64{[&](::std::uint_least64_t& val) noexcept -> bool
+            {
+                if(total - pos < 8uz) { return false; }
+                ::std::uint_least64_t raw{};
+                ::std::memcpy(::std::addressof(raw), base + pos, 8uz);
+                val = ::fast_io::little_endian(raw);
+                pos += 8uz;
+                return true;
+            }};
+
+            ::std::uint_least32_t flags{}, gc_count{}, sym_count{}, obj_count{};
+            if(!read_u32(flags) ||
+               (flags & ~(pre_ir_bundle_flag_native_eh | pre_ir_bundle_flag_aligned_16)) != 0u ||
+               !read_u32(gc_count) || gc_count > 65536u) { return false; }
+            out_native_exception_imports = (flags & pre_ir_bundle_flag_native_eh) != 0u;
+            bool const aligned_16{(flags & pre_ir_bundle_flag_aligned_16) != 0u};
+            out_gc_clones.reserve(gc_count);
+            for(::std::uint_least32_t i{}; i != gc_count; ++i)
+            {
+                ::std::uint_least64_t fn_idx{};
+                ::std::uint_least8_t wrap{};
+                ::std::uint_least32_t nlen{};
+                if(!read_u64(fn_idx) || !read_u8(wrap) || wrap > 1u || !read_u32(nlen) || nlen > 4096u || total - pos < nlen)
+                {
+                    return false;
+                }
+                ::uwvm2::runtime::lib::details::runtime_llvm_jit_gc_private_clone clone{};
+                clone.function_index = static_cast<::std::size_t>(fn_idx);
+                clone.wrapper_entry = wrap != 0u;
+                clone.name.assign(reinterpret_cast<char const*>(base + pos), nlen);
+                pos += nlen;
+                out_gc_clones.push_back(::std::move(clone));
+            }
+            if(!read_u32(sym_count) || sym_count > 65536u) { return false; }
+            out_symbols.reserve(sym_count);
+            for(::std::uint_least32_t i{}; i != sym_count; ++i)
+            {
+                ::std::uint_least8_t kind{};
+                ::std::uint_least64_t delta_u{};
+                ::std::uint_least32_t nlen{};
+                if(!read_u8(kind) || (kind != 1u && kind != 2u) || !read_u64(delta_u) ||
+                   !read_u32(nlen) || nlen == 0u || nlen > 4096u || total - pos < nlen)
+                {
+                    return false;
+                }
+                pre_ir_bundle_symbol_record sym{};
+                sym.kind = kind;
+                sym.anchor_delta = static_cast<::std::int_least64_t>(delta_u);
+                sym.name.assign(reinterpret_cast<char const*>(base + pos), nlen);
+                pos += nlen;
+                out_symbols.push_back(::std::move(sym));
+            }
+            if(!read_u32(obj_count) || obj_count == 0u || obj_count > 4096u) { return false; }
+            out_slices.reserve(obj_count);
+            for(::std::uint_least32_t i{}; i != obj_count; ++i)
+            {
+                ::std::uint_least64_t obj_sz{};
+                if(!read_u64(obj_sz)) { return false; }
+                if(aligned_16)
+                {
+                    auto const pad{(16uz - (pos & 15uz)) & 15uz};
+                    if(total - pos < pad) { return false; }
+                    for(::std::size_t k{}; k != pad; ++k)
+                    {
+                        if(base[pos + k] != ::std::byte{0}) { return false; }
+                    }
+                    pos += pad;
+                }
+                if(obj_sz < 16u || obj_sz > total - pos) { return false; }
+                auto const sz{static_cast<::std::size_t>(obj_sz)};
+                if(base[pos] != ::std::byte{0x7f} || base[pos + 1uz] != ::std::byte{'E'} ||
+                   base[pos + 2uz] != ::std::byte{'L'} || base[pos + 3uz] != ::std::byte{'F'})
+                {
+                    return false;
+                }
+                out_slices.push_back({pos, sz});
+                pos += sz;
+            }
+            return pos == total;
+        }
+
         // Materialization invariants:
         // - The LLVM context/module owner moves exactly once into the engine path.
         // - Target triple and data layout are assigned before verification/optimization.
         // - Parallel object emission is an optimization, never a correctness dependency.
         // - Entry-address vectors are repopulated only after finalizeObject succeeds.
+        struct runtime_llvm_jit_fragment_target
+        {
+            ::uwvm2::utils::container::u8string cpu{};
+            ::uwvm2::utils::container::vector<::uwvm2::utils::container::u8string> features{};
+            runtime_llvm_jit_full_pipeline_kind pipeline{runtime_llvm_jit_full_pipeline_kind::passbuilder_tuned};
+            ::llvm::CodeGenOptLevel codegen_opt_level{::llvm::CodeGenOptLevel::Aggressive};
+            bool verify_llvm_jit_ir{true};
+            bool use_fragment_object_cache{};
+            ::uwvm2::runtime::llvm_jit_cache::cache_context base_cache_context{};
+            ::uwvm2::runtime::llvm_jit_cache::cache_policy cache_policy{};
+        };
+
+        [[nodiscard]] inline bool emit_runtime_llvm_jit_object_fragment(::llvm::Module& module,
+            ::std::unique_ptr<::llvm::MemoryBuffer>& output, void* opaque) noexcept
+        {
+            auto const& target{*static_cast<runtime_llvm_jit_fragment_target const*>(opaque)};
+            auto machine{make_runtime_llvm_jit_materialize_target_machine(target.cpu, target.features, target.codegen_opt_level)};
+            if(machine == nullptr) { return false; }
+            if(target.codegen_opt_level == ::llvm::CodeGenOptLevel::None) { machine->setFastISel(true); }
+            set_llvm_module_target_triple_from_machine(module, *machine);
+            module.setDataLayout(machine->createDataLayout());
+            apply_runtime_llvm_jit_native_target_function_attrs(module, target.cpu, target.cpu, *machine);
+
+            ::std::optional<::uwvm2::runtime::llvm_jit_cache::llvm_jit_object_cache> frag_cache{};
+            if(target.use_fragment_object_cache)
+            {
+                auto frag_ctx{target.base_cache_context};
+                frag_ctx.target_options = ::uwvm2::runtime::llvm_jit_cache::target_machine_identity(*machine);
+                frag_ctx.cache_key_is_complete = false;
+                frag_cache.emplace(::std::move(frag_ctx), target.cache_policy);
+                if(auto cached{frag_cache->getObject(::std::addressof(module))})
+                {
+                    output = ::std::move(cached);
+                    return true;
+                }
+            }
+
+            if(!optimize_runtime_llvm_jit_module(module, *machine, target.pipeline,
+               target.codegen_opt_level, target.verify_llvm_jit_ir, false)) { return false; }
+
+            ::llvm::legacy::PassManager passes{};
+            ::llvm::SmallVector<char, 0> bytes{};
+            ::llvm::raw_svector_ostream stream(bytes);
+            if(machine->addPassesToEmitFile(passes, stream, nullptr, ::llvm::CodeGenFileType::ObjectFile)) { return false; }
+            passes.run(module);
+            output=::llvm::MemoryBuffer::getMemBufferCopy({bytes.data(), bytes.size()}, "uwvm2-llvm-jit-fragment");
+            if(!output) { return false; }
+            if(frag_cache.has_value()) { frag_cache->notifyObjectCompiled(::std::addressof(module), output->getMemBufferRef()); }
+            return true;
+        }
+
         [[nodiscard]] inline constexpr bool try_materialize_runtime_module_llvm_jit(compiled_module_record& rec,
                                                                                     ::llvm::CodeGenOptLevel default_codegen_opt_level,
                                                                                     ::std::size_t extra_materialize_threads) noexcept
@@ -9942,27 +11067,22 @@ namespace uwvm2::runtime::lib
             auto llvm_jit_cache_context{::uwvm2::runtime::llvm_jit_cache::default_cache_context(
                 u8"native-object-v8", u8"llvm-object-emission", *target_machine)};
             llvm_jit_cache_context.cache_key_is_complete = false;
-            // Bound bridge-only objects to the same calling policy and ordered native
-            // memory layouts as inline accesses. Aliases are resolved before hashing.
-            auto cache_identity{::uwvm2::utils::container::u8string_ref_uwvm{::std::addressof(llvm_jit_cache_context.cache_key)}};
-            ::fast_io::io::print(cache_identity, u8"|translation|", full_materialize_strategy.policy_name,
-                u8"|adm-mte-v2|", static_cast<unsigned>(runtime_module->memory_policy.mode));
-            auto const memory_count{runtime_module->imported_memory_vec_storage.size()+runtime_module->local_defined_memory_vec_storage.size()};
-            for(::std::size_t index{}; index != memory_count; ++index)
-            {
-                auto const memory{llvm_jit_translate_details::resolve_runtime_memory_access_info(*runtime_module,static_cast<::std::uint_least32_t>(index))};
-                if(memory.effective_page_limits)
-                {
-                    ::fast_io::io::print(cache_identity, u8"|pages");
-                    for(auto word : memory.effective_page_limits->policy_identity()) { ::fast_io::io::print(cache_identity, u8",", word); }
-                    ::fast_io::io::print(cache_identity, u8",", memory.max_limit_memory_length);
-                }
-                if(!memory.memory_p) { ::fast_io::io::print(cache_identity,u8"|provider"); continue; }
-                auto const& shadow{memory.memory_p->memtag_shadow};
-                ::fast_io::io::print(cache_identity,u8"|",static_cast<unsigned>(shadow.width()),u8",",shadow.ignored_bits(),u8",",
-                    shadow.enabled(),u8",",shadow.enabled() ? shadow.tag_start_bit() : 0u,u8",",static_cast<unsigned>(shadow.resolved_backend()),
-                    u8",",memory.custom_page_size_log2,u8",",memory.stable_memory_reserved_span_bytes);
-            }
+            bool const pre_ir_came_from_streamed{!rec.llvm_jit_compiled.llvm_jit_object_fragments.empty() && !rec.llvm_jit_pre_ir_bundle_hit};
+            auto const effective_cg_for_key{
+                pre_ir_came_from_streamed && sizeof(::std::uintptr_t) >= 8uz && full_materialize_strategy.policy_name == u8"aot:max"
+                    ? ::llvm::CodeGenOptLevel::Less
+                    : codegen_opt_level};
+            append_runtime_module_llvm_jit_cache_identity(
+                llvm_jit_cache_context.cache_key,
+                *runtime_module,
+                full_materialize_strategy,
+                effective_cg_for_key,
+                true,
+                pre_ir_came_from_streamed,
+                runtime_llvm_jit_uses_instruction_call_stack_frames(),
+                runtime_llvm_jit_unwind_call_stack_requested(),
+                false,
+                rec.llvm_jit_precise_gc_roots_emitted);
             auto llvm_jit_cache_policy{::uwvm2::runtime::llvm_jit_cache::default_cache_policy()};
             // Preserve the first real refusal. A selected cache directory must
             // not turn a generation-specific or debugging restriction into the
@@ -9975,6 +11095,10 @@ namespace uwvm2::runtime::lib
                     llvm_jit_cache_policy.disabled_reason = reason;
                 }
             };
+            if(!runtime_module->translation.llvm_cache.value_or(true))
+            {
+                disable_cache_for(::uwvm2::runtime::llvm_jit_cache::cache_disable_reason::requested);
+            }
 #if defined(UWVM_EXPERIMENTAL_LOCAL_FULL_GC_EXCEPTIONS) && UWVM_EXPERIMENTAL_LOCAL_FULL_GC_EXCEPTIONS == 1
             // This experimental actual-source protocol requires freshly fused
             // precise root plans and current runtime throw/catch/escape guards.
@@ -9987,10 +11111,11 @@ namespace uwvm2::runtime::lib
             if(private_binding != nullptr)
             { disable_cache_for(::uwvm2::runtime::llvm_jit_cache::cache_disable_reason::native_eh_private_binding); }
 #endif
-            if(rec.llvm_jit_full_publication->plan)
+            if(rec.llvm_jit_full_publication->plan ||
+               ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details::immutable_globals::current != nullptr)
             {
-                // Objects contain this generation's actual plan address. A key
-                // cannot authenticate rebinding, so never read/write old objects.
+                // Objects contain this generation's actual plan or immutable-global address.
+                // A key cannot authenticate rebinding, so never read/write old objects.
                 disable_cache_for(::uwvm2::runtime::llvm_jit_cache::cache_disable_reason::generation_bound_plan);
             }
 # if defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
@@ -10007,8 +11132,9 @@ namespace uwvm2::runtime::lib
 # endif
             // Host storage and bridge references use relocatable symbols;
             // cache configuration is independent of the native architecture.
+            bool const outer_pre_ir_owns_cache{rec.llvm_jit_pre_ir_bundle_hit || rec.llvm_jit_pre_ir_capture_enabled};
 
-            if(!llvm_jit_cache_policy.enable &&
+            if(!outer_pre_ir_owns_cache && !llvm_jit_cache_policy.enable &&
                llvm_jit_cache_policy.disabled_reason != ::uwvm2::runtime::llvm_jit_cache::cache_disable_reason::requested)
             {
                 ::uwvm2::runtime::llvm_jit_cache::details::runtime_cache_log_line(
@@ -10022,10 +11148,18 @@ namespace uwvm2::runtime::lib
             // policy above. The context retains only a weak reference; it must
             // never keep this Source/generation alive through an engine capture.
             ::std::optional<runtime_cache_origin_bridge::batch> cache_origin_batch;
-            if(llvm_jit_cache_policy.enable)
+            if(llvm_jit_cache_policy.enable && !outer_pre_ir_owns_cache)
             {
-                cache_origin_batch.emplace(rec);
-                llvm_jit_cache_context.origin = runtime_cache_origin_bridge::capture();
+                auto existing_origin{runtime_cache_origin_bridge::capture()};
+                if(existing_origin.expired())
+                {
+                    cache_origin_batch.emplace(rec);
+                    llvm_jit_cache_context.origin = runtime_cache_origin_bridge::capture();
+                }
+                else
+                {
+                    llvm_jit_cache_context.origin = ::std::move(existing_origin);
+                }
                 if(llvm_jit_cache_context.origin.expired())
                 {
                     llvm_jit_cache_policy.enable = false;
@@ -10037,20 +11171,24 @@ namespace uwvm2::runtime::lib
             }
 #endif
 
-            ::uwvm2::utils::container::vector<::std::unique_ptr<::llvm::MemoryBuffer>> parallel_object_outputs{};
+            auto parallel_object_outputs{::std::move(rec.llvm_jit_compiled.llvm_jit_object_fragments)};
             ::std::size_t parallel_object_defined_function_count{};
-            bool use_parallel_objects{};
+            bool use_parallel_objects{!parallel_object_outputs.empty()};
             // Compile-time-only specialization. Each private native alias is
             // resolved and authenticated below before any code is published.
-            auto gc_private_clones=details::specialize_runtime_llvm_jit_gc_private_calls(*merged_module);
+            auto gc_private_clones{rec.llvm_jit_pre_ir_bundle_hit
+                ? ::std::move(rec.llvm_jit_pre_ir_gc_private_clones)
+                : details::specialize_runtime_llvm_jit_gc_private_calls(*merged_module)};
 #if defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD) && defined(UWVM_CPP_EXCEPTIONS) && \
     defined(UWVM_EXPERIMENTAL_NATIVE_OWNER_TABLE_V2) && UWVM_EXPERIMENTAL_NATIVE_OWNER_TABLE_V2 == 1
             // A genuine optimized Module and its actual owner-table listener
             // must materialize in ONE engine. A later parallel object emitter
             // cannot replace that captured Module with an empty engine shell.
-            bool const actual_native_parallel_object_emit_allowed{!rec.llvm_jit_full_publication->plan && !g_runtime.debug_pause_control};
+            bool const actual_native_parallel_object_emit_allowed{
+                !rec.llvm_jit_pre_ir_bundle_hit && !rec.llvm_jit_full_publication->plan && !g_runtime.debug_pause_control};
 #else
-            bool const actual_native_parallel_object_emit_allowed{!rec.llvm_jit_full_publication->plan};
+            bool const actual_native_parallel_object_emit_allowed{
+                !rec.llvm_jit_pre_ir_bundle_hit && !rec.llvm_jit_full_publication->plan};
 #endif
             {
                 auto const optimize_start_time{llvm_jit_materialize_runtime_log_now()};
@@ -10074,22 +11212,25 @@ namespace uwvm2::runtime::lib
                                                           : ::uwvm2::utils::container::u8string_view{u8"no"},
                                                       u8" call_stack_frames=",
                                                       runtime_llvm_jit_uses_instruction_call_stack_frames() ? u8"emit" : u8"omit");
-                if(!optimize_runtime_llvm_jit_module(*merged_module,
-                                                     *target_machine,
-                                                     full_materialize_strategy.pipeline,
-                                                     codegen_opt_level,
-                                                     true,
-                                                     rec.llvm_jit_compiled.llvm_jit_task_modules_pre_link_optimized &&
-                                                         full_materialize_strategy.pipeline == runtime_llvm_jit_full_pipeline_kind::legacy_light)) [[unlikely]]
+                if(!rec.llvm_jit_pre_ir_bundle_hit)
                 {
-                    if(::uwvm2::uwvm::io::show_verbose) [[unlikely]]
+                    if(!optimize_runtime_llvm_jit_module(*merged_module,
+                                                         *target_machine,
+                                                         full_materialize_strategy.pipeline,
+                                                         codegen_opt_level,
+                                                         true,
+                                                         rec.llvm_jit_compiled.llvm_jit_task_modules_pre_link_optimized &&
+                                                             full_materialize_strategy.pipeline == runtime_llvm_jit_full_pipeline_kind::legacy_light)) [[unlikely]]
                     {
-                        llvm_jit_materialize_error(u8"LLVM JIT module optimization/verification failed for module=\"", rec.module_name, u8"\".");
+                        if(::uwvm2::uwvm::io::show_verbose) [[unlikely]]
+                        {
+                            llvm_jit_materialize_error(u8"LLVM JIT module optimization/verification failed for module=\"", rec.module_name, u8"\".");
+                        }
+                        return false;
                     }
-                    return false;
+                    if(!details::outline_runtime_llvm_jit_gc_private_fallbacks(*merged_module,gc_private_clones))
+                    { return false; }
                 }
-                if(!details::outline_runtime_llvm_jit_gc_private_fallbacks(*merged_module,gc_private_clones))
-                { return false; }
                 llvm_jit_materialize_runtime_log_line(u8"optimize-end module=\"",
                                                       rec.module_name,
                                                       u8"\" time=",
@@ -10178,7 +11319,7 @@ namespace uwvm2::runtime::lib
                                                            extra_materialize_threads,
                                                            parallel_object_outputs,
                                                            parallel_object_defined_function_count,
-                                                           llvm_jit_cache_context, llvm_jit_cache_policy)};
+                                                           llvm_jit_cache_context, llvm_jit_cache_policy, outer_pre_ir_owns_cache)};
                 if(object_emit_result == runtime_llvm_jit_parallel_object_emit_result::success)
                 {
                     use_parallel_objects = true;
@@ -10245,7 +11386,9 @@ namespace uwvm2::runtime::lib
             ::uwvm2::runtime::compiler::llvm_jit::native_exception_symbols::declarations native_exception_imports{};
             ::uwvm2::runtime::compiler::llvm_jit::native_exception_landingpad::catch_runtime native_exception_catch{};
             auto const native_exception_imports_requested{
-                merged_module->getNamedValue(::uwvm2::runtime::compiler::llvm_jit::native_exception_symbols::type_info_symbol) != nullptr};
+                rec.llvm_jit_pre_ir_bundle_hit
+                    ? rec.llvm_jit_pre_ir_native_exception_imports
+                    : (merged_module->getNamedValue(::uwvm2::runtime::compiler::llvm_jit::native_exception_symbols::type_info_symbol) != nullptr)};
             auto const prepare_native_exception_imports{[&](::llvm::Module& engine_module)
             {
                 if constexpr(::uwvm2::runtime::lib::details::native_exception_host::available)
@@ -10406,7 +11549,13 @@ namespace uwvm2::runtime::lib
 
             llvm_jit_cache_context.target_options = ::uwvm2::runtime::llvm_jit_cache::target_machine_identity(
                 *llvm_jit_engine->getTargetMachine());
+            ::uwvm2::utils::container::vector<::std::byte> serial_pre_ir_captured_elf{};
             ::uwvm2::runtime::llvm_jit_cache::llvm_jit_object_cache llvm_jit_object_cache{::std::move(llvm_jit_cache_context), llvm_jit_cache_policy};
+            llvm_jit_object_cache.skip_persistent_cache = outer_pre_ir_owns_cache;
+            if(rec.llvm_jit_pre_ir_capture_enabled && !use_parallel_objects)
+            {
+                llvm_jit_object_cache.capture_object_out = ::std::addressof(serial_pre_ir_captured_elf);
+            }
             if(!use_parallel_objects) { llvm_jit_engine->setObjectCache(::std::addressof(llvm_jit_object_cache)); }
             // Keep object ranges private until ALL required symbols resolve. On
             // failure this scope unregisters its listener before the local engine
@@ -10431,8 +11580,38 @@ namespace uwvm2::runtime::lib
                                       !gc_private_clones.empty() || g_runtime.debug_pause_control != nullptr};
 #endif
             pending_code_ranges.configure_debug_full_capture(g_runtime.debug_pause_control != nullptr);
+            namespace llvm_jit_translate_details = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
+            auto const module_symbol_prefix{llvm_jit_translate_details::get_llvm_runtime_module_symbol_prefix(*runtime_module)};
+            auto const import_func_count{runtime_module->imported_function_vec_storage.size()};
+            rec.llvm_jit_local_entry_addresses.clear();
+            rec.llvm_jit_local_entry_addresses.resize(local_func_count);
+            rec.llvm_jit_local_raw_entry_addresses.clear();
+            rec.llvm_jit_local_raw_entry_addresses.resize(local_func_count);
+            pending_code_ranges.configure_direct_entry_capture(
+                ::std::string_view{reinterpret_cast<char const*>(module_symbol_prefix.data()), module_symbol_prefix.size()},
+                import_func_count,
+                rec.llvm_jit_local_raw_entry_addresses.data(),
+                rec.llvm_jit_local_entry_addresses.data(),
+                local_func_count);
             if(use_parallel_objects)
             {
+                if(rec.llvm_jit_pre_ir_capture_enabled)
+                {
+                    rec.llvm_jit_pre_ir_captured_objects.clear();
+                    rec.llvm_jit_pre_ir_captured_objects.resize(parallel_object_outputs.size());
+                    for(::std::size_t object_index{}; object_index != parallel_object_outputs.size(); ++object_index)
+                    {
+                        auto const& buf{parallel_object_outputs.index_unchecked(object_index)};
+                        if(buf == nullptr || buf->getBufferSize() == 0uz) [[unlikely]]
+                        {
+                            rec.llvm_jit_pre_ir_captured_objects.clear();
+                            break;
+                        }
+                        auto& dst{rec.llvm_jit_pre_ir_captured_objects.index_unchecked(object_index)};
+                        auto const* const p{reinterpret_cast<::std::byte const*>(buf->getBufferStart())};
+                        ::uwvm2::runtime::llvm_jit_cache::details::append_bytes(dst, p, p + buf->getBufferSize());
+                    }
+                }
                 // Feed each externally emitted object back into the MCJIT engine so symbol lookup and code-range registration work normally.
                 auto const object_load_start_time{llvm_jit_materialize_runtime_log_now()};
                 llvm_jit_materialize_runtime_log_line(u8"object-load-start module=\"", rec.module_name, u8"\" objects=", parallel_object_outputs.size());
@@ -10516,28 +11695,44 @@ namespace uwvm2::runtime::lib
                                                   u8"\" time=",
                                                   llvm_jit_materialize_runtime_log_now() - finalize_start_time);
 
+            auto const entry_resolve_start{llvm_jit_materialize_runtime_log_now()};
             auto const materialized_module_id{find_runtime_module_id_from_storage_ptr(runtime_module)};
-            auto const import_func_count{runtime_module->imported_function_vec_storage.size()};
-            rec.llvm_jit_local_entry_addresses.resize(local_func_count);
-            rec.llvm_jit_local_raw_entry_addresses.resize(local_func_count);
             if(rec.llvm_jit_full_publication->checkpoint_profile)
             {
                 rec.llvm_jit_full_publication->checkpoint_resume_entries.resize(local_func_count);
                 rec.llvm_jit_checkpoint_generation_owners.resize(local_func_count, nullptr);
             }
-            for(::std::size_t local_index{}; local_index != local_func_count; ++local_index)
             {
-                // Resolve and publish both typed wasm entries and raw buffer entries for every local function.
-                auto const function_index{import_func_count + local_index};
-                auto const resolve_function_address{
-                    [&](::uwvm2::utils::container::u8string const& function_name) constexpr noexcept -> ::std::uintptr_t
+                ::std::string raw_lookup_name{};
+                ::std::string typed_lookup_name{};
+                raw_lookup_name.reserve(module_symbol_prefix.size() + 32uz);
+                raw_lookup_name.append(reinterpret_cast<char const*>(module_symbol_prefix.data()), module_symbol_prefix.size());
+                raw_lookup_name.append("_raw_func_");
+                auto const raw_base_len{raw_lookup_name.size()};
+                typed_lookup_name.reserve(module_symbol_prefix.size() + 48uz);
+                typed_lookup_name.append(reinterpret_cast<char const*>(module_symbol_prefix.data()), module_symbol_prefix.size());
+                typed_lookup_name.append("_func_");
+                auto const typed_base_len{typed_lookup_name.size()};
+
+                auto const append_index_dec{[](::std::string& out, ::std::size_t value) noexcept
+                {
+                    char buf[32]{};
+                    ::std::size_t pos{sizeof(buf)};
+                    do
                     {
-                        namespace llvm_jit_translate_details = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
-                        llvm_jit_function_address_name_t function_address_name{function_name.data(), function_name.data() + function_name.size()};
+                        buf[--pos] = static_cast<char>('0' + (value % 10uz));
+                        value /= 10uz;
+                    } while(value != 0uz);
+                    out.append(buf + pos, sizeof(buf) - pos);
+                }};
+
+                auto const resolve_function_address{
+                    [&](::std::string const& function_address_name) constexpr noexcept -> ::std::uintptr_t
+                    {
                         auto const direct_function_address{llvm_jit_engine->getFunctionAddress(function_address_name)};
                         if(direct_function_address != 0u) [[likely]] { return static_cast<::std::uintptr_t>(direct_function_address); }
 
-                        auto found_function{llvm_jit_engine->FindFunctionNamed(llvm_jit_translate_details::get_llvm_string_ref(function_name))};
+                        auto found_function{llvm_jit_engine->FindFunctionNamed(::llvm::StringRef{function_address_name})};
                         if(found_function != nullptr && !found_function->isDeclaration()) [[likely]]
                         {
                             auto const function_address{llvm_jit_engine->getPointerToFunction(found_function)};
@@ -10555,7 +11750,7 @@ namespace uwvm2::runtime::lib
                             llvm_jit_materialize_error(u8"LLVM JIT could not resolve function address for module=\"",
                                                        rec.module_name,
                                                        u8"\", function=\"",
-                                                       ::fast_io::mnp::code_cvt(function_name),
+                                                       ::fast_io::mnp::code_cvt(function_address_name),
                                                        u8"\", found=",
                                                        found_function != nullptr,
                                                        u8", declaration=",
@@ -10570,47 +11765,71 @@ namespace uwvm2::runtime::lib
                         return 0u;
                     }};
 
-                auto const raw_function_name{get_runtime_llvm_jit_wasm_raw_function_name(*runtime_module, function_index)};
-                auto const raw_function_address{resolve_function_address(raw_function_name)};
-                if(raw_function_address == 0u) [[unlikely]] { return false; }
-                rec.llvm_jit_local_raw_entry_addresses.index_unchecked(local_index) = raw_function_address;
-
-                auto const& runtime_func{runtime_module->local_defined_function_vec_storage.index_unchecked(local_index)};
-                auto const typed_entry_supported{
-                    runtime_func.function_type_ptr != nullptr &&
-                    ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details::is_runtime_wasm_function_type_llvm_typed_entry_abi_supported(
-                        *runtime_func.function_type_ptr)};
-                ::std::uintptr_t function_address{};
-                if(typed_entry_supported)
+                for(::std::size_t local_index{}; local_index != local_func_count; ++local_index)
                 {
-                    auto const function_name{get_runtime_llvm_jit_wasm_function_name(*runtime_module, function_index)};
-                    function_address = resolve_function_address(function_name);
-                    if(function_address == 0u) [[unlikely]] { return false; }
-                }
-                rec.llvm_jit_local_entry_addresses.index_unchecked(local_index) = function_address;
-                if(rec.llvm_jit_full_publication->checkpoint_profile)
-                {
-                    // [same actual compiled functions/entry slots0..L] end
-                    // [safe] local_index<L and both complete counts BEFORE
-                    // borrowing immutable metadata or resolving a symbol.
-                    if(local_index >= rec.llvm_jit_compiled.local_funcs.size() ||
-                       local_index >= rec.llvm_jit_full_publication->checkpoint_resume_entries.size()) { return false; }
-                    auto const metadata{rec.llvm_jit_compiled.local_funcs.index_unchecked(local_index).checkpoint_plan};
-                    if(!metadata) { return false; }
-                    if(metadata->get().resume_abi_revision != 0u)
+                    // Resolve and publish both typed wasm entries and raw buffer entries for every local function,
+                    // reusing addresses captured in O(1) by pending_code_ranges whenever available.
+                    auto const function_index{import_func_count + local_index};
+                    auto const wasm_func_index{static_cast<::std::size_t>(
+                        static_cast<llvm_jit_translate_details::validation_module_traits_t::wasm_u32>(function_index))};
+                    auto raw_function_address{rec.llvm_jit_local_raw_entry_addresses.index_unchecked(local_index)};
+                    if(raw_function_address == 0u)
                     {
-                        if(metadata->get().resume_abi_revision != 2u || metadata->get().resume_sites.empty() ||
-                           metadata->get().profile.get() != rec.llvm_jit_full_publication->checkpoint_profile.get() ||
-                           metadata->get().profile.owner_before(rec.llvm_jit_full_publication->checkpoint_profile) ||
-                           rec.llvm_jit_full_publication->checkpoint_profile.owner_before(metadata->get().profile)) { return false; }
-                        auto const resume_name{::uwvm2::utils::container::u8concat_uwvm(
-                            get_runtime_llvm_jit_wasm_function_name(*runtime_module, function_index), u8".checkpoint.resume.v2.raw")};
-                        auto const resumed_address{resolve_function_address(resume_name)};
-                        if(resumed_address == 0u) { return false; }
-                        rec.llvm_jit_full_publication->checkpoint_resume_entries[local_index] = {metadata, resumed_address};
+                        raw_lookup_name.resize(raw_base_len);
+                        append_index_dec(raw_lookup_name, wasm_func_index);
+                        raw_function_address = resolve_function_address(raw_lookup_name);
+                        if(raw_function_address == 0u) [[unlikely]] { return false; }
+                        rec.llvm_jit_local_raw_entry_addresses.index_unchecked(local_index) = raw_function_address;
+                    }
+
+                    auto const& runtime_func{runtime_module->local_defined_function_vec_storage.index_unchecked(local_index)};
+                    auto const typed_entry_supported{
+                        runtime_func.function_type_ptr != nullptr &&
+                        ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details::is_runtime_wasm_function_type_llvm_typed_entry_abi_supported(
+                            *runtime_func.function_type_ptr)};
+                    if(typed_entry_supported)
+                    {
+                        auto function_address{rec.llvm_jit_local_entry_addresses.index_unchecked(local_index)};
+                        if(function_address == 0u)
+                        {
+                            typed_lookup_name.resize(typed_base_len);
+                            append_index_dec(typed_lookup_name, wasm_func_index);
+                            function_address = resolve_function_address(typed_lookup_name);
+                            if(function_address == 0u) [[unlikely]] { return false; }
+                            rec.llvm_jit_local_entry_addresses.index_unchecked(local_index) = function_address;
+                        }
+                    }
+                    else
+                    {
+                        rec.llvm_jit_local_entry_addresses.index_unchecked(local_index) = 0u;
+                    }
+                    if(rec.llvm_jit_full_publication->checkpoint_profile)
+                    {
+                        // [same actual compiled functions/entry slots0..L] end
+                        // [safe] local_index<L and both complete counts BEFORE
+                        // borrowing immutable metadata or resolving a symbol.
+                        if(local_index >= rec.llvm_jit_compiled.local_funcs.size() ||
+                           local_index >= rec.llvm_jit_full_publication->checkpoint_resume_entries.size()) { return false; }
+                        auto const metadata{rec.llvm_jit_compiled.local_funcs.index_unchecked(local_index).checkpoint_plan};
+                        if(!metadata) { return false; }
+                        if(metadata->get().resume_abi_revision != 0u)
+                        {
+                            if(metadata->get().resume_abi_revision != 2u || metadata->get().resume_sites.empty() ||
+                               metadata->get().profile.get() != rec.llvm_jit_full_publication->checkpoint_profile.get() ||
+                               metadata->get().profile.owner_before(rec.llvm_jit_full_publication->checkpoint_profile) ||
+                               rec.llvm_jit_full_publication->checkpoint_profile.owner_before(metadata->get().profile)) { return false; }
+                            typed_lookup_name.resize(typed_base_len);
+                            append_index_dec(typed_lookup_name, wasm_func_index);
+                            typed_lookup_name.append(".checkpoint.resume.v2.raw");
+                            auto const resumed_address{resolve_function_address(typed_lookup_name)};
+                            if(resumed_address == 0u) { return false; }
+                            rec.llvm_jit_full_publication->checkpoint_resume_entries[local_index] = {metadata, resumed_address};
+                        }
                     }
                 }
             }
+            llvm_jit_materialize_runtime_log_line(u8"entry-resolve-end module=\"", rec.module_name, u8"\" time=",
+                                                  llvm_jit_materialize_runtime_log_now() - entry_resolve_start);
             if(!rec.llvm_jit_debug_full_typed_entry_targets.empty())
             {
                 // No debug-full call may observe a missing typed implementation.
@@ -10702,15 +11921,22 @@ namespace uwvm2::runtime::lib
             // [record-owned complete engine/context] Every symbol resolved before
             // any diagnostic range/entry is committed. The listener's engine borrow
             // remains valid across this owner move and is detached by commit.
+            auto const entry_publish_start{llvm_jit_materialize_runtime_log_now()};
+            auto code_ranges{g_runtime.llvm_jit_code_ranges};
+            auto native_ranges{g_runtime.llvm_jit_native_function_ranges};
+            auto unwind_entries{g_runtime.llvm_jit_unwind_entries};
             pending_code_ranges.commit(
-                [](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { record_llvm_jit_code_range(begin, size); },
-                [](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { record_llvm_jit_native_function_range(begin, size); });
+                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { append_llvm_jit_range(code_ranges, begin, size); },
+                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { append_llvm_jit_range(native_ranges, begin, size); });
             // Owned integers/strings are moved only after actual engine adoption
             // and complete symbol resolution; no LLVM/ObjectFile borrow escapes.
             rec.llvm_jit_full_publication->native_provenance =
                 pending_code_ranges.take_debug_full_capture(current_runtime_generation());
             for(auto const& clone: gc_private_clones)
-            { record_llvm_jit_unwind_entry(materialized_module_id,clone.function_index,clone.loaded_address,false,clone.wrapper_entry); }
+            {
+                append_llvm_jit_unwind_entry(unwind_entries, materialized_module_id, clone.function_index,
+                                             clone.loaded_address, false, clone.wrapper_entry);
+            }
             if(materialized_module_id != ::std::numeric_limits<::std::size_t>::max())
             {
                 for(::std::size_t local_index{}; local_index != local_func_count; ++local_index)
@@ -10718,8 +11944,9 @@ namespace uwvm2::runtime::lib
                     auto const function_index{import_func_count + local_index};
                     auto const typed_address{rec.llvm_jit_local_entry_addresses.index_unchecked(local_index)};
                     auto const raw_address{rec.llvm_jit_local_raw_entry_addresses.index_unchecked(local_index)};
-                    if(typed_address != 0u) { record_llvm_jit_unwind_entry(materialized_module_id, function_index, typed_address, false); }
-                    record_llvm_jit_unwind_entry(materialized_module_id, function_index, raw_address, true, typed_address != 0u);
+                    if(typed_address != 0u)
+                    { append_llvm_jit_unwind_entry(unwind_entries, materialized_module_id, function_index, typed_address, false); }
+                    append_llvm_jit_unwind_entry(unwind_entries, materialized_module_id, function_index, raw_address, true, typed_address != 0u);
                 }
             }
 #if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1
@@ -10731,10 +11958,21 @@ namespace uwvm2::runtime::lib
                     // [safe] The code publication owns this engine/FDE and the
                     // listener committed its exact actual relocated function size.
                     auto const& clone{private_binding->loaded_[index]};
-                    record_llvm_jit_unwind_entry(private_binding->module_id_, import_func_count + clone.local_index, clone.begin, false);
+                    append_llvm_jit_unwind_entry(unwind_entries, private_binding->module_id_, import_func_count + clone.local_index,
+                                                 clone.begin, false);
                 }
-                private_binding->commit_original_retirement();
             }
+#endif
+            merge_llvm_jit_code_ranges(code_ranges);
+            sort_llvm_jit_native_function_ranges(native_ranges);
+            sort_llvm_jit_unwind_entries(unwind_entries, native_ranges);
+            g_runtime.llvm_jit_code_ranges = ::std::move(code_ranges);
+            g_runtime.llvm_jit_native_function_ranges = ::std::move(native_ranges);
+            g_runtime.llvm_jit_unwind_entries = ::std::move(unwind_entries);
+            llvm_jit_materialize_runtime_log_line(u8"entry-publish-end module=\"", rec.module_name, u8"\" time=",
+                                                  llvm_jit_materialize_runtime_log_now() - entry_publish_start);
+#if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1
+            if(private_binding != nullptr) { private_binding->commit_original_retirement(); }
 #endif
             for(::std::size_t local_index{}; local_index != rec.llvm_jit_debug_full_typed_entry_targets.size(); ++local_index)
             {
@@ -10777,6 +12015,16 @@ namespace uwvm2::runtime::lib
                     u8" object-cache=", ::fast_io::mnp::cond(llvm_jit_cache_policy.enable, u8"enabled", u8"disabled"),
                     u8" body-fallback=", ::fast_io::mnp::cond(rec.llvm_jit_full_publication->numeric_body_fallback, u8"yes", u8"no"),
                     u8" module=", materialized_module_id, u8" actual-epoch=", current_runtime_generation());
+            }
+            if(rec.llvm_jit_pre_ir_capture_enabled)
+            {
+                rec.llvm_jit_pre_ir_native_exception_imports = native_exception_imports_requested;
+                rec.llvm_jit_pre_ir_gc_private_clones = gc_private_clones;
+                if(!use_parallel_objects && !serial_pre_ir_captured_elf.empty())
+                {
+                    rec.llvm_jit_pre_ir_captured_objects.clear();
+                    rec.llvm_jit_pre_ir_captured_objects.push_back(::std::move(serial_pre_ir_captured_elf));
+                }
             }
             return true;
 #if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1
@@ -11969,6 +13217,21 @@ namespace uwvm2::runtime::lib
             }
 
             // Compile modules and build function map.
+            constexpr auto calc_default_threads{[](::std::size_t max_threads) constexpr noexcept -> ::std::size_t
+            {
+                ::std::size_t compiler_threads{};
+                while(max_threads > 1uz)
+                {
+                    max_threads >>= 1u;
+                    ++compiler_threads;
+                }
+                return compiler_threads == 0uz ? 1uz : compiler_threads;
+            }};
+            constexpr auto calc_aggressive_threads{[](::std::size_t max_threads) constexpr noexcept -> ::std::size_t
+            {
+                if(max_threads < 2uz) [[unlikely]] { return 0uz; }
+                return (max_threads / 3uz) * 2uz + ((max_threads % 3uz) * 2uz) / 3uz;
+            }};
             for(auto& rec: g_runtime.modules)
             {
                 // Each module can have a different effective parallelism after adaptive scheduling, but all modules publish metadata
@@ -11980,35 +13243,93 @@ namespace uwvm2::runtime::lib
 # if defined(UWVM_RUNTIME_UWVM_INTERPRETER)
                 ::uwvm2::runtime::compiler::uwvm_int::optable::compile_option opt{};
                 opt.curr_wasm_id = module_id;
-                opt.execute_memtag = rec.runtime_module->memory_policy.check_tags();
+                opt.execute_memtag = rec.runtime_module->effective_module_checks_tags();
+                opt.use_module_memory_policy = true;
 # endif
+                auto const& trans{rec.runtime_module->translation};
+                auto module_base_extra_compile_threads{effective_extra_compile_threads};
+                bool module_adaptive_threads_active{adaptive_runtime_compile_threads_policy_active};
+                auto module_adaptive_policy_name{adaptive_runtime_compile_threads_policy_name};
+                auto module_adaptive_target_groups{adaptive_target_task_groups_per_adjusted_compile_thread};
+                if(trans.compile_threads_policy)
+                {
+                    auto const pol{*trans.compile_threads_policy};
+                    bool const mod_default{pol == runtime_compile_threads_policy_t::default_policy};
+                    bool const mod_aggr{pol == runtime_compile_threads_policy_t::aggressive};
+                    module_adaptive_threads_active = mod_default || mod_aggr;
+                    module_adaptive_policy_name = mod_aggr ? ::uwvm2::utils::container::u8string_view{u8"aggressive"}
+                                                           : ::uwvm2::utils::container::u8string_view{u8"default"};
+                    module_adaptive_target_groups =
+                        resolve_runtime_target_task_groups_per_adjusted_compile_thread(mod_aggr, runtime_compiler);
+# ifdef UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD
+                    ::std::size_t max_threads{::uwvm2::utils::thread::hardware_concurrency()};
+                    if(max_threads == 0uz) [[unlikely]] { max_threads = 1uz; }
+                    if(mod_default) { module_base_extra_compile_threads = calc_default_threads(max_threads); }
+                    else if(mod_aggr) { module_base_extra_compile_threads = calc_aggressive_threads(max_threads); }
+                    else
+                    {
+                        auto const req{trans.compile_threads_count};
+                        if(req >= 0 && !trans.compile_threads_max_offset)
+                        {
+                            module_base_extra_compile_threads = static_cast<::std::size_t>(req);
+                        }
+                        else
+                        {
+                            using threads_u = ::std::make_unsigned_t<::uwvm2::uwvm::runtime::runtime_mode::runtime_compile_threads_type>;
+                            auto const abs_req{static_cast<threads_u>(0u) - static_cast<threads_u>(req)};
+                            module_base_extra_compile_threads = abs_req > static_cast<threads_u>(max_threads)
+                                ? 0uz
+                                : max_threads - static_cast<::std::size_t>(abs_req);
+                        }
+                    }
+# else
+                    static_cast<void>(calc_default_threads);
+                    static_cast<void>(calc_aggressive_threads);
+                    module_base_extra_compile_threads = 0uz;
+# endif
+                }
+
+                bool const module_scheduling_existed{runtime_scheduling_policy_existed || trans.scheduling_policy.has_value()};
+                auto module_task_split_conf{compile_task_split_conf};
+                auto module_base_scheduling_size{runtime_scheduling_size};
+                if(trans.scheduling_policy)
+                {
+                    module_task_split_conf = {
+                        .policy = *trans.scheduling_policy == runtime_scheduling_policy_t::function_count
+                                      ? runtime_compile_task_split_policy_t::function_count
+                                      : runtime_compile_task_split_policy_t::code_size,
+                        .split_size = trans.scheduling_size,
+                        .adjust_for_default_policy = false};
+                    module_base_scheduling_size = trans.scheduling_size;
+                }
+
                 // Resolve split sizing through the selected backend. A combined binary must make the same scheduling decision as the
                 // corresponding pure-backend binary rather than selecting an adapter at preprocessing time.
                 auto const thread_resolution_compile_task_split_conf{resolve_effective_runtime_compile_task_split_config(
-                    *rec.runtime_module, compile_task_split_conf, effective_extra_compile_threads, runtime_compiler)};
+                    *rec.runtime_module, module_task_split_conf, module_base_extra_compile_threads, runtime_compiler)};
                 auto const runtime_scheduling_policy_adjusted_for_thread_resolution{
-                    !runtime_scheduling_policy_existed && compile_task_split_conf.policy == runtime_compile_task_split_policy_t::code_size &&
-                    thread_resolution_compile_task_split_conf.split_size != runtime_scheduling_size};
+                    !module_scheduling_existed && module_task_split_conf.policy == runtime_compile_task_split_policy_t::code_size &&
+                    thread_resolution_compile_task_split_conf.split_size != module_base_scheduling_size};
                 // Thread-resolution can shrink default code-size batches before adaptive per-module worker reduction is calculated.
-                auto effective_module_extra_compile_threads{effective_extra_compile_threads};
-                if(adaptive_runtime_compile_threads_policy_active)
+                auto effective_module_extra_compile_threads{module_base_extra_compile_threads};
+                if(module_adaptive_threads_active)
                 {
                     effective_module_extra_compile_threads = resolve_effective_runtime_adaptive_extra_compile_threads(
                         *rec.runtime_module,
                         thread_resolution_compile_task_split_conf,
-                        effective_extra_compile_threads,
-                        adaptive_target_task_groups_per_adjusted_compile_thread,
+                        module_base_extra_compile_threads,
+                        module_adaptive_target_groups,
                         runtime_scheduling_policy_adjusted_for_thread_resolution,
                         runtime_compiler);
                 }
                 auto const effective_compile_task_split_conf{resolve_effective_runtime_compile_task_split_config(
-                    *rec.runtime_module, compile_task_split_conf, effective_module_extra_compile_threads, runtime_compiler)};
-                auto const default_runtime_scheduling_policy_adjusted{!runtime_scheduling_policy_existed &&
-                                                                      compile_task_split_conf.policy == runtime_compile_task_split_policy_t::code_size &&
-                                                                      effective_compile_task_split_conf.split_size != runtime_scheduling_size};
+                    *rec.runtime_module, module_task_split_conf, effective_module_extra_compile_threads, runtime_compiler)};
+                auto const default_runtime_scheduling_policy_adjusted{!module_scheduling_existed &&
+                                                                      module_task_split_conf.policy == runtime_compile_task_split_policy_t::code_size &&
+                                                                      effective_compile_task_split_conf.split_size != module_base_scheduling_size};
                 // This flag is only for diagnostics; explicit scheduling values are never rewritten silently.
 
-                if(::uwvm2::uwvm::io::show_verbose && effective_extra_compile_threads != 0uz) [[unlikely]]
+                if(::uwvm2::uwvm::io::show_verbose && (module_base_extra_compile_threads != 0uz || trans.compile_threads_policy.has_value())) [[unlikely]]
                 {
                     // Per-module verbose lines show the final worker count and split policy after all adaptive adjustments.
                     if(effective_module_extra_compile_threads == 0uz)
@@ -12069,17 +13390,17 @@ namespace uwvm2::runtime::lib
                                                              u8" wasm code-body bytes per task. ");
                     }
 
-                    if(adaptive_runtime_compile_threads_policy_active && effective_module_extra_compile_threads != effective_extra_compile_threads)
+                    if(module_adaptive_threads_active && effective_module_extra_compile_threads != module_base_extra_compile_threads)
                     {
                         runtime_compile_threads_verbose_info(::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_WHITE),
-                                                             adaptive_runtime_compile_threads_policy_name,
+                                                             module_adaptive_policy_name,
                                                              u8" runtime compile thread policy adjusted module \"",
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_YELLOW),
                                                              rec.module_name,
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_WHITE),
                                                              u8"\" extra compile threads from ",
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_YELLOW),
-                                                             effective_extra_compile_threads,
+                                                             module_base_extra_compile_threads,
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_WHITE),
                                                              u8" to ",
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_YELLOW),
@@ -12096,7 +13417,7 @@ namespace uwvm2::runtime::lib
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_WHITE),
                                                              u8"\" code_size from ",
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_YELLOW),
-                                                             runtime_scheduling_size,
+                                                             module_base_scheduling_size,
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_WHITE),
                                                              u8" to ",
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_YELLOW),
@@ -12107,6 +13428,19 @@ namespace uwvm2::runtime::lib
                 }
 
                 ::uwvm2::validation::error::code_validation_error_impl err{};
+# if defined(UWVM_RUNTIME_LLVM_JIT)
+                bool pre_ir_attempt_store{};
+                ::uwvm2::runtime::llvm_jit_cache::cache_context pre_ir_ctx{};
+                ::uwvm2::runtime::llvm_jit_cache::cache_policy pre_ir_policy{::uwvm2::runtime::llvm_jit_cache::default_cache_policy()};
+                ::uwvm2::utils::container::u8string pre_ir_mod_name{};
+                ::uwvm2::runtime::llvm_jit_cache::self_executable::authenticated_image_layout pre_ir_image_layout{};
+                bool pre_ir_has_image_layout{};
+                ::uwvm2::runtime::compiler::shared::strict_float_jit::dynamic_symbol_observer pre_ir_symbol_observer{};
+                ::std::optional<::uwvm2::runtime::compiler::shared::strict_float_jit::dynamic_symbol_observer_scope> pre_ir_symbol_scope{};
+#  if defined(__linux__) && defined(UWVM_USE_THREAD_LOCAL) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD) && defined(UWVM_CPP_EXCEPTIONS) && !defined(UWVM_MODULE)
+                ::std::optional<runtime_cache_origin_bridge::batch> pre_ir_origin_batch{};
+#  endif
+# endif
 
                 // Translation phase:
                 // - interpreter builds opfunc streams and compiled call-info records;
@@ -12162,7 +13496,8 @@ namespace uwvm2::runtime::lib
                         }
                         ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::compile_option llvm_jit_opt{};
                         llvm_jit_opt.curr_wasm_id = module_id;
-                        llvm_jit_opt.execute_memtag = rec.runtime_module->memory_policy.check_tags();
+                        llvm_jit_opt.execute_memtag = rec.runtime_module->effective_module_checks_tags();
+                        llvm_jit_opt.use_module_memory_policy = true;
                         llvm_jit_opt.compilation_mode = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::llvm_jit_compilation_mode::full;
 # if defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
                         llvm_jit_opt.emit_debug_safe_points = static_cast<bool>(g_runtime.debug_pause_control);
@@ -12336,13 +13671,375 @@ namespace uwvm2::runtime::lib
                         }
 #endif
 #endif
+                        rec.llvm_jit_pre_ir_bundle_hit = false;
+                        rec.llvm_jit_pre_ir_capture_enabled = false;
+                        rec.llvm_jit_pre_ir_native_exception_imports = false;
+                        rec.llvm_jit_pre_ir_gc_private_clones.clear();
+                        rec.llvm_jit_pre_ir_captured_objects.clear();
+                        if(!rec.llvm_jit_full_publication)
+                        {
+                            rec.llvm_jit_full_publication = ::uwvm2::utils::container::make_unique<full_code_publication>(owned_source);
+                        }
+                        runtime_llvm_jit_fragment_target streamed_target{};
+                        auto const stream_strategy{resolve_runtime_llvm_jit_full_materialize_strategy(
+                            ::llvm::CodeGenOptLevel::Aggressive, rec.runtime_module->translation)};
+                        ::std::size_t total_wasm_code_bytes{};
+                        for(auto const& local_fn : rec.runtime_module->local_defined_function_vec_storage)
+                        {
+                            if(local_fn.wasm_code_ptr != nullptr)
+                            {
+                                auto const& body{local_fn.wasm_code_ptr->body};
+                                auto const sz{static_cast<::std::size_t>(
+                                    reinterpret_cast<::std::byte const*>(body.code_end) -
+                                    reinterpret_cast<::std::byte const*>(body.code_begin))};
+                                if(sz > (::std::numeric_limits<::std::size_t>::max() - total_wasm_code_bytes))
+                                {
+                                    total_wasm_code_bytes = ::std::numeric_limits<::std::size_t>::max();
+                                    break;
+                                }
+                                total_wasm_code_bytes += sz;
+                            }
+                        }
+                        bool const will_stream{
+                            prefer_streamed_runtime_llvm_jit(rec.runtime_module->local_defined_function_vec_storage.size(),
+                               total_wasm_code_bytes, stream_strategy.policy_name) &&
+                            !llvm_jit_opt.emit_debug_safe_points && !llvm_jit_opt.checkpoint_profile &&
+                            !llvm_jit_opt.pending_numeric_plan &&
+#if defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
+                            !g_runtime.debug_pause_control &&
+#endif
+#if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1
+                            !llvm_jit_opt.stage_native_eh_private_leaf &&
+#endif
+                            ensure_llvm_jit_native_target_initialized()};
+                        ::llvm::CodeGenOptLevel effective_cg_opt{stream_strategy.codegen_opt_level};
+                        if(will_stream && sizeof(::std::uintptr_t) >= 8uz && stream_strategy.policy_name == u8"aot:max")
+                        {
+                            effective_cg_opt = ::llvm::CodeGenOptLevel::Less;
+                        }
+
+                        bool const pre_ir_eligible{
+                            !rec.runtime_module->local_defined_function_vec_storage.empty() &&
+                            !owned_numeric_candidate &&
+                            ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details::immutable_globals::current == nullptr &&
+                            !llvm_jit_opt.emit_debug_safe_points &&
+                            !llvm_jit_opt.checkpoint_profile &&
+                            !llvm_jit_opt.pending_numeric_plan &&
+#if defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
+                            !g_runtime.debug_pause_control &&
+#endif
+#if defined(UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF) && UWVM_EXPERIMENTAL_NATIVE_EH_PRIVATE_LEAF == 1
+                            !llvm_jit_opt.stage_native_eh_private_leaf &&
+#endif
+                            ensure_llvm_jit_native_target_initialized()};
+#if defined(UWVM_EXPERIMENTAL_LOCAL_FULL_GC_EXCEPTIONS) && UWVM_EXPERIMENTAL_LOCAL_FULL_GC_EXCEPTIONS == 1
+                        if(pre_ir_policy.enable)
+                        {
+                            pre_ir_policy.enable = false;
+                            pre_ir_policy.disabled_reason =
+                                ::uwvm2::runtime::llvm_jit_cache::cache_disable_reason::experimental_gc_exceptions;
+                        }
+#endif
+                        if(pre_ir_policy.enable && !rec.runtime_module->translation.llvm_cache.value_or(true))
+                        {
+                            pre_ir_policy.enable = false;
+                            pre_ir_policy.disabled_reason =
+                                ::uwvm2::runtime::llvm_jit_cache::cache_disable_reason::requested;
+                        }
+                        if(pre_ir_policy.enable && !rec.runtime_module->local_defined_function_vec_storage.empty())
+                        {
+# if defined(__linux__) && defined(UWVM_USE_THREAD_LOCAL) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD) && defined(UWVM_CPP_EXCEPTIONS) && !defined(UWVM_MODULE)
+                            pre_ir_origin_batch.emplace(rec);
+# endif
+                        }
+
+                        if(pre_ir_eligible && pre_ir_policy.enable && owned_source)
+                        {
+                            bool all_files_bound{true};
+                            for(::std::size_t mid{}; mid != g_runtime.modules.size(); ++mid)
+                            {
+                                auto const& mod_rec{g_runtime.modules.index_unchecked(mid)};
+                                if(mod_rec.runtime_module == nullptr ||
+                                   owned_source->bound_initialized_file(mid, mod_rec.runtime_module) == nullptr)
+                                {
+                                    all_files_bound = false;
+                                    break;
+                                }
+                            }
+                            pre_ir_has_image_layout = ::uwvm2::runtime::llvm_jit_cache::self_executable::current_layout(pre_ir_image_layout);
+                            auto probe_target_machine{make_runtime_llvm_jit_materialize_target_machine(
+                                get_llvm_jit_host_cpu_name_storage(),
+                                get_llvm_jit_host_target_attribute_storage(),
+                                effective_cg_opt)};
+                            if(probe_target_machine != nullptr && effective_cg_opt == ::llvm::CodeGenOptLevel::None)
+                            {
+                                probe_target_machine->setFastISel(true);
+                            }
+                            if(all_files_bound && pre_ir_has_image_layout && probe_target_machine != nullptr)
+                            {
+                                pre_ir_ctx = ::uwvm2::runtime::llvm_jit_cache::default_cache_context(
+                                    u8"native-object-v8", u8"llvm-preir-bundle", *probe_target_machine);
+                                pre_ir_ctx.cache_key_is_complete = true;
+# if defined(__linux__) && defined(UWVM_USE_THREAD_LOCAL) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD) && defined(UWVM_CPP_EXCEPTIONS) && !defined(UWVM_MODULE)
+                                pre_ir_ctx.origin = runtime_cache_origin_bridge::capture();
+                                bool const origin_ok{!pre_ir_ctx.origin.expired()};
+# else
+                                bool const origin_ok{true};
+# endif
+                                if(!origin_ok)
+                                {
+                                    pre_ir_policy.enable = false;
+                                    pre_ir_policy.disabled_reason =
+                                        ::uwvm2::runtime::llvm_jit_cache::cache_disable_reason::admission_unavailable;
+                                    ::uwvm2::runtime::llvm_jit_cache::details::runtime_cache_log_line(
+                                        u8"persistent-cache-disabled reason=origin-admission-unavailable process-policy=unchanged");
+                                }
+                                else
+                                {
+                                    auto key_ref{::uwvm2::utils::container::u8string_ref_uwvm{::std::addressof(pre_ir_ctx.cache_key)}};
+                                    ::fast_io::io::print(key_ref,
+                                        u8"native-preir-bundle-v1|mod=", rec.module_name,
+                                        u8"|mid=", module_id,
+                                        u8"|llp=", legacy_light_task_preopt_enabled ? 1u : 0u,
+                                        u8"|neh=", llvm_jit_opt.native_exception_target_machine != nullptr ? 1u : 0u,
+                                        u8"|mods=", g_runtime.modules.size());
+                                    for(::std::size_t mid{}; mid != g_runtime.modules.size(); ++mid)
+                                    {
+                                        auto const& mod_rec{g_runtime.modules.index_unchecked(mid)};
+                                        auto const* const wf{owned_source->bound_initialized_file(mid, mod_rec.runtime_module)};
+                                        ::fast_io::sha256_context mod_sha{};
+                                        auto const* const first{reinterpret_cast<::std::byte const*>(wf->source_cbegin())};
+                                        auto const sz{wf->source_size()};
+                                        if(first != nullptr && sz != 0uz) { mod_sha.update(first, first + sz); }
+                                        mod_sha.do_final();
+                                        ::std::array<::std::byte, 32uz> digest{};
+                                        mod_sha.digest_to_byte_ptr(digest.data());
+                                        ::fast_io::io::print(key_ref, u8"|", mod_rec.module_name, u8":", sz, u8":");
+                                        for(auto b : digest)
+                                        {
+                                            ::fast_io::io::print(key_ref,
+                                                ::fast_io::mnp::hex<false, true>(::std::to_integer<unsigned>(b)));
+                                        }
+                                        auto const peer_feat{::uwvm2::runtime::checkpoint::module_feature_policy::from_actual_parameter(
+                                            ::uwvm2::uwvm::wasm::feature::wasm_binfmt_ver1_wasm1p1_parameter(wf->wasm_parameter.binfmt1_para)).cache_identity()};
+                                        for(auto fw : peer_feat) { ::fast_io::io::print(key_ref, u8",", fw); }
+                                        ::fast_io::io::print(key_ref, u8",", static_cast<unsigned>(mod_rec.runtime_module->memory_policy.mode),
+                                                             u8",", static_cast<unsigned>(mod_rec.runtime_module->memory_policy.backend));
+                                    }
+                                    append_runtime_module_llvm_jit_cache_identity(
+                                        pre_ir_ctx.cache_key,
+                                        *rec.runtime_module,
+                                        stream_strategy,
+                                        effective_cg_opt,
+                                        llvm_jit_opt.verify_llvm_jit_ir,
+                                        will_stream,
+                                        llvm_jit_opt.emit_call_stack_frames,
+                                        llvm_jit_opt.emit_unwind_call_stack_frames,
+                                        llvm_jit_opt.route_wasm_calls_through_runtime_bridge,
+                                        llvm_jit_opt.emit_precise_gc_root_frames);
+
+                                    namespace llvm_jit_translate_details = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::details;
+                                    pre_ir_mod_name = llvm_jit_translate_details::get_llvm_wasm_ir_module_name(*rec.runtime_module);
+                                    auto const ir_mod_view{::uwvm2::utils::container::u8string_view{
+                                        pre_ir_mod_name.data(), pre_ir_mod_name.size()}};
+                                    auto pre_ir_load{::uwvm2::runtime::llvm_jit_cache::load_object(pre_ir_ctx, pre_ir_policy)};
+                                    if(pre_ir_load.status == ::uwvm2::runtime::llvm_jit_cache::cache_status::ok)
+                                    {
+                                        bool parsed_exc{};
+                                        ::uwvm2::utils::container::std_vector<::uwvm2::runtime::lib::details::runtime_llvm_jit_gc_private_clone> parsed_clones{};
+                                        ::uwvm2::utils::container::std_vector<pre_ir_bundle_symbol_record> parsed_syms{};
+                                        ::uwvm2::utils::container::vector<pre_ir_bundle_elf_slice> parsed_slices{};
+                                        if(parse_pre_ir_bundle_payload(
+                                               pre_ir_load.object, parsed_exc, parsed_clones, parsed_syms, parsed_slices))
+                                        {
+                                            struct verified_pre_ir_binding
+                                            {
+                                                ::uwvm2::utils::container::std_string name{};
+                                                ::std::uintptr_t address{};
+                                            };
+                                            ::uwvm2::utils::container::std_vector<verified_pre_ir_binding> verified_syms{};
+                                            verified_syms.reserve(parsed_syms.size());
+                                            bool all_syms_valid{true};
+                                            for(auto const& sym : parsed_syms)
+                                            {
+                                                ::std::uintptr_t addr{};
+                                                if(sym.kind == 1u)
+                                                {
+                                                    addr = static_cast<::std::uintptr_t>(
+                                                        static_cast<::std::uint_least64_t>(pre_ir_image_layout.anchor) +
+                                                        static_cast<::std::uint_least64_t>(sym.anchor_delta));
+                                                    if(!pre_ir_image_layout.contains(addr)) { all_syms_valid = false; break; }
+                                                }
+                                                else
+                                                {
+                                                    addr = try_resolve_runtime_module_host_symbol(sym.name);
+                                                    if(addr == 0u) { all_syms_valid = false; break; }
+                                                }
+                                                verified_syms.push_back({sym.name, addr});
+                                            }
+                                            if(all_syms_valid)
+                                            {
+                                                auto validated{::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::
+                                                    validate_and_prepare_pre_ir_cached_module(
+                                                        *rec.runtime_module,
+                                                        llvm_jit_opt,
+                                                        err,
+                                                        effective_module_extra_compile_threads)};
+                                                ::uwvm2::utils::container::vector<::std::unique_ptr<::llvm::MemoryBuffer>> elf_bufs{};
+                                                elf_bufs.reserve(parsed_slices.size());
+                                                auto const pre_ir_bundle_bytes{pre_ir_load.object.size()};
+                                                bool bufs_ok{err.err_code == ::uwvm2::validation::error::code_validation_error_code::ok &&
+                                                             validated.llvm_jit_module.emitted};
+                                                if(bufs_ok)
+                                                {
+                                                    struct shared_pre_ir_slice_memory_buffer final : public ::llvm::MemoryBuffer
+                                                    {
+                                                        ::std::shared_ptr<::uwvm2::utils::container::vector<::std::byte>> owner_{};
+                                                        char const* name_{};
+
+                                                        shared_pre_ir_slice_memory_buffer(
+                                                            ::std::shared_ptr<::uwvm2::utils::container::vector<::std::byte>> owner,
+                                                            ::std::size_t offset,
+                                                            ::std::size_t size,
+                                                            char const* name) noexcept
+                                                            : owner_{::std::move(owner)}, name_{name}
+                                                        {
+                                                            if(owner_ != nullptr && offset <= owner_->size() && size <= owner_->size() - offset)
+                                                            {
+                                                                auto const* const start{reinterpret_cast<char const*>(owner_->data() + offset)};
+                                                                init(start, start + size, false);
+                                                            }
+                                                            else { init("", "", false); }
+                                                        }
+
+                                                        [[nodiscard]] ::llvm::StringRef getBufferIdentifier() const override
+                                                        { return name_ != nullptr ? ::llvm::StringRef{name_} : ::llvm::StringRef{"uwvm2-llvm-jit-preir"}; }
+
+                                                        [[nodiscard]] BufferKind getBufferKind() const override
+                                                        { return BufferKind::MemoryBuffer_Malloc; }
+                                                    };
+                                                    auto shared_bundle{::uwvm2::utils::container::make_shared<::uwvm2::utils::container::vector<::std::byte>>(
+                                                        ::std::move(pre_ir_load.object))};
+                                                    for(auto const& sl : parsed_slices)
+                                                    {
+                                                        if(sl.offset > shared_bundle->size() || sl.size > shared_bundle->size() - sl.offset)
+                                                        {
+                                                            bufs_ok = false;
+                                                            break;
+                                                        }
+                                                        auto const* const slice_ptr{shared_bundle->data() + sl.offset};
+                                                        ::std::unique_ptr<::llvm::MemoryBuffer> buf{};
+                                                        if((reinterpret_cast<::std::uintptr_t>(slice_ptr) & 15uz) == 0uz)
+                                                        {
+                                                            buf.reset(new(::std::nothrow) shared_pre_ir_slice_memory_buffer{
+                                                                shared_bundle, sl.offset, sl.size, "uwvm2-llvm-jit-preir"});
+                                                        }
+                                                        else
+                                                        {
+                                                            buf = ::llvm::MemoryBuffer::getMemBufferCopy(
+                                                                ::llvm::StringRef{reinterpret_cast<char const*>(slice_ptr), sl.size},
+                                                                "uwvm2-llvm-jit-preir");
+                                                        }
+                                                        if(!buf) { bufs_ok = false; break; }
+                                                        elf_bufs.push_back(::std::move(buf));
+                                                    }
+                                                }
+                                                if(bufs_ok)
+                                                {
+                                                    for(auto const& binding : verified_syms)
+                                                    {
+                                                        ::llvm::sys::DynamicLibrary::AddSymbol(
+                                                            ::llvm::StringRef{binding.name.data(), binding.name.size()},
+                                                            reinterpret_cast<void*>(binding.address));
+                                                    }
+                                                    ::uwvm2::runtime::llvm_jit_cache::details::runtime_log_line(
+                                                        u8"object-cache-hit module=\"",
+                                                        ir_mod_view,
+                                                        u8"\" bytes=",
+                                                        pre_ir_bundle_bytes,
+                                                        u8" signature_verified=",
+                                                        pre_ir_load.signature_verified ? u8"1" : u8"0");
+                                                    validated.llvm_jit_object_fragments = ::std::move(elf_bufs);
+                                                    rec.llvm_jit_compiled = ::std::move(validated);
+                                                    rec.llvm_jit_pre_ir_bundle_hit = true;
+                                                    rec.llvm_jit_pre_ir_native_exception_imports = parsed_exc;
+                                                    rec.llvm_jit_pre_ir_gc_private_clones = ::std::move(parsed_clones);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if(!rec.llvm_jit_pre_ir_bundle_hit)
+                                    {
+                                        ::uwvm2::runtime::llvm_jit_cache::details::runtime_log_line(
+                                            u8"object-cache-miss module=\"",
+                                            ir_mod_view,
+                                            u8"\" status=",
+                                            ::uwvm2::runtime::llvm_jit_cache::cache_status_name(pre_ir_load.status));
+                                        ::uwvm2::runtime::llvm_jit_cache::details::log_cache_refusal(pre_ir_load.status);
+                                        rec.llvm_jit_pre_ir_capture_enabled = true;
+                                        pre_ir_attempt_store = true;
+                                        pre_ir_symbol_scope.emplace(::std::addressof(pre_ir_symbol_observer));
+                                    }
+                                }
+                            }
+                        }
+
                         auto const llvm_jit_translation_start_time{runtime_compile_threads_verbose_now()};
-                        rec.llvm_jit_compiled = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::compile_all_from_uwvm(
-                            *rec.runtime_module,
-                            llvm_jit_opt,
-                            err,
-                            effective_module_extra_compile_threads,
-                            make_llvm_jit_compile_task_split_config(effective_compile_task_split_conf));
+                        if(!rec.llvm_jit_pre_ir_bundle_hit)
+                        {
+                            if(will_stream)
+                            {
+                                streamed_target.cpu = get_llvm_jit_host_cpu_name_storage();
+                                streamed_target.features = get_llvm_jit_host_target_attribute_storage();
+                                streamed_target.pipeline = stream_strategy.pipeline;
+                                streamed_target.verify_llvm_jit_ir = llvm_jit_opt.verify_llvm_jit_ir;
+                                streamed_target.codegen_opt_level = effective_cg_opt;
+                                if(!rec.llvm_jit_pre_ir_capture_enabled && pre_ir_policy.enable)
+                                {
+                                    if(auto fm{make_runtime_llvm_jit_materialize_target_machine(
+                                           streamed_target.cpu, streamed_target.features, streamed_target.codegen_opt_level)})
+                                    {
+                                        streamed_target.base_cache_context = ::uwvm2::runtime::llvm_jit_cache::default_cache_context(
+                                            u8"native-object-v8", u8"llvm-fragment-object", *fm);
+                                        streamed_target.base_cache_context.cache_key_is_complete = false;
+                                        append_runtime_module_llvm_jit_cache_identity(
+                                            streamed_target.base_cache_context.cache_key,
+                                            *rec.runtime_module,
+                                            stream_strategy,
+                                            streamed_target.codegen_opt_level,
+                                            llvm_jit_opt.verify_llvm_jit_ir,
+                                            true,
+                                            llvm_jit_opt.emit_call_stack_frames,
+                                            llvm_jit_opt.emit_unwind_call_stack_frames,
+                                            llvm_jit_opt.route_wasm_calls_through_runtime_bridge,
+                                            llvm_jit_opt.emit_precise_gc_root_frames);
+# if defined(__linux__) && defined(UWVM_USE_THREAD_LOCAL) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD) && defined(UWVM_CPP_EXCEPTIONS) && !defined(UWVM_MODULE)
+                                        streamed_target.base_cache_context.origin = runtime_cache_origin_bridge::capture();
+                                        if(!streamed_target.base_cache_context.origin.expired())
+                                        {
+                                            streamed_target.cache_policy = pre_ir_policy;
+                                            streamed_target.use_fragment_object_cache = true;
+                                        }
+# else
+                                        streamed_target.cache_policy = pre_ir_policy;
+                                        streamed_target.use_fragment_object_cache = true;
+# endif
+                                    }
+                                }
+                                llvm_jit_opt.llvm_jit_object_fragment_callback = ::std::addressof(emit_runtime_llvm_jit_object_fragment);
+                                llvm_jit_opt.llvm_jit_object_fragment_context = ::std::addressof(streamed_target);
+                                if(::uwvm2::uwvm::io::show_verbose)
+                                {
+                                    runtime_compile_threads_verbose_info(u8"Streaming native AOT object fragments for module ", rec.module_name, u8". ");
+                                }
+                            }
+                            rec.llvm_jit_compiled = ::uwvm2::runtime::compiler::llvm_jit::compile_all_from_uwvm::compile_all_from_uwvm(
+                                *rec.runtime_module,
+                                llvm_jit_opt,
+                                err,
+                                effective_module_extra_compile_threads,
+                                make_llvm_jit_compile_task_split_config(effective_compile_task_split_conf));
+                        }
 # if defined(UWVM_CPP_EXCEPTIONS) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
                         if(owned_numeric_candidate)
                         {
@@ -12528,6 +14225,72 @@ namespace uwvm2::runtime::lib
                     }
                     else
                     {
+                        if(pre_ir_attempt_store)
+                        {
+                            pre_ir_symbol_scope.reset();
+                            auto const ir_mod_view{::uwvm2::utils::container::u8string_view{
+                                pre_ir_mod_name.data(), pre_ir_mod_name.size()}};
+                            if(!rec.llvm_jit_pre_ir_captured_objects.empty() && !pre_ir_symbol_observer.conflict && pre_ir_has_image_layout)
+                            {
+                                ::uwvm2::utils::container::std_vector<pre_ir_bundle_symbol_record> relocs{};
+                                bool all_classified{true};
+                                {
+                                    ::std::lock_guard<::std::mutex> lock{pre_ir_symbol_observer.mutex};
+                                    relocs.reserve(pre_ir_symbol_observer.entries.size());
+                                    for(auto const& [sym_name, sym_addr] : pre_ir_symbol_observer.entries)
+                                    {
+                                        if(pre_ir_image_layout.contains(sym_addr))
+                                        {
+                                            auto const delta{static_cast<::std::int_least64_t>(
+                                                static_cast<::std::uint_least64_t>(sym_addr) -
+                                                static_cast<::std::uint_least64_t>(pre_ir_image_layout.anchor))};
+                                            relocs.push_back(pre_ir_bundle_symbol_record{
+                                                1u, delta, ::uwvm2::utils::container::std_string{sym_name.data(), sym_name.size()}});
+                                        }
+                                        else if(try_resolve_runtime_module_host_symbol(sym_name) == sym_addr)
+                                        {
+                                            relocs.push_back(pre_ir_bundle_symbol_record{
+                                                2u, 0, ::uwvm2::utils::container::std_string{sym_name.data(), sym_name.size()}});
+                                        }
+                                        else
+                                        {
+                                            all_classified = false;
+                                            if(::uwvm2::uwvm::io::show_verbose)
+                                            {
+                                                ::uwvm2::runtime::llvm_jit_cache::details::runtime_log_line(
+                                                    u8"pre-ir-symbol-unclassified module=\"",
+                                                    ir_mod_view,
+                                                    u8"\" symbol=",
+                                                    ::fast_io::mnp::code_cvt(sym_name));
+                                            }
+                                            break;
+                                        }
+                                    }
+                                }
+                                ::uwvm2::utils::container::vector<::std::byte> payload{};
+                                if(all_classified &&
+                                   serialize_pre_ir_bundle_payload(
+                                       rec.llvm_jit_pre_ir_native_exception_imports,
+                                       rec.llvm_jit_pre_ir_gc_private_clones,
+                                       relocs,
+                                       rec.llvm_jit_pre_ir_captured_objects,
+                                       payload))
+                                {
+                                    auto const status{::uwvm2::runtime::llvm_jit_cache::store_object_async(
+                                        pre_ir_ctx, payload.data(), payload.size(), pre_ir_policy, ir_mod_view, true)};
+                                    ::uwvm2::runtime::llvm_jit_cache::details::runtime_log_line(
+                                        u8"object-cache-store-enqueue module=\"",
+                                        ir_mod_view,
+                                        u8"\" status=",
+                                        ::uwvm2::runtime::llvm_jit_cache::cache_status_name(status),
+                                        u8" bytes=",
+                                        payload.size());
+                                    ::uwvm2::runtime::llvm_jit_cache::details::log_cache_refusal(status);
+                                }
+                            }
+                            rec.llvm_jit_pre_ir_captured_objects.clear();
+                            rec.llvm_jit_pre_ir_gc_private_clones.clear();
+                        }
                         runtime_compile_threads_verbose_done(llvm_jit_materialize_start_time,
                                                              u8"LLVM JIT materialization for module \"",
                                                              ::uwvm2::uwvm::utils::ansies::diagnostic_color(UWVM_COLOR_U8_YELLOW),
@@ -13837,10 +15600,17 @@ namespace uwvm2::runtime::lib
         catch(::uwvm2::runtime::lib::guest_exit::signal const& exited)
         {
             ::uwvm2::runtime::lib::guest_exit::last = exited.result();
+            if(exited.result().denied)
+            {
 #if defined(UWVM_RUNTIME_LLVM_JIT) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
-            if(exited.result().denied) { (void)runtime_managed_fault::stop_after_unwind(); }
+                (void)runtime_managed_fault::stop_after_unwind();
 #endif
-            ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+                ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+            }
+            else
+            {
+                ::uwvm2::uwvm::global::record_total_wasm_time_end();
+            }
             return;
         }
 #endif
@@ -13870,10 +15640,17 @@ namespace uwvm2::runtime::lib
         catch(::uwvm2::runtime::lib::guest_exit::signal const& exited)
         {
             ::uwvm2::runtime::lib::guest_exit::last = exited.result();
+            if(exited.result().denied)
+            {
 #if defined(UWVM_RUNTIME_LLVM_JIT) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
-            if(exited.result().denied) { (void)runtime_managed_fault::stop_after_unwind(); }
+                (void)runtime_managed_fault::stop_after_unwind();
 #endif
-            ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+                ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+            }
+            else
+            {
+                ::uwvm2::uwvm::global::record_total_wasm_time_end();
+            }
             return;
         }
 #endif
@@ -14019,10 +15796,17 @@ namespace uwvm2::runtime::lib
         catch(::uwvm2::runtime::lib::guest_exit::signal const& exited)
         {
             ::uwvm2::runtime::lib::guest_exit::last = exited.result();
+            if(exited.result().denied)
+            {
 #if defined(UWVM_RUNTIME_LLVM_JIT) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
-            if(exited.result().denied) { (void)runtime_managed_fault::stop_after_unwind(); }
+                (void)runtime_managed_fault::stop_after_unwind();
 #endif
-            ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+                ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+            }
+            else
+            {
+                ::uwvm2::uwvm::global::record_total_wasm_time_end();
+            }
             return;
         }
 #endif
@@ -14083,10 +15867,17 @@ namespace uwvm2::runtime::lib
         catch(::uwvm2::runtime::lib::guest_exit::signal const& exited)
         {
             ::uwvm2::runtime::lib::guest_exit::last = exited.result();
+            if(exited.result().denied)
+            {
 #if defined(UWVM_RUNTIME_LLVM_JIT) && defined(UWVM_UTILS_HAS_FAST_IO_NATIVE_THREAD)
-            if(exited.result().denied) { (void)runtime_managed_fault::stop_after_unwind(); }
+                (void)runtime_managed_fault::stop_after_unwind();
 #endif
-            ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+                ::uwvm2::uwvm::global::discard_total_wasm_time_record();
+            }
+            else
+            {
+                ::uwvm2::uwvm::global::record_total_wasm_time_end();
+            }
             return;
         }
 #endif
@@ -14174,6 +15965,10 @@ namespace uwvm2::runtime::lib
 
     extern "C++" void runtime_stop_before_proc_exit_host_api() noexcept
     {
+        if(::uwvm2::runtime::diagnostic::crash::first_fault.load(::std::memory_order_acquire))
+        { ::uwvm2::uwvm::global::discard_total_wasm_time_record(); }
+        else
+        { ::uwvm2::uwvm::global::record_total_wasm_time_end_if_unset(); }
 #if defined(UWVM_RUNTIME_LLVM_JIT)
         // ROS has no lazy/tiered compiler, but its MCJIT object cache still owns one asynchronous writer.
         ::uwvm2::runtime::llvm_jit_cache::shutdown_async_store_objects();
@@ -14549,43 +16344,14 @@ namespace uwvm2::runtime::lib
             auto& code_ranges{transaction.prepared_code_ranges};
             auto& native_ranges{transaction.prepared_native_function_ranges};
             transaction.pending_ranges->commit(
-                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept
-                {
-                    if(begin != 0u && size != 0u && size <= UINTPTR_MAX - begin)
-                    { code_ranges.push_back({begin, begin + size}); }
-                },
-                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept
-                {
-                    if(begin != 0u && size != 0u && size <= UINTPTR_MAX - begin)
-                    { native_ranges.push_back({begin, begin + size}); }
-                });
+                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { append_llvm_jit_range(code_ranges, begin, size); },
+                [&](::std::uintptr_t begin, ::std::uintptr_t size) noexcept { append_llvm_jit_range(native_ranges, begin, size); });
             // This table stays private with its replacement engine until the
             // stopped-set commit publishes that exact same-ABI generation.
             transaction.native_provenance = transaction.pending_ranges->take_debug_full_capture(
                 transaction.expected_runtime_epoch);
-            ::std::sort(code_ranges.begin(), code_ranges.end(),
-                [](auto const& lhs, auto const& rhs) noexcept { return lhs.begin < rhs.begin; });
-            ::std::size_t merged{};
-            for(::std::size_t index{}; index != code_ranges.size(); ++index)
-            {
-                auto const range{code_ranges.index_unchecked(index)};
-                if(merged == 0u || range.begin > code_ranges.index_unchecked(merged - 1u).end)
-                { code_ranges.index_unchecked(merged++) = range; }
-                else if(range.end > code_ranges.index_unchecked(merged - 1u).end)
-                { code_ranges.index_unchecked(merged - 1u).end = range.end; }
-            }
-            code_ranges.resize(merged);
-            ::std::sort(native_ranges.begin(), native_ranges.end(),
-                [](auto const& lhs, auto const& rhs) noexcept
-                { return lhs.begin < rhs.begin || (lhs.begin == rhs.begin && lhs.end < rhs.end); });
-            ::std::size_t unique{};
-            for(::std::size_t index{}; index != native_ranges.size(); ++index)
-            {
-                auto const range{native_ranges.index_unchecked(index)};
-                if(unique == 0u || range.begin != native_ranges.index_unchecked(unique - 1u).begin)
-                { native_ranges.index_unchecked(unique++) = range; }
-            }
-            native_ranges.resize(unique);
+            merge_llvm_jit_code_ranges(code_ranges);
+            sort_llvm_jit_native_function_ranges(native_ranges);
 
             auto& entries{transaction.prepared_unwind_entries};
             auto const append_entry{[&](::std::uintptr_t entry, bool raw, bool wrapper) noexcept
@@ -14610,15 +16376,7 @@ namespace uwvm2::runtime::lib
             append_entry(transaction.native_entry_code_addresses[1u], true, true);
             append_entry(transaction.native_entry_code_addresses[2u], false, false);
             append_entry(transaction.native_entry_code_addresses[3u], true, true);
-            ::std::sort(entries.begin(), entries.end(),
-                [](auto const& lhs, auto const& rhs) noexcept { return lhs.address < rhs.address; });
-            for(auto& entry: entries)
-            {
-                auto const found{::std::lower_bound(native_ranges.begin(), native_ranges.end(), entry.address,
-                    [](auto const& range, auto address) noexcept { return range.begin < address; })};
-                entry.end = found != native_ranges.end() && found->begin == entry.address
-                    ? found->end : entry.address;
-            }
+            sort_llvm_jit_unwind_entries(entries, native_ranges);
             transaction.metadata_ready = true;
         }
 
@@ -14847,7 +16605,8 @@ namespace uwvm2::runtime::lib
 
             translator::compile_option option{};
             option.curr_wasm_id = transaction->module_id;
-            option.execute_memtag = runtime_module->memory_policy.check_tags();
+            option.execute_memtag = runtime_module->effective_module_checks_tags();
+            option.use_module_memory_policy = true;
             option.compilation_mode = translator::llvm_jit_compilation_mode::full;
             option.emit_debug_safe_points = true;
             option.debug_compiled_function_generation = static_cast<::std::uint64_t>(generation + 1u);
@@ -14899,7 +16658,7 @@ namespace uwvm2::runtime::lib
                     ::std::addressof(transaction->debug_safe_point_bits),
                     option.emit_precise_gc_root_frames, nullptr, option.debug_compiled_function_generation,
                     option.checkpoint_profile ? ::std::addressof(checkpoint_work) : nullptr,
-                     nullptr, nullptr, option.execute_memtag);
+                     nullptr, nullptr, option.execute_memtag, true);
                 if(option.checkpoint_profile)
                 {
                     // Same fused Core3 validation/IR emission just completed;
@@ -18057,6 +19816,8 @@ namespace uwvm2::runtime::lib
         { return false; }
         if(resolved.native_memory != nullptr && resolved.native_memory->memtag_shadow.ignored_bits())
         {
+            auto const* const active_mod{get_active_preload_runtime_module()};
+            ::uwvm2::extension::memtag::scoped_access_checks const mem_checks{active_mod == nullptr || active_mod->memory_checks_tags(memory_index)};
             auto const checked{::uwvm2::runtime::memtag::check_host_access(*resolved.native_memory,offset,size)};
             ::uwvm2::runtime::memtag::record_host_fault(memory_index,offset,checked);
             if(!checked) { return false; }
@@ -18121,6 +19882,7 @@ namespace uwvm2::runtime::lib
 #endif
     }
 
+#include "uwvm_runtime_ros_records.h"
 #include "uwvm_runtime_checkpoint_host_admission_api.h"
 // Host-cold DATA API only. Actual lease/cohort/gate/publication checks stay in
 // these private leaves; no guest instruction or bridge selects this query.
