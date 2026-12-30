@@ -1,7 +1,7 @@
 /** @file
  * @brief Portable local-resource operations in the independent uwvm_ros_v2 ABI.
  * @details Descriptors describe import spelling, exact authorization action,
- * fixed request words and output shape; declaring an operation grants nothing.
+ * baseline request words and output shape; declaring an operation grants nothing.
  * These operations do not alias WASIp1 or either existing ROS-v1 namespace.
  *
  * All request words and result words are unsigned 64-bit little-endian values;
@@ -16,6 +16,7 @@
  * one clock handle and returns now/epoch/started/kind. clock.update takes an
  * independently admitted source capability, clock handle, now and started.
  * timer.create takes clock capability/clock handle; reset takes timer/due/period.
+ * Simulation-only reset also accepts timer/first_due/rate_num_Hz/rate_den.
  * timer.take returns expected/actual/occurrences/clock_epoch. wait.add takes
  * waitset/source capability/source handle/interests/token. wait.remove takes
  * waitset/source handle. wait.acknowledge adds the source sequence. wait.poll
@@ -61,7 +62,12 @@ namespace uwvm2::imported::ros::runtime_contract
 #undef UWVM_ROS_OPERATION
     };
     /// @brief Exact import/action and bounded request/output layout; negative bytes denotes wait records.
-    struct descriptor { operation id;std::string_view name,grant;unsigned words;int bytes; };
+    struct descriptor
+    {
+        operation id;std::string_view name,grant;unsigned words;int bytes;
+        constexpr unsigned request_limit() const noexcept {return id==operation::timer_reset?32u:words*8u;}
+        constexpr bool accepts_size(std::uint64_t size) const noexcept {return size==words*8u||size==request_limit();}
+    };
     inline constexpr std::array operations{
 #define UWVM_ROS_DESCRIPTOR(name,external,grant,words,bytes) descriptor{operation::name,external,grant,words,bytes},
         UWVM_ROS_RUNTIME_FUNCTIONS(UWVM_ROS_DESCRIPTOR)

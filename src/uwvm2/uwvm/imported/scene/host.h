@@ -360,9 +360,9 @@ namespace uwvm2::uwvm::imported::scene
         {
             constexpr auto description=contract::operations[static_cast<std::size_t>(Action)];
             model::caller caller;std::shared_ptr<model::broker> state;if(auto code=identify<model::callable_index(description.name)>(caller,state))return code;
-            if(size!=description.words*8u||capacity>model::transfer_limit)return 22;
-            constexpr auto input_size=description.words*8u;
-            std::array<std::uint8_t,input_size> input;
+            if(!description.accepts_size(size)||capacity>model::transfer_limit)return 22;
+            auto input_size=static_cast<std::size_t>(size);
+            std::array<std::uint8_t,description.request_limit()> input;
             if(!runtime::rosv2_read_record_host_api(memory,{request,input_size},{output,static_cast<std::size_t>(capacity)},
                 length_output,input.data()))return 22;
             std::size_t required{};
@@ -376,7 +376,7 @@ namespace uwvm2::uwvm::imported::scene
                 using context=::uwvm2::imported::ros::synchronous_wait_context;
                 return context::stop_requested()||context::process_cancelled();
             };
-            auto result=state->invoke(caller,Action,cap,input,static_cast<std::size_t>(capacity),required,deliver,cancelled);
+            auto result=state->invoke(caller,Action,cap,{input.data(),input_size},static_cast<std::size_t>(capacity),required,deliver,cancelled);
             if(result==model::error::too_large&&!length(memory,length_output,required))return 22;
             return static_cast<unsigned>(result);
         }

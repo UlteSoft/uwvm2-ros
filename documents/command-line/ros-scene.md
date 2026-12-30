@@ -176,8 +176,8 @@ Deployment refuses `clock.update`, mixed local time, device, control and
 driver grants, or an unavailable time source. WASIp1 calls need their own
 permissions. The `local` binding retains its normal clock and coalescing rules.
 
-The [scheduling records](../../src/uwvm2/imported/ros/runtime/contract.h) keep
-their existing layout. Create a ROS clock with kind 2. `clock.read` returns
+All existing [scheduling records](../../src/uwvm2/imported/ros/runtime/contract.h)
+remain valid. Create a ROS clock with kind 2. `clock.read` returns
 the committed nanoseconds, epoch 1, started 1 and kind 2, including at time
 zero. Granted steady and system clocks report the same episode-relative time
 with their original kind. Quotas and host cancellation still use host time.
@@ -189,6 +189,44 @@ and reply at exactly that instant. `timer.take` returns
 `[110, 110, 1, 1]`. The following wait targets 120 ns. Period zero disarms on
 the first successful take. A zero-duration poll only scans local readiness.
 A positive wait checks readiness before timeout, even at the same instant.
+
+### Periods and rational rates
+
+The `uwvm_ros_v2.timer.reset` import accepts the following little-endian
+records. It still requires `timer.reset` on the owning timer grant, charges
+the actual request length and returns an empty result.
+
+| Request length | 64-bit words in order | Availability |
+| --- | --- | --- |
+| 24 bytes | timer ID, signed first due ns, signed period ns | Local and simulation. A zero period selects a one-shot timer. |
+| 32 bytes | timer ID, signed first due ns, unsigned rate numerator in Hz, unsigned rate denominator | Simulation timeline with a `simulation` timer grant only. |
+
+Use `1 <= numerator <= 1000000000` and `1 <= denominator <= 1000000`.
+The fraction need not be reduced. The upper rate bound of one event per
+nanosecond keeps consecutive deadlines distinct. The deadline for index
+`k = 0, 1, ...` is
+
+```text
+first_due_ns + floor((k * 1000000000 * denominator + floor(numerator / 2)) / numerator)
+```
+
+The VM rounds each offset to the nearest nanosecond, with half-way cases
+rounded up. Every offset uses the same origin. For a camera cadence of
+30000/1001 Hz, send `[timer_id, 0, 30000, 1001]` with request length 32.
+The first four deadlines are 0, 33366667, 66733333 and 100100000 ns.
+Set the correct length explicitly. A 24-byte request uses its third word as
+a period even if the caller has written a fourth word in guest memory.
+
+A successful reset replaces the entire previous schedule. Late initial
+deadlines coalesce. For example, resetting at 45 ns to
+`[timer_id, 0, 400000000, 1]` produces `[0, 45, 19, 1]` on `timer.take`
+in epoch 1. The count includes the first event and 18 subsequent events.
+The next deadline is 48 ns. A failed result copy leaves the timer pending.
+If the count exceeds unsigned 64 bits or the next deadline exceeds signed
+64-bit time, `timer.take` returns 90 without consuming the event. Cancel or
+reset that timer before advancing. Invalid lengths or rates return 22.
+Older runtimes and local deployments reject the 32-byte request with 22.
+Do not silently substitute a rounded period if exact phase is required.
 
 Use one executor and one timeline per controller process. The synchronous
 transport cannot wake a wait on a local guard. An infinite wait needs an armed
@@ -214,11 +252,17 @@ guard IDs. A single commit publishes time and wakes all signaled observers.
 The registry rechecks deadlines, ownership and epoch under the same lock.
 Withhold commits to pause. `reset_simulation(initial_ns, epoch)` increases
 the epoch, disarms timers, clears pending guard triggers and cancels active
-guest waits. It retains grants and handles. Retire the environment and reload
+guest waits. It retains grants and handles. The trusted
+`timer_reset_rate(grant, id, first_due_ns, numerator, denominator, epoch)`
+checks the epoch under the registry lock. A guest rate reset captures the
+epoch on entry and rejects a reset that crosses a host timeline change. Retire the environment and reload
 guest and sensor state for a complete controller restart.
 
 Run `python3 test/0084.ros-runtime/run_simulation_clock.py --runtime /path/to/uwvm2-ros`
 with `wat2wasm` installed for a guest timing test at two host speeds.
+Repeat with `--engine aot` to exercise the AOT import path. The guest
+checks both record sizes, exact rational deadlines, coalescing, recovery
+after bad requests, local rejection and refusal of late host replies.
 
 ## Module observation and registered messages
 

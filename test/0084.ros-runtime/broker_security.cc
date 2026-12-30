@@ -281,6 +281,48 @@ void large_wait_results()
     }
 }
 
+void rational_authority()
+{
+    fixture f;
+    f.add("clock",s::purpose::ros_clock,{"clock.create","clock.read"},"clock","simulation");
+    f.add("timer",s::purpose::timer,{"timer.create","timer.reset","timer.take"},"timer","simulation");
+    f.add("local",s::purpose::timer,{"timer.reset"});
+    f.add("reader",s::purpose::timer,{"timer.take"},"timer","simulation");
+    s::grant small;small.alias="small";small.binding="simulation";small.kind=s::purpose::timer;
+    small.resource="small";small.actions={"timer.reset"};small.limits.calls=2;
+    small.limits.bytes=31;small.limits.uncertain=true;small.limits.window=1h;
+    assert(f.broker.permissions.configure(small)==s::error::success);
+    f.caps.emplace("small",0);f.start();
+    // Neither the binding nor the simulation timeline suffices on its own.
+    assert(f.call("timer",op::timer_reset,{0,0,1,1}).status==s::error::invalid);
+    assert(f.broker.runtime.enable_simulation(45)==s::error::success);
+    auto clock=decode(f.call("clock",op::clock_create,{2}).bytes);
+    auto timer=decode(f.call("timer",op::timer_create,{f.caps.at("clock"),clock}).bytes);
+    assert(f.call("local",op::timer_reset,{timer,0,1,1}).status==s::error::denied);
+    assert(f.call("reader",op::timer_reset,{timer,0,1,1}).status==s::error::denied);
+    assert(f.call("small",op::timer_reset,{timer,0,1,1}).status==s::error::again);
+    auto input=encode({timer,0,400000000,1});
+    std::size_t required{};
+    auto invoke=[&](auto deliver)
+    {return f.broker.invoke(f.caller,op::timer_reset,f.caps.at("timer"),input,0,required,deliver);};
+    assert(invoke([](s::bytes){return false;})==s::error::invalid);
+    assert(f.call("timer",op::timer_take,{timer}).status==s::error::again);
+    assert(invoke([&](s::bytes)
+    {
+        assert(f.broker.runtime.reset_simulation(45,1)==s::error::success);
+        return true;
+    })==s::error::conflict);
+    assert(f.call("timer",op::timer_take,{timer}).status==s::error::again);
+    assert(f.call("timer",op::timer_reset,{timer,0,400000000,1},0).status==s::error::success);
+    assert(f.call("timer",op::timer_reset,{timer,0,1,1,0}).status==s::error::invalid);
+    assert(f.call("timer",op::timer_reset,{timer,0,1,0}).status==s::error::invalid);
+    assert(f.call("timer",op::timer_take,{timer},31).status==s::error::too_large);
+    auto result=f.call("timer",op::timer_take,{timer});
+    assert(result.status==s::error::success&&result.bytes==encode({0,45,19,2}));
+    r::nanoseconds next{};
+    assert(f.broker.runtime.next_simulation_deadline(next)==s::error::success&&next==48);
+}
+
 void simulation_wait_authority()
 {
     fixture f;
@@ -323,6 +365,7 @@ void simulation_wait_authority()
 
 int main()
 {
+    rational_authority();
     simulation_wait_authority();
     transactional_and_owned();exact_dependencies();bounded_input_and_budget();wait_revalidation();nonblocking_poll_holds_authority();
     poll_reentrant_capability_close();large_wait_results();

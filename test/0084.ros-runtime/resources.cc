@@ -445,6 +445,85 @@ void simulation_deadlines()
     assert(registry.advance_simulation(125,1)==r::error::conflict);
 }
 
+void rational_deadlines()
+{
+    r::registry reg;
+    r::handle clock{},timer{},other{},set{};
+    r::nanoseconds next{};
+    r::timer_sample sample{};
+    assert(reg.timer_reset_rate("tick",0,0,1,1,0)==r::error::unsupported);
+    assert(reg.enable_simulation(-10)==r::error::success);
+    assert(reg.clock_create("clock",1,r::clock_kind::ros,clock)==r::error::success);
+    assert(reg.timer_create("tick",2,"clock",clock,timer)==r::error::success);
+    assert(reg.timer_create("tick",2,"clock",clock,other)==r::error::success);
+    assert(reg.wait_set_create("set",1,set)==r::error::success);
+    for(auto id:{other,timer})
+        assert(reg.wait_set_add("set",set,"tick",id,r::expired,id,2)==r::error::success);
+    assert(reg.timer_reset_rate("tick",timer,-10,400000000,1,1)==r::error::success);
+    assert(reg.timer_reset_rate("other",timer,10,1,1,1)==r::error::bad_handle);
+    for(auto invalid:{0ULL,1000000001ULL,4294967297ULL})
+        assert(reg.timer_reset_rate("tick",timer,10,invalid,1,1)==r::error::invalid);
+    for(auto invalid:{0ULL,1000001ULL,4294967297ULL})
+        assert(reg.timer_reset_rate("tick",timer,10,1,invalid,1)==r::error::invalid);
+    assert(reg.timer_deliver("tick",timer,[](auto){return false;})==r::error::invalid);
+    assert(reg.timer_take("tick",timer,sample)==r::error::success&&sample.expected==-10);
+    // Half nanoseconds round up on the offset even with a negative origin.
+    assert(reg.next_simulation_deadline(next)==r::error::success&&next==-7);
+    assert(reg.timer_reset_rate("tick",other,-7,30000,1001,1)==r::error::success);
+    std::size_t count{};
+    assert(reg.guest_wait("set",set,3,2,count,[&]
+    {
+        assert(reg.advance_simulation(-7,1)==r::error::success);
+        return false;
+    })==r::error::success&&count==2);
+    std_vector<r::ready_record> ready;
+    assert(reg.wait("set",set,std::chrono::steady_clock::time_point::min(),2,ready,count)==r::error::success);
+    assert(ready.size()==2&&ready[0].source==timer&&ready[1].source==other);
+    assert(reg.timer_take("tick",timer,sample)==r::error::success&&sample.expected==-7);
+    assert(reg.advance_simulation(-5,1)==r::error::again);
+    assert(reg.timer_cancel("tick",other)==r::error::success);
+    assert(reg.next_simulation_deadline(next)==r::error::success&&next==-5);
+    assert(reg.timer_reset("tick",timer,-6,0)==r::error::success);
+    assert(reg.advance_simulation(-6,1)==r::error::success);
+    assert(reg.timer_take("tick",timer,sample)==r::error::success&&sample.expected==-6);
+    assert(reg.next_simulation_deadline(next)==r::error::again);
+
+    // Compare the inverse used by the registry with direct, non-overflowing
+    // forward arithmetic. A rounded integer period would drift by 3333 ns.
+    assert(reg.timer_reset_rate("tick",timer,13,30000,1001,1)==r::error::success);
+    for(r::nanoseconds k{};k<=10000;++k)
+    {
+        auto due=13+(k*1001000000000LL+15000)/30000;
+        assert(reg.next_simulation_deadline(next)==r::error::success&&next==due);
+        assert(reg.advance_simulation(next+1,1)==r::error::again);
+        assert(reg.advance_simulation(next,1)==r::error::success);
+        assert(reg.timer_take("tick",timer,sample)==r::error::success&&sample.expected==due&&
+               sample.actual==due&&sample.occurrences==1&&sample.clock_epoch==1);
+    }
+    // A late first arm crosses the signed range. Independent exact integers:
+    // floor(((now-INT64_MIN)*999999999+499999999)/(999999*10^9))+1.
+    assert(reg.reset_simulation(4611686018427387901LL,1)==r::error::success);
+    assert(reg.next_simulation_deadline(next)==r::error::again);
+    assert(reg.timer_reset_rate("tick",timer,INT64_MIN,999999999,999999,2)==r::error::success);
+    assert(reg.timer_reset_rate("tick",timer,0,1,1,1)==r::error::conflict);
+    assert(reg.timer_take("tick",timer,sample)==r::error::success&&sample.expected==INT64_MIN&&
+           sample.clock_epoch==2&&sample.occurrences==13835071876519ULL);
+    assert(reg.next_simulation_deadline(next)==r::error::success&&next==4611686018427405728LL);
+    assert(reg.timer_reset_rate("tick",timer,INT64_MIN,1,1000000,2)==r::error::success);
+    assert(reg.timer_take("tick",timer,sample)==r::error::success&&sample.occurrences==13836);
+    assert(reg.next_simulation_deadline(next)==r::error::success&&next==4612627963145224192LL);
+    assert(reg.reset_simulation(INT64_MAX,2)==r::error::success);
+    // Following deadline overflow and count overflow leave work pending.
+    for(auto first:{INT64_MAX,INT64_MIN})
+    {
+        assert(reg.timer_reset_rate("tick",timer,first,1000000000,1,3)==r::error::success);
+        assert(reg.timer_deliver("tick",timer,[](auto){assert(false);return true;})==r::error::too_large);
+        assert(reg.next_simulation_deadline(next)==r::error::success&&next==INT64_MAX);
+    }
+    assert(reg.close("clock",clock)==r::error::success);
+    assert(reg.next_simulation_deadline(next)==r::error::again);
+}
+
 void simulation_waits()
 {
     r::registry registry;
@@ -495,6 +574,7 @@ void simulation_waits()
 
 int main()
 {
+    rational_deadlines();
     simulation_deadlines();simulation_waits();
     initial_contract();transactional_delivery();observation_and_capacity();
     unstarted_and_signed_time();callback_reentrancy_and_retirement();concurrent_wait_and_consume();

@@ -80,6 +80,31 @@ namespace uwvm2::imported::ros::resources
     using simulation_wait=bool(*)(std::uint64_t deadline,std::uint64_t& now) noexcept;
     /// @brief One timer delivery with coalesced missed periods and clock epoch.
     struct timer_sample { nanoseconds expected{},actual{};std::uint64_t occurrences{},clock_epoch{}; };
+    /** @brief Simulation-only periodic schedule with an absolute phase origin.
+     * @details The kth offset is round-half-up(k * P / numerator), where
+     * P = 10^9 * denominator. Only enabled schedules have a nonzero numerator.
+     */
+    struct timer_rate
+    {
+        nanoseconds origin{};
+        std::uint32_t numerator{},denominator{};
+        static constexpr std::uint64_t billion=1000000000;
+        static constexpr bool valid(std::uint64_t n,std::uint64_t d) noexcept
+        {return n&&n<=billion&&d&&d<=1000000;}
+        struct phase {std::uint64_t index;nanoseconds remaining;};
+        /// @pre Valid rate and now >= origin. Returns the last due index and time to the next.
+        constexpr phase at(nanoseconds now) const noexcept
+        {
+            // Invert the rounded deadline: k*P <= elapsed*n + floor((n-1)/2).
+            // Split that numerator at 10^9. low < 10^18, high <= elapsed,
+            // remainder < P <= 10^15 even across the full signed clock range.
+            auto elapsed=static_cast<std::uint64_t>(now)-static_cast<std::uint64_t>(origin);
+            auto low=(elapsed%billion)*numerator+(numerator-1)/2;
+            auto high=(elapsed/billion)*numerator+low/billion;
+            auto remainder=(high%denominator)*billion+low%billion;
+            return {high/denominator,static_cast<nanoseconds>((billion*denominator-remainder+numerator-1)/numerator)};
+        }
+    };
     /// @brief Detached metadata; inspecting it neither consumes nor arms a source.
     struct snapshot { handle id{};kind type{};bool retired{},armed{};std::uint64_t sequence{},members{};::uwvm2::utils::container::std_string grant; };
 
@@ -114,7 +139,7 @@ namespace uwvm2::imported::ros::resources
         {
             handle id{};kind type{};::uwvm2::utils::container::std_string grant;bool retired{},armed{},started{};
             std::uint64_t sequence{},taken{},epoch{},snapshot_revision{};
-            clock_kind clock_source{};nanoseconds value{},due{},period{};
+            clock_kind clock_source{};nanoseconds value{},due{},period{};timer_rate rate{};
             std::shared_ptr<object> clock;
             ::uwvm2::utils::container::std_map<handle,member> members;
             sparse_members snapshot_members{};
@@ -160,6 +185,13 @@ namespace uwvm2::imported::ros::resources
             value.due=due;value.armed=true;
         }
 
+        error arm(std::string_view grant,handle id,nanoseconds due,nanoseconds period,timer_rate rate)
+        {
+            auto const& value=find(id,kind::timer,grant);if(!value)return error::bad_handle;
+            if(!value->clock||value->clock->retired)return error::cancelled;
+            if(value->sequence==UINT64_MAX)return error::too_large;
+            schedule(*value,due);value->period=period;value->rate=rate;++value->sequence;notify();return error::success;
+        }
         static handle allocate() noexcept
         {
             return allocate_identity();
@@ -609,10 +641,18 @@ namespace uwvm2::imported::ros::resources
         error timer_reset(std::string_view grant,handle id,nanoseconds due,nanoseconds period)
         {
             if(period<0)return error::invalid;
-            std::lock_guard lock{mutex};auto const& value=find(id,kind::timer,grant);if(!value)return error::bad_handle;
-            if(!value->clock||value->clock->retired)return error::cancelled;
-            if(value->sequence==UINT64_MAX)return error::too_large;
-            schedule(*value,due);value->period=period;++value->sequence;notify();return error::success;
+            std::lock_guard lock{mutex};return arm(grant,id,due,period,{});
+        }
+        /// @brief Arm an absolute-phase rate, rejecting stale host epochs before replacing a schedule.
+        error timer_reset_rate(std::string_view grant,handle id,nanoseconds first,std::uint64_t numerator,
+                               std::uint64_t denominator,std::uint64_t epoch)
+        {
+            if(!timer_rate::valid(numerator,denominator))return error::invalid;
+            std::lock_guard lock{mutex};
+            if(retired)return error::cancelled;
+            if(!simulation_epoch)return error::unsupported;
+            if(epoch!=simulation_epoch)return error::conflict;
+            return arm(grant,id,first,0,{first,static_cast<std::uint32_t>(numerator),static_cast<std::uint32_t>(denominator)});
         }
         /// @brief Disarm one timer without destroying its identity or granting any clock access.
         error timer_cancel(std::string_view grant,handle id)
@@ -633,22 +673,25 @@ namespace uwvm2::imported::ros::resources
             if(!value->armed||!now.started||now.now<value->due)return error::again;
             auto count=std::uint64_t{1};
             nanoseconds following{};
-            if(value->period)
+            if(value->rate.numerator)
+            {
+                auto phase=value->rate.at(now.now);
+                auto missed=phase.index-value->rate.at(value->due).index;
+                if(missed==UINT64_MAX||!add(now.now,phase.remaining,following))return error::too_large;
+                count=missed+1;
+            }
+            else if(value->period)
             {
                 auto difference=static_cast<std::uint64_t>(now.now)-static_cast<std::uint64_t>(value->due);
                 auto missed=difference/static_cast<std::uint64_t>(value->period);
                 if(missed==UINT64_MAX)return error::too_large;
                 count=missed+1;
-            }
-            timer_sample delivered{value->due,now.now,count,now.epoch};
-            if(value->period)
-            {
-                auto difference=static_cast<std::uint64_t>(now.now)-static_cast<std::uint64_t>(value->due);
                 auto remaining=value->period-static_cast<nanoseconds>(difference%static_cast<std::uint64_t>(value->period));
                 if(!add(now.now,remaining,following))return error::too_large;
             }
+            timer_sample delivered{value->due,now.now,count,now.epoch};
             if(!sink(delivered))return error::invalid;
-            if(value->period)schedule(*value,following);
+            if(value->period||value->rate.numerator)schedule(*value,following);
             else disarm(*value);
             notify();return error::success;
         }

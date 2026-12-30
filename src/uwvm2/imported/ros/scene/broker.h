@@ -719,7 +719,10 @@ namespace uwvm2::imported::ros::scene
             namespace contract=runtime_contract;using op=contract::operation;
             auto index=static_cast<std::size_t>(action);if(index>=contract::operations.size())return error::unsupported;
             auto const& description=contract::operations[index];required=0;
-            if(request.size()!=description.words*8u||capacity>transfer_limit)return error::invalid;
+            if(!description.accepts_size(request.size())||capacity>transfer_limit)return error::invalid;
+            bool rate=action==op::timer_reset&&request.size()==32;
+            resources::clock_sample origin{};
+            if(rate&&runtime.simulation_now(origin)!=error::success)return error::invalid;
             auto reservation=description.bytes<0?capacity:static_cast<std::size_t>(description.bytes);
             if(description.bytes>=0&&capacity<reservation)
             {
@@ -768,7 +771,12 @@ namespace uwvm2::imported::ros::scene
             bool cleanup=action==op::resource_close;
             lease admitted;auto result=permissions.admit(who,cap,action,cleanup?0:request.size()+reservation,admitted,!cleanup);
             if(result!=error::success)return result;
-            std::array<std::uint64_t,5> arguments{};for(std::size_t n{};n<description.words;++n)arguments[n]=word(request,n);
+            std::array<std::uint64_t,5> arguments{};for(std::size_t n{};n<request.size()/8;++n)arguments[n]=word(request,n);
+            if(rate)
+            {
+                if(admitted.specification().binding!="simulation")return error::denied;
+                if(!resources::timer_rate::valid(arguments[2],arguments[3]))return error::invalid;
+            }
             if(action==op::wait_set_wait)
             {
                 auto const& limits=admitted.specification();
@@ -783,6 +791,7 @@ namespace uwvm2::imported::ros::scene
                 if(cancelled&&cancelled())return error::cancelled;
                 resources::clock_sample previous;
                 if(auto status=runtime.simulation_now(previous);status!=error::success)return status;
+                if(rate&&previous.epoch!=origin.epoch)return error::conflict;
                 std::uint64_t current{};
                 if(!external_clock.read(current)||current>INT64_MAX)return error::io;
                 result=runtime.advance_simulation(static_cast<resources::nanoseconds>(current),previous.epoch);
@@ -852,7 +861,9 @@ namespace uwvm2::imported::ros::scene
             case op::timer_create:
                 result=permissions.dependency(who,arguments[0],"clock.read",dependency);if(result!=error::success)return result;
                 result=runtime.timer_create(alias,spec.max_resources,dependency.specification().alias,arguments[1],id);return created(result,id);
-            case op::timer_reset:return runtime.timer_reset(alias,arguments[0],std::bit_cast<std::int64_t>(arguments[1]),std::bit_cast<std::int64_t>(arguments[2]));
+            case op::timer_reset:
+                if(rate)return runtime.timer_reset_rate(alias,arguments[0],std::bit_cast<std::int64_t>(arguments[1]),arguments[2],arguments[3],origin.epoch);
+                return runtime.timer_reset(alias,arguments[0],std::bit_cast<std::int64_t>(arguments[1]),std::bit_cast<std::int64_t>(arguments[2]));
             case op::timer_cancel:return runtime.timer_cancel(alias,arguments[0]);
             case op::timer_take:return runtime.timer_deliver(alias,arguments[0],[&](auto const& value)
                 {return emit({static_cast<std::uint64_t>(value.expected),static_cast<std::uint64_t>(value.actual),value.occurrences,value.clock_epoch});});
