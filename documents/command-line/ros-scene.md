@@ -230,11 +230,53 @@ Do not silently substitute a rounded period if exact phase is required.
 
 Use one executor and one timeline per controller process. The synchronous
 transport cannot wake a wait on a local guard. An infinite wait needs an armed
-timer and explicit policy. Drain or cancel every due timer before letting the
+timer or simulated interrupt line, plus explicit policy. Drain or cancel every due timer before letting the
 coordinator advance, including through WASIp1 sleep or another observation.
 A pending boundary blocks a later clock update with `again`. An early, late
 or failed wait reply returns `io`. Close the transport to interrupt a blocked
 controller. Start a fresh process and socket for a new episode.
+
+### Interruptible waits
+
+A coordinator that supports operation 2 of the [simulation clock protocol](wasi.md)
+can wake a controller before its periodic timer. The same wait set can report
+timer expiry and multiple edges in one nonconsuming snapshot. No new Wasm
+import is required. For example, in the launch above change the wait member
+limit to 2 and add these declarations before `--run`.
+
+```sh
+  --ros-scene-interface robot guard.create allow \
+  --ros-scene-interface robot guard.take allow \
+  --ros-scene-grant robot contact guard irq0 simulation guard.create,guard.take,resource.observe \
+  --ros-scene-limit robot contact max-resources 1
+```
+
+Each simulated guard resource names one of `irq0` through `irq63` in canonical
+decimal, unique in the environment. The policy chooses the line. Guest
+correlation tokens have no effect on routing. A grant allowing `guard.trigger`
+is refused. The resource needs a live provider with an interrupt callback at
+activation. Closing a guard releases the line. The VM keeps no device payload
+on the line. Retain samples and queued edges in the coordinator.
+
+1. Acquire `contact` and create the guard. Register it through `wait.add`
+   with mask 1 and an arbitrary token, alongside the timer with mask 4.
+2. A positive or authorized infinite `wait.poll` first scans local readiness.
+   If it blocks, the transport advertises the selected live readable lines.
+   Unselected lines stay queued at the host. A zero-duration poll only
+   inspects events already published in the registry.
+3. The coordinator stages every input arriving at the chosen instant before
+   sending the reply. Bit 0 signals `irq0`. The registry commits the clock
+   and selected guards under one lock. Readiness at the timeout instant wins
+   over timeout. Independent unrelated timers still bound the commit.
+4. Check the returned byte count, take each readable guard through
+   `guard.take` and consume each due timer. A short copy leaves all pending
+   sources intact. Multiple frames for one line at one boundary produce one
+   edge. Drain those frames in their device protocol before the next wait.
+
+A detach or replacement during an in-flight edge invalidates the commit.
+A reset cancels the wait. Treat transport errors and commit conflicts as
+episode failures. A guard cannot preempt running Wasm instructions or a
+WASI-only sleep. Use a ROS wait set for interruptible work.
 
 ### Embedded coordinators
 

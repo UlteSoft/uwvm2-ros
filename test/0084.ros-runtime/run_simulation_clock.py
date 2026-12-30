@@ -136,6 +136,120 @@ def exercise(command, delay, late=False):
         print(f"PASS ROS timer and wait boundaries {waits} ns, host delay {delay} s")
 
 
+def interrupt_guest(width=32, memory=0, broken=False):
+    operations = [
+        dict(name=name, words=int(words), bytes=int(size))
+        for name, words, size in re.findall(
+            r' X\(\w+,"([^"]+)","[^"]+",(\d+),(-?\d+)\)',
+            (ROOT / "src/uwvm2/imported/ros/runtime/contract.h").read_text()
+        )
+        if name.startswith(("guard.", "clock.", "timer.", "wait.")) and name != "clock.update"
+    ]
+    flags = policy(operations)
+    for alias, purpose, pin in [("time", "clock.ros", "time"), ("tick", "timer", "tick"),
+                                ("wait", "wait", "wait"), ("contact", "guard", "irq0"),
+                                ("limit", "guard", "irq63")]:
+        actions = [row["name"] for row in operations if row["name"].startswith(purpose.split(".")[0] + ".")
+                   and row["name"] != "guard.trigger"]
+        flags += ["--ros-scene-grant", "robot", alias, purpose, pin, "simulation",
+                  ",".join(actions + ["resource.observe"])]
+        flags += ["--ros-scene-limit", "robot", alias, "max-resources", "1"]
+    flags += ["--ros-scene-limit", "robot", "wait", "max-wait-members", "3",
+              "--ros-scene-limit", "robot", "wait", "max-wait-ns", "100"]
+    g = Guest(operations, width, memory)
+    clock, timer, wait, contact, limit = [g.open(k) for k in ("time", "tick", "wait", "contact", "limit")]
+    g.call("clock.create", clock, [2])
+    source = g.save("source")
+    g.call("timer.create", timer, [clock, source])
+    tick = g.save("timer")
+    g.call("timer.reset", timer, [tick, 10, 10])
+    g.call("wait.create", wait)
+    group = g.save("group")
+    g.call("wait.add", wait, [group, timer, tick, 4, 77])
+    g.call("guard.create", contact)
+    touch = g.save("touch")
+    g.call("guard.create", limit)
+    stop = g.save("stop")
+    g.call("guard.trigger", contact, [touch], expected=13)
+    # The tokens must not be interpreted as interrupt numbers.
+    g.call("wait.add", wait, [group, contact, touch, 1, 201])
+    g.call("wait.add", wait, [group, limit, stop, 1, 202])
+    g.call("wait.poll", wait, [group, 0], expected=110)
+    if broken:
+        g.call("wait.poll", wait, [group, 50], expected=5)
+        g.call("guard.take", contact, [touch], expected=11)
+        g.call("guard.take", limit, [stop], expected=11)
+        g.call("clock.read", clock, [source], expected=5)
+        return flags, g.render()
+    g.call("wait.poll", wait, [group, 50])
+    g.equal(g.word(520), 201)
+    g.call("clock.read", clock, [source])
+    g.equal(g.word(512), 6)
+    g.call("guard.take", contact, [touch], capacity=7, expected=90)
+    g.call("guard.take", contact, [touch])
+    g.equal(g.word(512), 1)
+    g.call("guard.take", contact, [touch], expected=11)
+    g.call("timer.take", timer, [tick], expected=11)
+    # Both edges and the timer expire at t=10. A short delivery consumes none.
+    g.call("wait.poll", wait, [group, 50], capacity=64, expected=90)
+    g.equal(g.word(1024), 96)
+    g.call("wait.poll", wait, [group, 0], capacity=96)
+    for i, values in enumerate([(77, 4, 1), (201, 1, 2), (202, 1, 1)]):
+        for j, value in enumerate(values):
+            g.equal(g.word(520 + i*32 + j*8), value)
+    g.call("timer.take", timer, [tick])
+    for i, value in enumerate((10, 10, 1, 1)):
+        g.equal(g.word(512 + 8*i), value)
+    for cap, handle in [(contact, touch), (limit, stop)]:
+        g.call("guard.take", cap, [handle])
+        g.equal(g.word(512), 1)
+    g.call("wait.remove", wait, [group, touch])
+    g.call("wait.poll", wait, [group, 7], expected=110)
+    g.call("clock.read", clock, [source])
+    g.equal(g.word(512), 17)
+    g.call("wait.poll", wait, [group, 7])
+    g.equal(g.word(520), 77)
+    g.call("timer.take", timer, [tick])
+    g.equal(g.word(512), 20)
+    return flags, g.render()
+
+
+def exercise_interrupts(command, malformed=None):
+    high = 1 << 63
+    events = [(10, high | 1, 6, 1), (10, high | 1, 10, high | 1), (17, high, 17, 0), (20, high, 20, 0)]
+    host, guest = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    with host, guest:
+        host.settimeout(20)
+        args = [command[0], "--wasip1-simulation-clock-fd", str(guest.fileno()), *command[1:]]
+        child = subprocess.Popen(args, pass_fds=(guest.fileno(),))
+        guest.close()
+        try:
+            now = index = 0
+            while request := host.recv(64):
+                if request == bytes(16):
+                    host.sendall(struct.pack("<Q", now))
+                    continue
+                op, deadline, mask = struct.unpack("<QQQ", request)
+                due, enabled, now, fired = events[index]
+                assert (op, deadline, mask) == (2, due, enabled)
+                index += 1
+                if malformed is None:
+                    if index == 1:
+                        time.sleep(.025)
+                        assert child.poll() is None
+                    host.sendall(struct.pack("<QQ", now, fired))
+                else:
+                    host.sendall(malformed)
+            assert child.wait(timeout=10) == 0
+            assert index == (1 if malformed else len(events))
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+    print("PASS interrupt protocol", "bad reply rejected" if malformed else "early, tied, timeout, periodic")
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, required=True)
@@ -144,13 +258,18 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         wat = Path(directory) / "time.wat"
         wasm = wat.with_suffix(".wasm")
-        def compile_guest(**options):
-            flags, module = scenario(**options)
+        def compile_guest(program=scenario, **options):
+            flags, module = program(**options)
             wat.write_text(module)
             subprocess.run(["wat2wasm", "--enable-memory64", "--enable-multi-memory", "--debug-names", wat, "-o", wasm], check=True)
             return [args.runtime.resolve(), f"--runtime-{args.engine}", "--wasm-set-main-module-name", "main",
                     *flags, "--run", wasm]
 
+        exercise_interrupts(compile_guest(interrupt_guest))
+        exercise_interrupts(compile_guest(interrupt_guest, width=64, memory=1))
+        bad = compile_guest(interrupt_guest, broken=True)
+        for response in [(5,), (6, 0), (6, 2), (11, 1), (6, 1, 0)]:
+            exercise_interrupts(bad, struct.pack("<" + "Q"*len(response), *response))
         command = compile_guest()
         for delay in (0, 0.025):
             exercise(command, delay)

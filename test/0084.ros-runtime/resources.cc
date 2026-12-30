@@ -572,8 +572,66 @@ void simulation_waits()
     assert(registry.guest_wait("wait",set,UINT64_MAX,1,count,[&]{registry.retire();return false;})==r::error::cancelled);
 }
 
+void interrupt_waits()
+{
+    r::registry bus;
+    r::handle a{},b{},group{},other{};
+    constexpr std::uint64_t highest=std::uint64_t{1}<<63;
+    assert(bus.guard_create("a",1,a,1)==r::error::invalid);
+    assert(bus.enable_simulation(10)==r::error::success);
+    assert(bus.guard_create("a",1,a,1)==r::error::success);
+    assert(bus.guard_create("b",1,b,highest)==r::error::success);
+    assert(bus.guard_create("dup",1,other,1)==r::error::conflict);
+    assert(bus.guard_create("bad",1,other,3)==r::error::invalid);
+    assert(bus.guard_trigger("a",a)==r::error::denied);
+    assert(bus.wait_set_create("w",1,group)==r::error::success);
+    assert(bus.wait_set_add("w",group,"a",a,r::readable,61,2)==r::error::success);
+    assert(bus.wait_set_add("w",group,"b",b,r::readable,17,2)==r::error::success);
+    std::size_t count{};
+    auto never=[](std::uint64_t,std::uint64_t&)noexcept{assert(false);return false;};
+    assert(bus.guest_wait("w",group,5,2,count,{},never)==r::error::unsupported);
+    auto both=[](std::uint64_t due,std::uint64_t mask,std::uint64_t& now,std::uint64_t& fired)noexcept
+    {
+        assert(due==15&&mask==(highest|1));now=10;fired=mask;return true;
+    };
+    assert(bus.guest_wait("w",group,5,1,count,{},never,both)==r::error::too_large&&count==2);
+    std::uint64_t n{};
+    assert(bus.guard_deliver("b",b,[](auto){return false;})==r::error::invalid);
+    assert(bus.guard_take("b",b,n)==r::error::success&&n==1);
+    assert(bus.guard_take("a",a,n)==r::error::success&&n==1);
+    auto invalid=[](std::uint64_t,std::uint64_t,std::uint64_t& now,std::uint64_t& fired)noexcept
+    {now=11;fired=2;return true;};
+    assert(bus.guest_wait("w",group,5,2,count,{},never,invalid)==r::error::io);
+    static r::registry* owner{};
+    static r::handle pending{},source{};
+    owner=&bus;pending=group;source=a;
+    auto detach=[](std::uint64_t,std::uint64_t,std::uint64_t& now,std::uint64_t& fired)noexcept
+    {
+        assert(owner->wait_set_remove("w",pending,source)==r::error::success);
+        now=11;fired=1;return true;
+    };
+    assert(bus.guest_wait("w",group,5,2,count,{},never,detach)==r::error::conflict);
+    r::clock_sample sample{};
+    assert(bus.simulation_now(sample)==r::error::success&&sample.now==10);
+    assert(bus.guard_take("a",a,n)==r::error::again);
+    auto infinite=[](std::uint64_t due,std::uint64_t mask,std::uint64_t& now,std::uint64_t& fired)noexcept
+    {assert(due==INT64_MAX&&mask==highest);now=12;fired=highest;return true;};
+    assert(bus.guest_wait("w",group,UINT64_MAX,2,count,{},never,infinite)==r::error::success&&count==1);
+    assert(bus.guard_take("b",b,n)==r::error::success&&n==1);
+    auto reset=[](std::uint64_t,std::uint64_t,std::uint64_t& now,std::uint64_t& fired)noexcept
+    {
+        assert(owner->reset_simulation(0,1)==r::error::success);
+        now=13;fired=highest;return true;
+    };
+    assert(bus.guest_wait("w",group,10,2,count,{},never,reset)==r::error::cancelled);
+    assert(bus.simulation_now(sample)==r::error::success&&sample.now==0&&sample.epoch==2);
+    assert(bus.guard_take("b",b,n)==r::error::again);
+    owner=nullptr;
+}
+
 int main()
 {
+    interrupt_waits();
     rational_deadlines();
     simulation_deadlines();simulation_waits();
     initial_contract();transactional_delivery();observation_and_capacity();

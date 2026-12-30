@@ -12,5 +12,5 @@ namespace uwvm2::uwvm::imported::scene
 {
     namespace clock_transport=::uwvm2::imported::wasi::wasip1::simulation_clock;
     inline ::uwvm2::imported::ros::scene::deployment configuration{
-        ::uwvm2::imported::ros::scene::simulation_source{clock_transport::enabled,clock_transport::read,clock_transport::wait}};
+        ::uwvm2::imported::ros::scene::simulation_source{clock_transport::enabled,clock_transport::read,clock_transport::wait,clock_transport::interrupt}};
 }

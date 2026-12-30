@@ -28,6 +28,28 @@ void simulation_bindings()
         []() noexcept{return true;},
         [](std::uint64_t&) noexcept{assert(false);return false;},
         [](std::uint64_t,std::uint64_t&) noexcept{assert(false);return false;}};
+    auto pin=clock();
+    pin.alias="touch";pin.kind=purpose::guard;pin.resource="irq0";pin.actions={"guard.create","guard.take","resource.observe"};
+    deployment missing{supplied};
+    assert(missing.create("robot")==error::success);
+    assert(missing.allow("robot",pin)==error::success);
+    assert(missing.validate()==error::unsupported);
+    auto interrupt=supplied;
+    interrupt.interrupt=[](std::uint64_t,std::uint64_t,std::uint64_t&,std::uint64_t&)noexcept{assert(false);return false;};
+    deployment pins{interrupt};
+    assert(pins.create("robot")==error::success);
+    for(auto bad:{"irq","irq-1","irq00","irq+1","irq64","guest","irq3x"})
+    {
+        auto x=pin;x.resource=bad;
+        auto denied=pins.allow("robot",x);
+        assert(!simulation_line(bad)&&(denied==error::unsupported||denied==error::invalid));
+    }
+    auto trigger=pin;trigger.actions.emplace("guard.trigger");
+    assert(pins.allow("robot",trigger)==error::unsupported);
+    assert(pins.allow("robot",pin)==error::success);
+    auto duplicate=pin;duplicate.alias="copy";
+    assert(pins.allow("robot",duplicate)==error::success);
+    assert(pins.validate()==error::conflict);
     deployment mixed{supplied};
     assert(mixed.create("robot")==error::success);
     assert(mixed.allow("robot",clock())==error::success);

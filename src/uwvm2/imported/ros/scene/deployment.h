@@ -302,6 +302,8 @@ namespace uwvm2::imported::ros::scene
             if(value.kind==purpose::module_inspection)return value.binding=="metadata"&&!value.limits.calls&&!value.limits.bytes;
             if(value.kind==purpose::vm_inspection)return value.binding=="metadata"&&value.resource=="runtime"&&!value.limits.calls&&!value.limits.bytes;
             if(value.kind==purpose::module_call)return value.binding=="registered-message";
+            if(value.kind==purpose::guard&&value.binding=="simulation")
+                return simulation_line(value.resource)&&!value.actions.contains("guard.trigger");
             if(value.kind>=purpose::steady_clock&&value.kind<=purpose::wait&&value.binding=="simulation")
                 return !value.actions.contains("clock.update");
             if(value.kind<=purpose::wait)return value.binding=="local";
@@ -350,8 +352,16 @@ namespace uwvm2::imported::ros::scene
             {
                 // One simulation domain per environment. Never silently mix
                 // local time, native actuators or their driver transports.
+                std::uint64_t lines{};
                 for(auto const& [alias,cap]:entry.grants)
                 {
+                    if(cap.kind==purpose::guard&&cap.binding=="simulation")
+                    {
+                        auto line=simulation_line(cap.resource);
+                        if(!declarations_only&&!clock_transport.interrupt)return error::unsupported;
+                        if(!line||(line&lines))return error::conflict;
+                        lines|=line;
+                    }
                     if(cap.kind>=purpose::steady_clock&&cap.kind<=purpose::wait&&cap.binding!="simulation")return error::conflict;
                     if(cap.kind==purpose::device||cap.kind==purpose::control||cap.kind==purpose::driver)return error::denied;
                 }

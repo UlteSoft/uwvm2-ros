@@ -76,6 +76,9 @@ namespace uwvm2::imported::ros::resources
     struct clock_sample { nanoseconds now{};std::uint64_t epoch{};bool started{};clock_kind source{}; };
     /// @brief Exact owned guard to publish atomically with a host time commit.
     struct simulation_guard { std::string_view grant;handle id; };
+    /// @brief Select on a host-owned set of interrupt lines, with an absolute deadline.
+    using simulation_interrupt=bool(*)(std::uint64_t deadline,std::uint64_t mask,
+                                      std::uint64_t& now,std::uint64_t& fired) noexcept;
     /// @brief Optional trusted lockstep transport for a single guest executor.
     using simulation_wait=bool(*)(std::uint64_t deadline,std::uint64_t& now) noexcept;
     /// @brief One timer delivery with coalesced missed periods and clock epoch.
@@ -138,7 +141,7 @@ namespace uwvm2::imported::ros::resources
         struct object
         {
             handle id{};kind type{};::uwvm2::utils::container::std_string grant;bool retired{},armed{},started{};
-            std::uint64_t sequence{},taken{},epoch{},snapshot_revision{};
+            std::uint64_t sequence{},taken{},epoch{},snapshot_revision{},interrupt_line{};
             clock_kind clock_source{};nanoseconds value{},due{},period{};timer_rate rate{};
             std::shared_ptr<object> clock;
             ::uwvm2::utils::container::std_map<handle,member> members;
@@ -350,7 +353,7 @@ namespace uwvm2::imported::ros::resources
         error wait_for_ready(std::string_view grant,handle id,std::chrono::steady_clock::time_point deadline,
                              std::size_t capacity,std::size_t& required,Append const& append,
                              ::uwvm2::utils::container::function_ref<bool()> const& cancelled,
-                             bool guest=false,std::uint64_t duration=UINT64_MAX,simulation_wait drive=nullptr)
+                             bool guest=false,std::uint64_t duration=UINT64_MAX,simulation_wait drive=nullptr,simulation_interrupt select=nullptr)
         {
             std::unique_lock lock{mutex};
             auto set=find(id,kind::wait_set,grant);
@@ -400,16 +403,38 @@ namespace uwvm2::imported::ros::resources
                     if(pending.key.second&&simulated_now>=pending.key.first)return error::timeout;
                     if(drive)
                     {
-                        // The lockstep transport has no asynchronous guard
-                        // channel. Never drive past an unwatched, due timer.
-                        if(deadlines.empty())return error::unsupported;
-                        auto due=deadlines.begin()->first;
+                        // A pending, unwatched boundary must be drained before
+                        // the coordinator is allowed to advance this registry.
+                        std::uint64_t mask{};
+                        for(auto const& [source,entry]:set->members)
+                            if(!entry.source->retired&&(entry.mask&readable))mask|=entry.source->interrupt_line;
+                        if((mask&&!select)||(!mask&&deadlines.empty()))return error::unsupported;
+                        auto const infinite=deadlines.empty();
+                        auto const due=infinite?INT64_MAX:deadlines.begin()->first;
                         if(due<=simulated_now)return error::again;
+                        auto const before=readiness_revision;
+                        auto const limit=static_cast<std::uint64_t>(due);
                         lock.unlock();
-                        std::uint64_t current{};
-                        auto ok=drive(static_cast<std::uint64_t>(due),current);
-                        auto status=ok&&current==static_cast<std::uint64_t>(due)?advance_simulation(due,epoch):error::io;
+                        std::uint64_t current{},fired{};
+                        auto ok=mask?select(limit,mask,current,fired):drive(limit,current);
                         lock.lock();
+                        if(retired||set->retired||epoch!=simulation_epoch)return error::cancelled;
+                        if(!ok||current>limit||(!fired&&(infinite||current!=limit))||(fired&~mask))return error::io;
+                        if(!fired)
+                        {
+                            auto status=advance_locked(due,epoch,{});
+                            if(status!=error::success)return status;
+                            continue;
+                        }
+                        // Do not redirect an in-flight response to a replacement
+                        // guard after a detach, revoke, or close and re-create.
+                        if(!before||before!=readiness_revision)return error::conflict;
+                        std::array<simulation_guard,64> signals{};
+                        std::size_t count{};
+                        for(auto const& [source,entry]:set->members)
+                            if(!entry.source->retired&&(entry.mask&readable)&&(entry.source->interrupt_line&fired))
+                                signals[count++]={entry.source->grant,source};
+                        auto status=advance_locked(static_cast<nanoseconds>(current),epoch,{signals.data(),count});
                         if(status!=error::success)return status;
                         continue;
                     }
@@ -495,6 +520,11 @@ namespace uwvm2::imported::ros::resources
         error advance_simulation(nanoseconds now,std::uint64_t epoch,std::span<simulation_guard const> signals={})
         {
             std::lock_guard lock{mutex};
+            return advance_locked(now,epoch,signals);
+        }
+    private:
+        error advance_locked(nanoseconds now,std::uint64_t epoch,std::span<simulation_guard const> signals)
+        {
             if(retired)return error::cancelled;
             if(!simulation_epoch)return error::unsupported;
             if(epoch!=simulation_epoch)return error::conflict;
@@ -518,6 +548,7 @@ namespace uwvm2::imported::ros::resources
             for(auto const& signal:signals)++objects.find(signal.id)->second->sequence;
             notify();return error::success;
         }
+    public:
         /** @brief Begin a fresh host timeline, even if the initial instant is unchanged.
          * @details Invalidate all timer schedules, discard unconsumed guards,
          * cancel pending guest waits and notify clock observers once. Resource
@@ -545,16 +576,25 @@ namespace uwvm2::imported::ros::resources
          * @details No trigger is inferred from creation. A failed output copy
          * at the host boundary must close the unpublished handle.
          */
-        error guard_create(std::string_view grant,std::uint64_t limit,handle& result)
+        error guard_create(std::string_view grant,std::uint64_t limit,handle& result,std::uint64_t line=0)
         {
             std::lock_guard lock{mutex};std::shared_ptr<object> value;
-            auto status=create(kind::guard,grant,limit,value);if(status==error::success)result=value->id;return status;
+            if(line)
+            {
+                if(!simulation_epoch||(line&(line-1)))return error::invalid;
+                for(auto const& [id,other]:objects)
+                    if(other->interrupt_line==line&&!other->retired)return error::conflict;
+            }
+            auto status=create(kind::guard,grant,limit,value);
+            if(status==error::success){value->interrupt_line=line;result=value->id;}
+            return status;
         }
         /// @brief Increment one owned guard and wake waiters; counter overflow refuses the trigger.
         error guard_trigger(std::string_view grant,handle id)
         {
             std::lock_guard lock{mutex};auto const& value=find(id,kind::guard,grant);if(!value)return error::bad_handle;
             if(value->sequence==UINT64_MAX)return error::too_large;
+            if(value->interrupt_line)return error::denied;
             auto became_readable=value->sequence==value->taken;
             ++value->sequence;
             // Repeated triggers still advance the sequence and wake waiters.
@@ -785,10 +825,10 @@ namespace uwvm2::imported::ros::resources
          */
         error guest_wait(std::string_view grant,handle id,std::uint64_t duration,std::size_t capacity,
                          std::size_t& required,::uwvm2::utils::container::function_ref<bool()> const& cancelled,
-                         simulation_wait drive=nullptr)
+                         simulation_wait drive=nullptr,simulation_interrupt select=nullptr)
         {
             return wait_for_ready(grant,id,std::chrono::steady_clock::time_point::max(),capacity,required,
-                [](std::size_t,ready_record,std::size_t) noexcept {},cancelled,true,duration,drive);
+                [](std::size_t,ready_record,std::size_t) noexcept {},cancelled,true,duration,drive,select);
         }
 
         /** @brief Collect one nonblocking snapshot into caller-owned scratch.

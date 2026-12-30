@@ -62,7 +62,24 @@ namespace uwvm2::imported::ros::scene
         bool (*enabled)() noexcept{};
         bool (*read)(std::uint64_t& now) noexcept{};
         resources::simulation_wait wait{};
+        resources::simulation_interrupt interrupt{};
     };
+
+    /// @brief Only a launcher-selected resource can designate an interrupt.
+    /// Tokens and guest resource IDs are never used to form the host line mask.
+    inline constexpr std::uint64_t simulation_line(std::string_view name) noexcept
+    {
+        if(!name.starts_with("irq")||name.size()<4||name.size()>5)return 0;
+        name.remove_prefix(3);
+        if(name.size()==2&&name.front()=='0')return 0;
+        unsigned line{};
+        for(char c:name)
+        {
+            if(c<'0'||c>'9')return 0;
+            line=line*10+static_cast<unsigned>(c-'0');
+        }
+        return line<64?(std::uint64_t{1}<<line):0;
+    }
 
     /** @brief Independent environment containing only explicitly configured authority.
      * @details Metadata query and retirement never call native ROS, filesystem
@@ -833,7 +850,11 @@ namespace uwvm2::imported::ros::scene
             switch(action)
             {
             case op::guard_create:
-                result=runtime.guard_create(alias,spec.max_resources,id);return created(result,id);
+            {
+                auto line=spec.binding=="simulation"?simulation_line(spec.resource):0;
+                if(spec.binding=="simulation"&&(!line||!external_clock.interrupt))return error::unsupported;
+                result=runtime.guard_create(alias,spec.max_resources,id,line);return created(result,id);
+            }
             case op::guard_trigger:return runtime.guard_trigger(alias,arguments[0]);
             case op::guard_take:return runtime.guard_deliver(alias,arguments[0],[&](auto count){return emit({count});});
             case op::clock_create:
@@ -871,9 +892,9 @@ namespace uwvm2::imported::ros::scene
                 result=runtime.wait_set_create(alias,spec.max_resources,id);return created(result,id);
             case op::wait_set_add:
                 result=permissions.dependency(who,arguments[1],"resource.observe",dependency);if(result!=error::success)return result;
-                // A synchronous lockstep transport cannot interrupt a wait
-                // when a different executor signals a local guard.
-                if(external_clock.wait&&dependency.specification().kind==purpose::guard)return error::unsupported;
+                // Only declared host interrupt lines can break a lockstep wait.
+                if(external_clock.wait&&dependency.specification().kind==purpose::guard&&
+                   (dependency.specification().binding!="simulation"||!external_clock.interrupt))return error::unsupported;
                 return runtime.wait_set_add(alias,arguments[0],dependency.specification().alias,arguments[2],arguments[3],arguments[4],spec.max_wait_members);
             case op::wait_set_remove:return runtime.wait_set_remove(alias,arguments[0],arguments[1]);
             case op::wait_set_acknowledge:return runtime.wait_set_acknowledge(alias,arguments[0],arguments[1],arguments[2]);
@@ -908,7 +929,7 @@ namespace uwvm2::imported::ros::scene
                     if(cancelled&&cancelled())return true;
                     lease check;return permissions.admit(who,cap,action,0,check,false)!=error::success;
                 };
-                result=runtime.guest_wait(alias,set,duration,capacity/contract::wait_record_bytes,count,stop,external_clock.wait);
+                result=runtime.guest_wait(alias,set,duration,capacity/contract::wait_record_bytes,count,stop,external_clock.wait,external_clock.interrupt);
                 required=count*contract::wait_record_bytes;
                 if(result!=error::success)return result;
                 result=permissions.admit(who,cap,action,0,admitted,false);if(result!=error::success)return result;

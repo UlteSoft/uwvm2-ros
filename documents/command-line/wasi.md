@@ -159,13 +159,25 @@ Each transaction uses one packet in each direction. Every word is an unsigned
 | --- | --- |
 | `[0, 0]` | `[now_ns]` from the latest committed state. |
 | `[1, absolute_deadline_ns]` | `[now_ns]` once committed time reaches the deadline. |
+| `[2, absolute_deadline_ns, selected]` | `[now_ns, fired]` for a blocking ROS wait with simulated interrupt guards. |
 
-All subscriptions share a single time sample. The VM submits only the earliest
+Operation 2 is only available to the ROS wait provider. Both masks are
+64-bit sets of [declared lines](ros-scene.md#interruptible-waits).
+`selected` is nonzero. `fired` must be a subset and includes every selected
+edge at the earliest arrival, including arrivals exactly at the deadline.
+Use zero only at the deadline with no arrival. The committed instant must
+lie between the previous commit and the deadline, inclusive. For an
+authorized infinite wait without an armed timer the deadline is INT64_MAX
+and the host waits for an actual edge. A malformed packet, an unknown bit,
+a rewind, an overrun or an early empty response fails the transport. With
+no simulated guards all requests and replies keep their original lengths.
+
+WASI clock subscriptions share a single time sample. The VM submits only the earliest
 future deadline and returns all due events in subscription order. A zero delay
 or already due target needs only the initial read. While paused, the coordinator
 withholds the wait reply. It must still service reads during controller I/O.
 The VM serializes requests across WASI and ROSv2 simulation bindings.
-Closing the socket interrupts a wait. A malformed, regressing or early reply
+Closing the socket interrupts a wait. A malformed, regressing or prematurely empty reply
 or a disconnect fails the operation with `EIO` and leaves the transport failed
 for the episode. Host cancellation can return `ECANCELED`. Restart both ends
 for a reset. Guest calls cannot set time or select a replacement endpoint.

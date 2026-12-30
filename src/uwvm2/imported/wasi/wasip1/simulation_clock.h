@@ -2,6 +2,7 @@
 #pragma once
 
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 #if defined(__linux__)
@@ -53,32 +54,41 @@ namespace uwvm2::imported::wasi::wasip1::simulation_clock
 
     namespace details
     {
-        // One request packet (operation, absolute_ns) and one response packet
-        // (committed_ns), all little endian. Keep the transaction serialized
-        // across WASI and ROS. No fallback to a host clock after transport loss.
-        [[nodiscard]] inline bool exchange(::std::uint64_t op, ::std::uint64_t deadline, ::std::uint64_t& now) noexcept
+        // ROS interrupt waits append a line mask to each packet. All legacy
+        // packets keep their original sizes. A malformed reply poisons the
+        // descriptor across WASI and ROS, including unknown interrupt lines.
+        [[nodiscard]] inline bool exchange(::std::uint64_t op, ::std::uint64_t deadline, ::std::uint64_t& now,
+                                           ::std::uint64_t mask = 0, ::std::uint64_t* fired = nullptr) noexcept
         {
             ::std::lock_guard lock{transaction};
             if(!enabled() || failed || deadline > INT64_MAX) { return false; }
             // An interrupted transaction must never donate its reply to the next caller.
             failed = true;
-            ::std::uint64_t const request[]{op, deadline};
+            ::std::uint64_t const request[]{op, deadline, mask};
+            auto const request_size{sizeof(request) - (mask ? 0 : sizeof(mask))};
+            auto const response_size{request_size - sizeof(mask)};
             ::ssize_t sent{};
-            do { sent = ::send(descriptor, request, sizeof(request), MSG_NOSIGNAL | MSG_DONTWAIT); } while(sent < 0 && errno == EINTR);
-            if(sent != sizeof(request)) { return false; }
-            ::std::uint64_t reply{};
+            do { sent = ::send(descriptor, request, request_size, MSG_NOSIGNAL | MSG_DONTWAIT); } while(sent < 0 && errno == EINTR);
+            if(sent < 0 || static_cast<::std::size_t>(sent) != request_size) { return false; }
+            ::std::uint64_t reply[2]{};
             for(;;)
             {
-                auto const count{::recv(descriptor, &reply, sizeof(reply), MSG_TRUNC | MSG_DONTWAIT)};
+                auto const count{::recv(descriptor, reply, response_size, MSG_TRUNC | MSG_DONTWAIT)};
                 if(count >= 0)
                 {
-                    if(count != sizeof(reply) || reply > INT64_MAX || reply < last_ns || reply < deadline) { return false; }
+                    if(static_cast<::std::size_t>(count) != response_size || reply[0] > INT64_MAX || reply[0] < last_ns) { return false; }
+                    if(mask)
+                    {
+                        if((reply[1] & ~mask) || reply[0] > deadline || (!reply[1] && reply[0] != deadline)) { return false; }
+                    }
+                    else if(reply[0] < deadline) { return false; }
                     break;
                 }
                 if(errno == EINTR) { continue; }
                 if((errno != EAGAIN && errno != EWOULDBLOCK) || !wait_readable(descriptor)) { return false; }
             }
-            now = last_ns = reply;
+            if(fired) { *fired = reply[1]; }
+            now = last_ns = reply[0];
             failed = false;
             return true;
         }
@@ -86,10 +96,16 @@ namespace uwvm2::imported::wasi::wasip1::simulation_clock
 #else
     namespace details
     {
-        [[nodiscard]] inline bool exchange(::std::uint64_t, ::std::uint64_t, ::std::uint64_t&) noexcept { return false; }
+        [[nodiscard]] inline bool exchange(::std::uint64_t, ::std::uint64_t, ::std::uint64_t&,
+                                           ::std::uint64_t = 0, ::std::uint64_t* = nullptr) noexcept { return false; }
     }
 #endif
 
+    [[nodiscard]] inline bool interrupt(::std::uint64_t deadline, ::std::uint64_t mask,
+                                        ::std::uint64_t& now, ::std::uint64_t& fired) noexcept
+    {
+        return mask && details::exchange(2, deadline, now, mask, &fired);
+    }
     [[nodiscard]] inline bool read(::std::uint64_t& now) noexcept { return details::exchange(0, 0, now); }
     [[nodiscard]] inline bool wait(::std::uint64_t deadline, ::std::uint64_t& now) noexcept { return details::exchange(1, deadline, now); }
 }
