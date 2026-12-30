@@ -23,10 +23,22 @@ namespace uwvm2::imported::wasi::wasip1::simulation_clock
         inline bool (*wait_readable)(int) noexcept{};
         inline ::std::mutex transaction{};
         inline ::std::uint64_t last_ns{};
-        inline bool failed{};
+        inline bool failed{}, has_origin{};
+        inline ::std::int64_t origin{};
     }
 
     [[nodiscard]] inline bool enabled() noexcept { return details::descriptor >= 0; }
+    [[nodiscard]] inline ::std::int64_t system_origin() noexcept { return details::origin; }
+    [[nodiscard]] inline ::std::uint64_t last_episode_ns() noexcept
+    { return static_cast<::std::uint64_t>(INT64_MAX - details::origin); }
+    // Configuration phase only, before constructing a broker or running guest code.
+    [[nodiscard]] inline bool set_origin(::std::uint64_t value) noexcept
+    {
+        if(!enabled() || details::has_origin || value > INT64_MAX) { return false; }
+        details::origin = static_cast<::std::int64_t>(value);
+        details::has_origin = true;
+        return true;
+    }
 
 #if defined(__linux__)
     [[nodiscard]] inline bool install(int fd, bool (*wait_readable)(int) noexcept) noexcept
@@ -61,7 +73,7 @@ namespace uwvm2::imported::wasi::wasip1::simulation_clock
                                            ::std::uint64_t mask = 0, ::std::uint64_t* fired = nullptr) noexcept
         {
             ::std::lock_guard lock{transaction};
-            if(!enabled() || failed || deadline > INT64_MAX) { return false; }
+            if(!enabled() || failed || (deadline > last_episode_ns() && !(mask && deadline == INT64_MAX))) { return false; }
             // An interrupted transaction must never donate its reply to the next caller.
             failed = true;
             ::std::uint64_t const request[]{op, deadline, mask};
@@ -76,7 +88,7 @@ namespace uwvm2::imported::wasi::wasip1::simulation_clock
                 auto const count{::recv(descriptor, reply, response_size, MSG_TRUNC | MSG_DONTWAIT)};
                 if(count >= 0)
                 {
-                    if(static_cast<::std::size_t>(count) != response_size || reply[0] > INT64_MAX || reply[0] < last_ns) { return false; }
+                    if(static_cast<::std::size_t>(count) != response_size || reply[0] > last_episode_ns() || reply[0] < last_ns) { return false; }
                     if(mask)
                     {
                         if((reply[1] & ~mask) || reply[0] > deadline || (!reply[1] && reply[0] != deadline)) { return false; }

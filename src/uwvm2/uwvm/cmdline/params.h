@@ -285,6 +285,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::cmdline
             ::std::addressof(::uwvm2::uwvm::cmdline::params::wasip1_socket_abi),
 #  if defined(UWVM_ROS_ZERO_HOST_DEFAULTS) && defined(__linux__)
             ::std::addressof(::uwvm2::uwvm::cmdline::params::wasip1_simulation_clock_fd),
+            ::std::addressof(::uwvm2::uwvm::cmdline::params::wasip1_simulation_utc_ns),
 #  endif
             ::std::addressof(::uwvm2::uwvm::cmdline::params::wasip1_single_socket_rights),
             ::std::addressof(::uwvm2::uwvm::cmdline::params::wasip1_group_socket_rights),

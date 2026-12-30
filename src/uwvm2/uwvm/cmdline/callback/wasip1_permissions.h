@@ -48,6 +48,34 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::cmdline::params::details
         current[1].type = token::occupied_arg;
         return ::uwvm2::utils::cmdline::parameter_return_type::def;
     }
+#   if defined(UWVM_MODULE)
+    extern "C++"
+#   else
+    inline constexpr
+#   endif
+    ::uwvm2::utils::cmdline::parameter_return_type wasip1_simulation_utc_ns_callback(
+        ::uwvm2::utils::cmdline::parameter_parsing_results*,
+        ::uwvm2::utils::cmdline::parameter_parsing_results* current,
+        ::uwvm2::utils::cmdline::parameter_parsing_results* end) noexcept
+    {
+        using token = ::uwvm2::utils::cmdline::parameter_parsing_results_type;
+        ::std::uint64_t origin{};
+        auto parse = [&]() noexcept
+        {
+            if(current + 1u == end || current[1].type != token::arg) { return false; }
+            auto text{current[1].str};
+            auto const [next, err]{::fast_io::parse_by_scan(text.cbegin(), text.cend(), origin)};
+            return err == ::fast_io::parse_code::ok && next == text.cend();
+        };
+        if(!parse() ||
+           !::uwvm2::imported::wasi::wasip1::simulation_clock::set_origin(origin))
+        {
+            return wasip1_module_details::print_usage_error(wasip1_simulation_utc_ns,
+                u8"Expected one nonnegative Unix timestamp in nanoseconds after --wasip1-simulation-clock-fd.");
+        }
+        current[1].type = token::occupied_arg;
+        return ::uwvm2::utils::cmdline::parameter_return_type::def;
+    }
 #  endif
 #  if defined(UWVM_MODULE)
     extern "C++"

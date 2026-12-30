@@ -160,7 +160,15 @@ namespace uwvm2::imported::ros::resources
         // A simulation environment has one timeline. Each clock is still a
         // separately granted handle. Epoch zero leaves all host paths intact.
         std::uint64_t simulation_epoch{},simulation_sequence{};
-        nanoseconds simulated_now{};
+        nanoseconds simulated_now{},system_origin{};
+        // Timers store timestamps in their owner's domain. Only the ordered
+        // index uses episode time. Deadlines below the signed range are
+        // already due even at INT64_MIN, but keep the exact delivery stamp.
+        nanoseconds timeline(object const& timer,nanoseconds stamp) const noexcept
+        {
+            if(timer.clock->clock_source!=clock_kind::system)return stamp;
+            return stamp<INT64_MIN+system_origin?INT64_MIN:stamp-system_origin;
+        }
         using instant=std::pair<nanoseconds,handle>;
         ::uwvm2::utils::container::std_set<instant> deadlines;
 
@@ -168,7 +176,7 @@ namespace uwvm2::imported::ros::resources
         {return simulation_epoch&&value.type==kind::clock?simulation_sequence:value.sequence;}
         void disarm(object& value) noexcept
         {
-            if(simulation_epoch&&value.armed)deadlines.erase({value.due,value.id});
+            if(simulation_epoch&&value.armed)deadlines.erase({timeline(value,value.due),value.id});
             value.armed=false;
         }
         void schedule(object& value,nanoseconds due)
@@ -179,11 +187,11 @@ namespace uwvm2::imported::ros::resources
                 // a successful sink must not allocate or leave stale entries.
                 if(value.armed)
                 {
-                    auto node=deadlines.extract(instant{value.due,value.id});
-                    node.value().first=due;
+                    auto node=deadlines.extract(instant{timeline(value,value.due),value.id});
+                    node.value().first=timeline(value,due);
                     deadlines.insert(std::move(node));
                 }
-                else deadlines.emplace(due,value.id);
+                else deadlines.emplace(timeline(value,due),value.id);
             }
             value.due=due;value.armed=true;
         }
@@ -193,6 +201,7 @@ namespace uwvm2::imported::ros::resources
             auto const& value=find(id,kind::timer,grant);if(!value)return error::bad_handle;
             if(!value->clock||value->clock->retired)return error::cancelled;
             if(value->sequence==UINT64_MAX)return error::too_large;
+            if(timeline(*value,due)>INT64_MAX-system_origin)return error::invalid;
             schedule(*value,due);value->period=period;value->rate=rate;++value->sequence;notify();return error::success;
         }
         static handle allocate() noexcept
@@ -235,7 +244,11 @@ namespace uwvm2::imported::ros::resources
         }
         clock_sample sample(object const& clock) const noexcept
         {
-            if(simulation_epoch)return {simulated_now,simulation_epoch,true,clock.clock_source};
+            if(simulation_epoch)
+            {
+                auto now=clock.clock_source==clock_kind::system?simulated_now+system_origin:simulated_now;
+                return {now,simulation_epoch,true,clock.clock_source};
+            }
             return {clock.clock_source==clock_kind::steady?steady_now():clock.clock_source==clock_kind::system?system_now():clock.value,
                     clock.epoch,clock.started,clock.clock_source};
         }
@@ -383,6 +396,7 @@ namespace uwvm2::imported::ros::resources
             {
                 nanoseconds due{};
                 if(duration>INT64_MAX||!add(simulated_now,static_cast<nanoseconds>(duration),due))return error::invalid;
+                if(due>INT64_MAX-system_origin)return error::invalid;
                 auto identity=allocate();if(!identity)return error::too_large;
                 deadlines.emplace(due,identity);pending.key={due,identity};
             }
@@ -478,15 +492,17 @@ namespace uwvm2::imported::ros::resources
 
         /** @brief Select host-owned logical time before creating any guest resources.
          * @details Opt-in applies to every admitted clock and guest wait in this
-         * registry only. All clock kinds start at the given signed time, epoch 1.
+         * registry only. Epoch 1 starts at the given signed time. An optional
+         * nonnegative Unix origin shifts system clocks and their timers only.
          * No grant, output, quota or supervisory time source changes.
          */
-        error enable_simulation(nanoseconds initial=0)
+        error enable_simulation(nanoseconds initial=0,nanoseconds origin=0)
         {
             std::lock_guard lock{mutex};
             if(retired)return error::cancelled;
             if(simulation_epoch||!objects.empty())return error::conflict;
-            simulation_epoch=1;simulated_now=initial;return error::success;
+            if(origin<0||initial>INT64_MAX-origin)return error::invalid;
+            system_origin=origin;simulation_epoch=1;simulated_now=initial;return error::success;
         }
         /** @brief Inspect the last committed time and generation without consuming an event.
          * @details Trusted host only. Disabled or retired registries leave output unchanged.
@@ -528,7 +544,7 @@ namespace uwvm2::imported::ros::resources
             if(retired)return error::cancelled;
             if(!simulation_epoch)return error::unsupported;
             if(epoch!=simulation_epoch)return error::conflict;
-            if(now<simulated_now)return error::invalid;
+            if(now<simulated_now||now>INT64_MAX-system_origin)return error::invalid;
             if(now!=simulated_now)
             {
                 if(!deadlines.empty()&&now>deadlines.begin()->first)return error::again;
@@ -562,6 +578,7 @@ namespace uwvm2::imported::ros::resources
             if(!simulation_epoch)return error::unsupported;
             if(epoch!=simulation_epoch)return error::conflict;
             if(simulation_epoch==UINT64_MAX||simulation_sequence==UINT64_MAX)return error::too_large;
+            if(initial>INT64_MAX-system_origin)return error::invalid;
             ++simulation_epoch;++simulation_sequence;simulated_now=initial;
             deadlines.clear();
             for(auto const& [id,value]:objects)
@@ -729,6 +746,7 @@ namespace uwvm2::imported::ros::resources
                 auto remaining=value->period-static_cast<nanoseconds>(difference%static_cast<std::uint64_t>(value->period));
                 if(!add(now.now,remaining,following))return error::too_large;
             }
+            if(timeline(*value,following)>INT64_MAX-system_origin)return error::too_large;
             timer_sample delivered{value->due,now.now,count,now.epoch};
             if(!sink(delivered))return error::invalid;
             if(value->period||value->rate.numerator)schedule(*value,following);

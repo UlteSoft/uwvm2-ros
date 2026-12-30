@@ -16,7 +16,7 @@ from run_scene_vm import Guest, ROOT, policy
 RATIONAL_WAITS = [48, 50, 51] + [51 + (k * 1001000000000 + 15000) // 30000 for k in range(1, 6)]
 
 
-def scenario(late=False, local=False, width=32, memory=0):
+def scenario(late=False, local=False, width=32, memory=0, origin=0):
     source = ROOT / "src/uwvm2/imported/ros/runtime/contract.h"
     operations = [
         dict(name=name, words=int(words), bytes=int(size))
@@ -26,7 +26,9 @@ def scenario(late=False, local=False, width=32, memory=0):
         if name.startswith(("clock.", "timer.", "wait.")) and name != "clock.update"
     ]
     flags = policy(operations)
-    for alias, purpose in [("time", "clock.ros"), ("tick", "timer"), ("wait", "wait")]:
+    if origin:
+        flags += ["--wasip1-simulation-utc-ns", str(origin)]
+    for alias, purpose in [("time", "clock.system" if origin else "clock.ros"), ("tick", "timer"), ("wait", "wait")]:
         actions = [row["name"] for row in operations if row["name"].startswith(purpose.split(".")[0] + ".")]
         flags += ["--ros-scene-grant", "robot", alias, purpose, alias, "local" if local else "simulation",
                   ",".join(actions + ["resource.observe"])]
@@ -35,20 +37,20 @@ def scenario(late=False, local=False, width=32, memory=0):
               "--ros-scene-limit", "robot", "wait", "max-wait-ns", "40000000"]
     g = Guest(operations, width, memory)
     clock, timer, wait = [g.open(alias) for alias in ["time", "tick", "wait"]]
-    g.call("clock.create", clock, [2])
+    g.call("clock.create", clock, [1 if origin else 2])
     source = g.save("source")
     if local:
         g.call("timer.create", timer, [clock, source])
         tick = g.save("timer")
-        g.call("timer.reset", timer, [tick, 10, 10])
+        g.call("timer.reset", timer, [tick, origin + 10, 10])
         g.call("timer.reset", timer, [tick, 10, 30000, 1001], size=32, expected=22)
         return flags, g.render()
     g.call("clock.read", clock, [source])
-    for offset, value in enumerate([0, 1, 1, 2]):
+    for offset, value in enumerate([origin, 1, 1, 1 if origin else 2]):
         g.equal(g.word(512 + 8*offset), value)
     g.call("timer.create", timer, [clock, source])
     tick = g.save("timer")
-    g.call("timer.reset", timer, [tick, 10, 10])
+    g.call("timer.reset", timer, [tick, origin + 10, 10])
     g.call("wait.create", wait)
     group = g.save("group")
     g.call("wait.add", wait, [group, timer, tick, 4, 77])
@@ -63,21 +65,21 @@ def scenario(late=False, local=False, width=32, memory=0):
         for offset, value in enumerate([77, 4, 1], 1):
             g.equal(g.word(512 + 8*offset), value)
         g.call("timer.take", timer, [tick])
-        for offset, value in enumerate([due, due, 1, 1]):
+        for offset, value in enumerate([origin + due, origin + due, 1, 1]):
             g.equal(g.word(512 + 8*offset), value)
     g.call("timer.cancel", timer, [tick])
     g.call("wait.poll", wait, [group, 15], expected=110)
     g.call("clock.read", clock, [source])
-    g.equal(g.word(512), 45)
+    g.equal(g.word(512), origin + 45)
 
     def take(due, actual=None, count=1):
         g.call("timer.take", timer, [tick])
-        for offset, value in enumerate([due, due if actual is None else actual, count, 1]):
+        for offset, value in enumerate([origin + due, origin + (due if actual is None else actual), count, 1]):
             g.equal(g.word(512 + 8*offset), value)
 
     # A late initial reset is allowed. It coalesces 0..18. A malformed
     # replacement, invalid length slot or short sink cannot change this.
-    g.call("timer.reset", timer, [tick, 0, 400000000, 1], size=32)
+    g.call("timer.reset", timer, [tick, origin, 400000000, 1], size=32)
     for num, den in [(0, 1), (1, 0), (1000000001, 1), (1, 1000001)]:
         g.call("timer.reset", timer, [tick, 30, num, den], size=32, expected=22)
     for size in [31, 40]:
@@ -90,11 +92,11 @@ def scenario(late=False, local=False, width=32, memory=0):
         g.call("wait.poll", wait, [group, 100])
         take(due)
     # Legacy one-shot replaces a rate, then a new origin starts without drift.
-    g.call("timer.reset", timer, [tick, 51, 0])
+    g.call("timer.reset", timer, [tick, origin + 51, 0])
     g.call("wait.poll", wait, [group, 1])
     take(51)
     g.call("timer.take", timer, [tick], expected=11)
-    g.call("timer.reset", timer, [tick, 51, 30000, 1001], size=32)
+    g.call("timer.reset", timer, [tick, origin + 51, 30000, 1001], size=32)
     take(51)
     for due in RATIONAL_WAITS[3:]:
         g.call("wait.poll", wait, [group, 40000000])
@@ -277,6 +279,8 @@ def main():
         result = subprocess.run(command, capture_output=True, timeout=10)
         assert result.returncode != 0
         exercise(compile_guest(width=64, memory=1), 0)
+        for width in (32, 64):
+            exercise(compile_guest(width=width, origin=1767225600000000003), 0)
         exercise(compile_guest(late=True), 0, late=True)
         subprocess.run(compile_guest(local=True), check=True, timeout=10)
         print("PASS local clock accepts the legacy record only")

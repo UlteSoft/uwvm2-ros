@@ -377,6 +377,50 @@ void sparse_snapshot_tracks_live_members()
     assert(poll()==r::error::success&&count==1&&records[0].source==guards[5]);
 }
 
+void simulation_utc()
+{
+    r::registry registry;
+    constexpr r::nanoseconds origin=1767225600000000003LL,last=INT64_MAX-origin;
+    assert(registry.enable_simulation(0,-1)==r::error::invalid);
+    assert(registry.enable_simulation(last+1,origin)==r::error::invalid);
+    assert(registry.enable_simulation(0,origin)==r::error::success);
+    r::handle system{},steady{},utc{},elapsed{};
+    assert(registry.clock_create("system",1,r::clock_kind::system,system)==r::error::success);
+    assert(registry.clock_create("steady",1,r::clock_kind::steady,steady)==r::error::success);
+    assert(registry.timer_create("tick",2,"system",system,utc)==r::error::success);
+    assert(registry.timer_create("tick",2,"steady",steady,elapsed)==r::error::success);
+    r::nanoseconds due{};
+    r::timer_sample tick{};
+    r::clock_sample now{};
+    assert(registry.timer_reset("tick",elapsed,15,0)==r::error::success);
+    assert(registry.timer_reset("tick",elapsed,last+1,0)==r::error::invalid);
+    assert(registry.timer_reset("tick",utc,origin+10,10)==r::error::success);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==10);
+    assert(registry.advance_simulation(11,1)==r::error::again);
+    assert(registry.advance_simulation(10,1)==r::error::success);
+    assert(registry.clock_read("steady",steady,now)==r::error::success&&now.now==10);
+    assert(registry.timer_take("tick",utc,tick)==r::error::success&&tick.expected==origin+10&&tick.actual==origin+10);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==15);
+    assert(registry.advance_simulation(15,1)==r::error::success);
+    assert(registry.timer_take("tick",elapsed,tick)==r::error::success&&tick.expected==15);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==20);
+    assert(registry.timer_reset("tick",utc,INT64_MIN,0)==r::error::success);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==15);
+    assert(registry.timer_take("tick",utc,tick)==r::error::success&&tick.expected==INT64_MIN&&tick.actual==origin+15);
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+    assert(registry.reset_simulation(last+1,1)==r::error::invalid);
+    assert(registry.reset_simulation(-1,1)==r::error::success);
+    assert(registry.clock_read("system",system,now)==r::error::success&&now.now==origin-1&&now.epoch==2);
+    assert(registry.timer_reset("tick",utc,origin,10)==r::error::success);
+    assert(registry.close("system",system)==r::error::success);
+    assert(registry.next_simulation_deadline(due)==r::error::again);
+    assert(registry.timer_reset("tick",elapsed,last,1)==r::error::success);
+    assert(registry.advance_simulation(last+1,2)==r::error::invalid);
+    assert(registry.advance_simulation(last,2)==r::error::success);
+    assert(registry.timer_take("tick",elapsed,tick)==r::error::too_large);
+    assert(registry.next_simulation_deadline(due)==r::error::success&&due==last);
+}
+
 void simulation_deadlines()
 {
     r::registry registry;
@@ -633,7 +677,7 @@ int main()
 {
     interrupt_waits();
     rational_deadlines();
-    simulation_deadlines();simulation_waits();
+    simulation_utc();simulation_deadlines();simulation_waits();
     initial_contract();transactional_delivery();observation_and_capacity();
     unstarted_and_signed_time();callback_reentrancy_and_retirement();concurrent_wait_and_consume();
     empty_poll_observes_subsequent_readiness();

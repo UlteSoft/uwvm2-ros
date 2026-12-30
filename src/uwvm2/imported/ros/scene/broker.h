@@ -63,6 +63,7 @@ namespace uwvm2::imported::ros::scene
         bool (*read)(std::uint64_t& now) noexcept{};
         resources::simulation_wait wait{};
         resources::simulation_interrupt interrupt{};
+        resources::nanoseconds (*system_origin)() noexcept{};
     };
 
     /// @brief Only a launcher-selected resource can designate an interrupt.
@@ -101,7 +102,8 @@ namespace uwvm2::imported::ros::scene
         error bind_simulation_source(simulation_source source)
         {
             if(!source.enabled||!source.read||!source.wait||!source.enabled())return error::unsupported;
-            if(auto result=runtime.enable_simulation();result!=error::success)return result;
+            const auto origin=source.system_origin?source.system_origin():0;
+            if(auto result=runtime.enable_simulation(0,origin);result!=error::success)return result;
             external_clock=source;return error::success;
         }
         authority& permissions{*authority_owner};

@@ -35,6 +35,23 @@ UWVM_MODULE_EXPORT namespace uwvm2::uwvm::cmdline::params
         .usage{u8"<host-fd:i32>"},
         .handle = ::std::addressof(details::wasip1_simulation_clock_fd_callback),
         .cate = ::uwvm2::utils::cmdline::categorization::wasi};
+    namespace details
+    {
+#   if defined(UWVM_MODULE)
+        extern "C++"
+#   else
+        inline constexpr
+#   endif
+        ::uwvm2::utils::cmdline::parameter_return_type wasip1_simulation_utc_ns_callback(
+            ::uwvm2::utils::cmdline::parameter_parsing_results*, ::uwvm2::utils::cmdline::parameter_parsing_results*,
+            ::uwvm2::utils::cmdline::parameter_parsing_results*) noexcept;
+    }
+    inline constexpr ::uwvm2::utils::cmdline::parameter wasip1_simulation_utc_ns{
+        .name{u8"--wasip1-simulation-utc-ns"},
+        .describe{u8"After --wasip1-simulation-clock-fd, set the Unix time at episode zero for realtime and system clocks."},
+        .usage{u8"<unix-origin-ns:i64>"},
+        .handle = ::std::addressof(details::wasip1_simulation_utc_ns_callback),
+        .cate = ::uwvm2::utils::cmdline::categorization::wasi};
 #  endif
     namespace details {
 #  if defined(UWVM_MODULE)

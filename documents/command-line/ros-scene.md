@@ -180,7 +180,18 @@ All existing [scheduling records](../../src/uwvm2/imported/ros/runtime/contract.
 remain valid. Create a ROS clock with kind 2. `clock.read` returns
 the committed nanoseconds, epoch 1, started 1 and kind 2, including at time
 zero. Granted steady and system clocks report the same episode-relative time
-with their original kind. Quotas and host cancellation still use host time.
+with their original kind by default. Quotas and host cancellation still use host time.
+
+To synchronize a controller with a dated environment, add
+`--wasip1-simulation-utc-ns 1767225600000000000` after the clock descriptor
+option and grant `clock.system` with the `simulation` binding. A kind 1 clock
+then starts at 2026-01-01 00:00:00 UTC, matching WASIp1 realtime. Kind 0
+(steady), kind 2 (ROS) and the wire protocol still start at zero. For a
+system timer use a Unix timestamp as the first deadline. Both timestamps in
+`timer.take` include the origin. The runtime compares timers and finite
+timeouts in episode time, including across clock kinds. Periods, rational
+rates and wait durations are unchanged. An episode cannot exceed
+`INT64_MAX-origin` ns. See [WASIp1 time](wasi.md) for rounding and bounds.
 
 For example, at 100 ns set an absolute due time of 110 ns and a period of 10 ns.
 Attach the timer to a wait set with expiry mask 4 and call `wait.poll` with a
@@ -281,8 +292,10 @@ WASI-only sleep. Use a ROS wait set for interruptible work.
 ### Embedded coordinators
 
 A host driving a [broker](../../src/uwvm2/imported/ros/scene/broker.h)
-directly can call `broker.runtime.enable_simulation(initial_ns)` before
-creating resources. Each registry is an independent timeline. Use
+directly can call `broker.runtime.enable_simulation(initial_ns, origin_ns)` before
+creating resources. The nonnegative Unix origin defaults to zero and stays
+fixed across `reset_simulation`. Both the signed initial time and deadlines
+returned to the coordinator are in episode nanoseconds. Each registry is an independent timeline. Use
 `simulation_now(sample)` to read the current epoch and
 `next_simulation_deadline(due)` to inspect the earliest armed timer or
 registered finite wait. An empty queue returns `again`. The host selects

@@ -27,7 +27,7 @@ def module(width, body):
       ))"""
 
 
-def execute(runtime, folder, width, body, replies, *, grants=(), limits=(), engine=None):
+def execute(runtime, folder, width, body, replies, *, grants=(), limits=(), engine=None, origin=None):
     guest = folder / "clock.wasm"
     wat = guest.with_suffix(".wat")
     wat.write_text(module(width, body))
@@ -48,7 +48,10 @@ def execute(runtime, folder, width, body, replies, *, grants=(), limits=(), engi
     host, vm = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     with host, vm:
         host.settimeout(30)
-        cmd += ["--wasip1-simulation-clock-fd", str(vm.fileno()), "--run", guest]
+        cmd += ["--wasip1-simulation-clock-fd", str(vm.fileno())]
+        if origin is not None:
+            cmd += ["--wasip1-simulation-utc-ns", str(origin)]
+        cmd += ["--run", guest]
         with subprocess.Popen(cmd, pass_fds=(vm.fileno(),), stderr=subprocess.PIPE) as process:
             vm.close()
             try:
@@ -74,9 +77,40 @@ def execute(runtime, folder, width, body, replies, *, grants=(), limits=(), engi
 
 
 def exercise(runtime, folder, width, engine):
-    def run(body, replies, grants=(), limits=()):
-        execute(runtime, folder, width, body, replies, grants=grants, limits=limits, engine=engine)
+    def run(body, replies, grants=(), limits=(), origin=None):
+        execute(runtime, folder, width, body, replies, grants=grants, limits=limits, engine=engine, origin=origin)
 
+    # Three ns off the 10 ns grid. Absolute realtime rounds in UTC,
+    # relative realtime rounds as a duration, and the socket only sees elapsed time.
+    utc = 1767225600000000003
+    run(f"""
+        i32.const 0 call $read i32.const 0 call $eq
+        i32.const 256 i64.const {utc-3} call $expect
+        i32.const 1 call $read i32.const 0 call $eq
+        i32.const 256 i64.const 0 call $expect
+        i32.const 24 i64.const {utc-100} i64.store
+        i32.const 40 i32.const 1 i32.store
+        ptr.const 1 call $wait i32.const 0 call $eq
+        i32.const 24 i64.const {utc+14} i64.store
+        i32.const 64 i32.const 1 i32.store
+        i32.const 72 i64.const 17 i64.store
+        ptr.const 2 call $wait i32.const 0 call $eq
+        i32.const 512 i64.const 2 call $expect
+        i32.const 0 call $read i32.const 0 call $eq
+        i32.const 256 i64.const {utc+17} call $expect
+        i32.const 24 i64.const 19 i64.store
+        i32.const 40 i32.const 0 i32.store
+        ptr.const 1 call $wait i32.const 0 call $eq
+        i32.const 1 call $read i32.const 0 call $eq
+        i32.const 256 i64.const 37 call $expect
+        i32.const 24 i64.const {2**63-1-utc} i64.store
+        ptr.const 1 call $wait i32.const 61 call $eq
+        i32.const 0 call $read i32.const 29 call $eq
+        i32.const 256 i64.const 37 call $expect
+        """, [(0, 0, 0)]*4 + [(1, 17, 17), (0, 0, 17), (0, 0, 17), (1, 37, 37),
+              (0, 0, 37), (0, 0, 37), (0, 0, 2**63-utc)],
+        ["monotonic-clock", "monotonic-timer", "realtime-clock", "realtime-timer"],
+        [("realtime.granularity-ns", 10)], origin=utc)
     # Unconfigured production time still reads the system clock.
     run("i32.const 0 call $read i32.const 0 call $eq i32.const 256 i64.load i64.eqz if unreachable end",
         None, ["realtime-clock"])
@@ -179,10 +213,14 @@ def reject_bad_launches(runtime, folder):
             fd = str(vm.fileno())
             invalid = [[option, fd]] if kind == socket.SOCK_STREAM else [
                 [option, fd, option, fd], [option, "1"], [option, "2147483648"], [option, "abc"]]
+            if kind == socket.SOCK_SEQPACKET:
+                utc = "--wasip1-simulation-utc-ns"
+                invalid.extend([[utc, "123"], [utc, "123", option, fd], [option, fd, utc, "1", utc, "2"],
+                                [option, fd, utc, str(2**63)], [option, fd, utc, "1s"]])
             for flags in invalid:
                 result = subprocess.run([runtime, *flags, "--run", guest], pass_fds=(vm.fileno(),),
                                         capture_output=True, timeout=10)
-                assert result.returncode != 0 and option.encode() in result.stderr, (flags, result)
+                assert result.returncode != 0 and b"--wasip1-simulation-" in result.stderr, (flags, result)
 
 
 def main():

@@ -26,6 +26,7 @@ UWVM_MODULE_EXPORT namespace uwvm2::imported::wasi::wasip1::func::simulation
         if(!resolution)
         {
             if(!simulation_clock::read(value)) { return transport_error(); }
+            if(id == 0u) { value += static_cast<::std::uint64_t>(simulation_clock::system_origin()); }
             value -= value % granularity;
         }
         ::uwvm2::runtime::checkpoint::host_memory_phase::scope phase{true};
@@ -45,10 +46,22 @@ UWVM_MODULE_EXPORT namespace uwvm2::imported::wasi::wasip1::func::simulation
         for(auto& sub : subscriptions)
         {
             auto& timer{sub.u.u.clock};
-            auto const origin{static_cast<unsigned>(timer.flags) == 0u ? now : 0u};
             auto const timeout{static_cast<::std::uint64_t>(timer.timeout)};
-            if(timeout > INT64_MAX - origin) { return abi::errno_t::eoverflow; }
-            auto const deadline{origin + timeout};
+            if(timeout > INT64_MAX) { return abi::errno_t::eoverflow; }
+            auto deadline{timeout};
+            if(static_cast<unsigned>(timer.flags) == 0u)
+            {
+                if(timeout > simulation_clock::last_episode_ns() - now) { return abi::errno_t::eoverflow; }
+                deadline += now;
+            }
+            else if(static_cast<unsigned>(timer.id) == 0u)
+            {
+                // Absolute realtime stamps are rounded in the realtime domain
+                // before comparison with monotonic and relative subscriptions.
+                auto const bias{static_cast<::std::uint64_t>(simulation_clock::system_origin())};
+                deadline = timeout > bias ? timeout - bias : 0u;
+            }
+            if(deadline > simulation_clock::last_episode_ns()) { return abi::errno_t::eoverflow; }
             if(deadline > now && deadline - now > limit)
             {
                 ::uwvm2::utils::control::host_diagnostics::limited("poll-wait-ns", false);

@@ -143,8 +143,17 @@ uwvm2-ros --wasm-set-main-module-name main \
 
 The flag confers no interface or operation permissions. Use the corresponding
 `_wasm64` import names for memory64 pointers. Granted realtime and monotonic
-clocks report the same episode-relative nanoseconds, including zero. Realtime
-has no Unix epoch offset. `clock_res_get` returns the configured granularity
+clocks default to the same episode-relative nanoseconds, including zero.
+To give realtime a calendar date, place
+`--wasip1-simulation-utc-ns 1767225600000000000` **after** the descriptor
+option and before `--run`. This example starts at 2026-01-01 00:00:00 UTC.
+Supply a single nonnegative Unix timestamp in nanoseconds up to `INT64_MAX`.
+The guest cannot change it. Only realtime and ROS system time include the
+offset. All transport stamps, monotonic reads and relative delays stay in
+episode time. Absolute realtime waits round up on the realtime grid before
+translation. An already elapsed target completes immediately.
+
+`clock_res_get` returns the configured granularity
 (default 1 ns) with its own resolution grant. Reads round down. Timer delays
 and absolute targets round up. CPU clock queries and polls containing any file
 descriptor return `ENOTSUP` when routed to this provider. Existing memory,
@@ -153,7 +162,10 @@ quota windows, stdio, networking, native code or Wasm atomic waits. Run the VM
 under independent host supervision to bound blocked and CPU-bound controllers.
 
 Each transaction uses one packet in each direction. Every word is an unsigned
-64-bit little-endian integer. Times must lie in `0..INT64_MAX`.
+64-bit little-endian integer. Episode times must lie in
+`0..INT64_MAX-origin`, apart from the infinite interrupt-wait sentinel.
+An overflowing timer returns `EOVERFLOW`. An out-of-range coordinator reply
+fails the transport, including subsequent reads.
 
 | VM request | Coordinator response |
 | --- | --- |
